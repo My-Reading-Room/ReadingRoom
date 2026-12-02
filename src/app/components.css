@@ -1469,7 +1469,7 @@ a.btn.primary {
 }
 @media (max-width: 760px) {
   .top-nav {
-    display: none;
+    display: none !important;
   }
   .page {
     padding-bottom: 96px;
