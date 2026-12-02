@@ -2,7 +2,7 @@
 
 A personal reading tracker with private libraries and shared, view-only partner profiles.
 
-The app is being migrated from a vanilla-JS PWA (`legacy/`) to **Next.js (App Router) + Supabase**. Progress is tracked in [#17](https://github.com/My-Reading-Room/ReadingRoom/issues/17).
+The app was migrated from a vanilla-JS PWA to **Next.js (App Router) + Supabase**; the old app was removed from the repo (see git history). Progress is tracked in [#17](https://github.com/My-Reading-Room/ReadingRoom/issues/17).
 
 ## Getting started
 
@@ -20,12 +20,11 @@ npm run dev                  # http://localhost:3000
 | `npm run build` / `npm start` | Production build / serve                  |
 | `npm run lint`                | ESLint                                    |
 | `npm run typecheck`           | Generate route types, then `tsc --noEmit` |
-| `npm run test:legacy`         | Test suite of the legacy app              |
 
 ## Database (Supabase)
 
 `supabase/migrations/` is the source of truth for the schema. The first migration is a baseline
-captured from production on 2026-11-18. The SQL files in `legacy/supabase/` are history only.
+captured from production on 2026-11-18. Earlier hand-written SQL files are in git history only.
 
 Requires Docker Desktop running and the [Supabase CLI](https://supabase.com/docs/guides/cli).
 
@@ -67,7 +66,6 @@ src/
   hooks/            custom React hooks (client-side helpers live here)
   utils/supabase/   server, browser and proxy Supabase clients
   proxy.ts          refreshes the session and redirects signed-out visitors
-legacy/             the previous vanilla-JS app, kept as reference until the port is done
 docs/               design system, legacy handoff notes, release notes, design references
 ```
 
@@ -99,7 +97,7 @@ Every PR into `develop` or `main` runs CI (`.github/workflows/ci.yml`):
 
 | Job                          | What it checks                                                                                                            |
 | ---------------------------- | ------------------------------------------------------------------------------------------------------------------------- |
-| Lint, types, tests, build    | Prettier, ESLint, TypeScript, Vitest, the legacy tests, `next build`                                                      |
+| Lint, types, tests, build    | Prettier, ESLint, TypeScript, Vitest, `next build`                                                                        |
 | Migrations from scratch      | Starts a fresh local Supabase, applies every migration and the seed, `supabase db lint`, pgTAP tests in `supabase/tests/` |
 | Secrets and dependency audit | gitleaks over the full history (`.gitleaks.toml`), `npm audit` on production dependencies                                 |
 | CodeQL                       | Security analysis of the TypeScript and the workflows (runs only while the repo is public; see the workflow)              |
@@ -107,7 +105,7 @@ Every PR into `develop` or `main` runs CI (`.github/workflows/ci.yml`):
 Run the same checks locally before pushing:
 
 ```bash
-npm run format:check && npm run lint && npm run typecheck && npm test && npm run test:legacy
+npm run format:check && npm run lint && npm run typecheck && npm test
 supabase db reset && supabase db lint --fail-on error   # needs Docker
 ```
 
