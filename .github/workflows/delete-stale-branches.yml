@@ -1,0 +1,95 @@
+# Weekly cleanup of branches GitHub's "Automatically delete head branches"
+# setting misses: PRs closed without merging, and branches pushed without a PR.
+# Only deletes a branch after 7 days without commits, and only if its PR is
+# merged/closed or every commit is already in develop. Unmerged work without a
+# PR is never deleted, just listed in the run summary. Deleted PR branches can
+# be brought back with "Restore branch" on the PR.
+name: Delete stale branches
+
+on:
+  schedule:
+    - cron: "23 7 * * 1"
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: "Only list what would be deleted"
+        type: boolean
+        default: true
+
+permissions: {}
+
+concurrency:
+  group: delete-stale-branches
+
+jobs:
+  cleanup:
+    name: Delete stale branches
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+      pull-requests: read
+    env:
+      GH_TOKEN: ${{ github.token }}
+      REPO: ${{ github.repository }}
+      OWNER: ${{ github.repository_owner }}
+      # Scheduled runs delete; manual runs default to a dry run.
+      DRY_RUN: ${{ github.event_name == 'workflow_dispatch' && inputs.dry_run || false }}
+      STALE_DAYS: "7"
+    steps:
+      - name: Find and delete stale branches
+        run: |
+          set -euo pipefail
+          cutoff=$(date -u -d "-${STALE_DAYS} days" +%s)
+          deleted=() kept_unmerged=() failed=()
+          # Fetched up front: a failure inside `< <(...)` would not stop the script.
+          branches=$(gh api --paginate "repos/$REPO/branches?per_page=100" \
+            --jq '.[] | [.name, .commit.sha] | @tsv')
+
+          while IFS=$'\t' read -r branch sha; do
+            case "$branch" in
+              main | develop | dependabot/*) continue ;;
+            esac
+
+            prs=$(gh api "repos/$REPO/pulls?state=all&head=$OWNER:$branch" \
+              --jq '[.[] | .state] | join(",")')
+            if [[ ",$prs," == *",open,"* ]]; then continue; fi
+
+            committed=$(gh api "repos/$REPO/commits/$sha" --jq '.commit.committer.date')
+            if (( $(date -u -d "$committed" +%s) > cutoff )); then continue; fi
+
+            if [[ -z "$prs" ]]; then
+              ahead=$(gh api "repos/$REPO/compare/develop...$sha" --jq '.ahead_by')
+              if (( ahead > 0 )); then
+                kept_unmerged+=("$branch ($ahead commits not in develop, last commit $committed)")
+                continue
+              fi
+            fi
+
+            if [[ "$DRY_RUN" == "true" ]]; then
+              deleted+=("$branch")
+            elif gh api -X DELETE "repos/$REPO/git/refs/heads/$branch" --silent; then
+              deleted+=("$branch")
+            else
+              failed+=("$branch")
+            fi
+          done <<< "$branches"
+
+          {
+            if [[ "$DRY_RUN" == "true" ]]; then
+              echo "## Dry run: would delete ${#deleted[@]} branch(es)"
+            else
+              echo "## Deleted ${#deleted[@]} branch(es)"
+            fi
+            if (( ${#deleted[@]} )); then
+              printf -- "- \`%s\`\n" "${deleted[@]}"
+            fi
+            if (( ${#kept_unmerged[@]} )); then
+              echo "## Kept: no PR and unmerged work (decide by hand)"
+              printf -- "- \`%s\`\n" "${kept_unmerged[@]}"
+            fi
+            if (( ${#failed[@]} )); then
+              echo "## Could not delete (protected?)"
+              printf -- "- \`%s\`\n" "${failed[@]}"
+            fi
+          } >> "$GITHUB_STEP_SUMMARY"
