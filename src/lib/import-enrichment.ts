@@ -7,6 +7,7 @@ import {
   setBulkCatalogPacing,
   type EnrichOptions,
 } from "./catalog";
+import { allowedCoverUrl } from "./cover-hosts";
 import { goodreadsISBN } from "./goodreads-import";
 import {
   fetchSeriesLookup,
@@ -56,6 +57,20 @@ export const metadataChanged = (before: BookInput, after: BookInput): boolean =>
       JSON.stringify((before as Fields)[k] ?? null) !==
       JSON.stringify((after as Fields)[k] ?? null),
   );
+
+export function catalogMetadataPatch(before: BookInput, after: BookInput) {
+  const changes: Fields = {};
+  for (const field of ENRICH_FIELDS) {
+    if (JSON.stringify(before[field] ?? null) === JSON.stringify(after[field] ?? null)) continue;
+    if (field === "cover_url") {
+      const cover = allowedCoverUrl(after.cover_url);
+      if (cover) changes.cover_url = cover;
+    } else {
+      changes[field] = after[field] ?? null;
+    }
+  }
+  return changes;
+}
 
 export function needsImportEnrichment(book: BookInput): boolean {
   if (goodreadsISBN(book.isbn)) return !(Array.isArray(book.genres) && book.genres.length);

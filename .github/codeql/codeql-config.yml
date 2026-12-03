@@ -1,7 +1,0 @@
-# Scan only code that ships. Tests use fake URLs and loose matchers on purpose,
-# and docs/ is static design mocks.
-# Workflow files are still scanned by the `actions` language.
-name: ReadingRoom CodeQL config
-paths-ignore:
-  - "**/__tests__/**"
-  - docs/**

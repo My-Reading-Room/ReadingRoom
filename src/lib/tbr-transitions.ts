@@ -22,8 +22,23 @@ export type TbrStart = {
   approximate: boolean;
 };
 
+export const TBR_SOURCE_LABELS: Record<TbrStart["source"], string> = {
+  tbr_added_on: "Saved TBR entry date",
+  goodreads_added_on: "Goodreads Date Added · approximate",
+  created_at: "Library record created · approximate",
+};
+
+export type TbrDateFilter = "all" | "saved" | "approximate";
+
+export function tbrDateMatches(source: TbrStart["source"], filter: TbrDateFilter) {
+  return (
+    filter === "all" || (source === "tbr_added_on" ? filter === "saved" : filter === "approximate")
+  );
+}
+
 export function tbrStart(book: BookInput): TbrStart | null {
-  if (validDate(book.tbr_added_on))
+  // Earlier CSV imports copied Date Added into both fields for TBR books.
+  if (validDate(book.tbr_added_on) && book.tbr_added_on !== book.goodreads_added_on)
     return { date: book.tbr_added_on, source: "tbr_added_on", approximate: false };
   if (validDate(book.goodreads_added_on)) {
     return { date: book.goodreads_added_on, source: "goodreads_added_on", approximate: true };
@@ -53,11 +68,11 @@ export type TbrTransitionSummary = {
   approximateCount: number;
 };
 
-export function tbrTransitions(books: BookInput[] = []) {
+export function tbrTransitions(books: BookInput[] = [], filter: TbrDateFilter = "all") {
   const rows: TbrTransitionRow[] = [];
   for (const book of books) {
     const base = tbrStart(book);
-    if (!base) continue;
+    if (!base || !tbrDateMatches(base.source, filter)) continue;
     const history = (
       Array.isArray(book.read_history) ? book.read_history : []
     ) as Partial<ReadPass>[];

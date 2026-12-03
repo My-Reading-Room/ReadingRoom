@@ -6,12 +6,12 @@ import { getSettingsData } from "@/data/settings";
 import { profileTrackingStart } from "@/lib/tracking-start";
 import { localToday } from "@/utils/local-today";
 
-import { InviteForms, ProfileForm, ShareLevel, TrackingForm } from "./SettingsForms";
+import { FriendCodeForms, FriendRelationship, ProfileForm, TrackingForm } from "./SettingsForms";
 
 export const metadata: Metadata = { title: "Settings" };
 
 export default async function SettingsPage() {
-  const [{ email, profile, outgoing, incoming }, today] = await Promise.all([
+  const [{ email, profile, friendships, friendshipError, me }, today] = await Promise.all([
     getSettingsData(),
     localToday(),
   ]);
@@ -20,7 +20,7 @@ export default async function SettingsPage() {
       <div className="eyebrow">Personalization &amp; sharing</div>
       <h1 className="heading">Settings</h1>
       <p className="subtitle">
-        Your personal library stays yours. Grant Full or Summary-only access to individual people.
+        Your profile is private by default. Only accepted friends can view your reading activity, library and Insights.
       </p>
 
       <div className="grid2">
@@ -36,62 +36,34 @@ export default async function SettingsPage() {
             goal={profile.tracking_start_goal_minutes ?? 30}
           />
           <div className="cardline" />
+          <Link href="/welcome" className="btn">Revisit or resume the welcome tutorial</Link>
           <div className="text-sm muted">Signed in as {email}</div>
           <div className="form-footer">
             <LogoutButton />
           </div>
         </section>
         <section className="card">
-          <h2 className="section-title">Invite another reader</h2>
-          <p className="section-sub">
-            Each person signs up for their own account. Share your profile at the access level you
-            choose.
-          </p>
-          <InviteForms />
+          <h2 className="section-title">Connect with friends</h2>
+          <p className="section-sub">Both people need their own account. A code only sends a request; it never grants access automatically.</p>
+          <FriendCodeForms />
         </section>
       </div>
 
       <div className="grid2 settings-row">
         <section className="card">
-          <h2 className="section-title">People who can see you</h2>
-          <p className="section-sub">Change or revoke each person&apos;s access at any time.</p>
-          {outgoing.length === 0 ? (
-            <p className="notice">You have not shared your profile yet.</p>
-          ) : (
-            outgoing.map((s) => (
-              <ShareLevel
-                key={s.viewer_id}
-                viewerId={s.viewer_id}
-                name={s.name}
-                level={s.access_level}
-              />
-            ))
-          )}
-          <p className="tiny">
-            Revoking removes their future access; it cannot erase screenshots or exports they saved.
-          </p>
+          <h2 className="section-title">Friend requests</h2>
+          <p className="section-sub">Accept or decline incoming requests. Your reading data stays private until you accept.</p>
+          {friendshipError && <p className="notice warn" role="alert">Friends are unavailable until the Batch 07 database migration is applied.</p>}
+          {friendships.filter(f => f.state === "pending").length === 0 ? <p className="notice">No pending requests.</p> :
+            friendships.filter(f => f.state === "pending").map(f => <FriendRelationship key={f.other_id} row={f} me={me} />)}
         </section>
         <section className="card">
-          <h2 className="section-title">Profiles shared with you</h2>
-          <p className="section-sub">
-            Read-only access; you can never edit someone else&apos;s data.
-          </p>
-          {incoming.length === 0 ? (
-            <p className="notice">No one has shared a profile with you yet.</p>
-          ) : (
-            incoming.map((s) => (
-              <div key={s.owner_id} className="session-breakdown">
-                <strong>{s.name}</strong>{" "}
-                <span className="status-pill">
-                  {s.access_level === "full" ? "Full library" : "Summary only"}
-                </span>
-              </div>
-            ))
-          )}
-          <p className="tiny">
-            Only Full access includes book titles, ratings, activity logs and bookshelf
-            arrangements. Summary-only shows aggregate totals without raw records.
-          </p>
+          <h2 className="section-title">Accepted friends</h2>
+          <p className="section-sub">Friendship is mutual. Unfriend or block someone to revoke access for both people immediately.</p>
+          {friendships.filter(f => f.state === "accepted").length === 0 ? <p className="notice">No accepted friends yet.</p> :
+            friendships.filter(f => f.state === "accepted").map(f => <FriendRelationship key={f.other_id} row={f} me={me} />)}
+          {friendships.filter(f => f.state === "blocked" && f.blocked_by === me).map(f => <FriendRelationship key={f.other_id} row={f} me={me} />)}
+          <p className="tiny">Removing access cannot erase screenshots or exports someone already saved. Groups and their memberships are managed separately.</p>
         </section>
       </div>
 

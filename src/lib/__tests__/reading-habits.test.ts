@@ -136,7 +136,7 @@ test("efficiency uses distinct dates and actual logged pages only", () => {
   assert.equal(x.elapsedDays, 7);
   assert.equal(x.sessions, 3);
   assert.equal(x.minutesPerActiveDay, 75);
-  assert.equal(x.pagesPerActiveDay, 25);
+  assert.equal(x.pagesPerMeasuredDay, 50);
 });
 test("genre ratings use quarter stars; TBR aging prefers documented date and tracks unknown", () => {
   const books = [
@@ -239,4 +239,46 @@ test("Sunday is index zero in weekday charts and cross-midnight routine heatmap"
   const heat = weekdayTimeHeatmap([row("2026-11-14", 120, "23:30")]);
   assert.equal(heat.rows[6].cells.find((x) => x.id === "night").minutes, 30);
   assert.equal(heat.rows[0].cells.find((x) => x.id === "night").minutes, 90);
+});
+
+test("efficiency requires saved activity in the latest pass and requested method", () => {
+  const latest = { number: 2, status: "finished", started_on: null, finished_on: "2026-01-09" };
+  const prior = {
+    number: 1,
+    status: "finished",
+    started_on: "2025-10-01",
+    finished_on: "2025-10-02",
+  };
+  const books = [
+    {
+      id: "imported",
+      title: "Imported dates only",
+      status: "finished",
+      started_on: "2026-01-06",
+      finished_on: "2026-01-09",
+    },
+    { id: "a", title: "Reread", status: "finished", read_history: [prior, latest] },
+  ];
+  const entries = [
+    { ...row("2025-10-01", 50, "", "reading", 20), read_number: 1 },
+    { ...row("2026-01-07", 60, "", "audiobook", null), read_number: 2 },
+    { ...row("2026-01-08", 0, "", "reading", 0), read_number: 2 },
+  ];
+  const today = "2026-01-09";
+  const result = completionEfficiency(books, entries, { today });
+  assert.equal(result.length, 1);
+  assert.deepEqual(result[0], {
+    bookId: "a",
+    title: "Reread",
+    status: "finished",
+    readingDays: 1,
+    elapsedDays: null,
+    consistency: null,
+    minutes: 60,
+    pages: null,
+    sessions: 1,
+    minutesPerActiveDay: 60,
+    pagesPerMeasuredDay: null,
+  });
+  assert.deepEqual(completionEfficiency(books, entries, { today, activityMode: "reading" }), []);
 });

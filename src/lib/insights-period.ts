@@ -34,7 +34,7 @@ export function periodSpec(period: InsightPeriod, today: IsoDate, year: number):
   if (period === "week") {
     const start = weekStartSunday(today),
       end = weekEndSaturday(today);
-    return { start, end, label: `${shortDate(start)} – ${shortDate(end)}`, year };
+    return { start, end, label: `${shortDate(start)} – ${shortDate(end)}`, year: Number(today.slice(0, 4)) };
   }
   if (period === "month") {
     const start = `${today.slice(0, 7)}-01`;
@@ -44,7 +44,7 @@ export function periodSpec(period: InsightPeriod, today: IsoDate, year: number):
       start,
       end: next.toISOString().slice(0, 10),
       label: fmt(start, { month: "long", year: "numeric" }),
-      year,
+      year: Number(today.slice(0, 4)),
     };
   }
   return {
@@ -126,7 +126,39 @@ export const pageTotals = (rows: SessionInput[]) => ({
   ),
 });
 
+
+/** Measured and estimated page equivalents are independent source quantities.
+ * A percent session with both fields present counts just its estimate, not both.
+ * This is for progress/goals only: readingSpeedStats always remains measured-only.
+ */
+export function sessionPageProgress(session: SessionInput): {
+  measured: number;
+  estimated: number;
+  combined: number;
+} {
+  const exact = session.log_type === "percent" ? 0 : Math.max(0, num(session.pages_read));
+  const estimated = session.log_type === "percent" ? Math.max(0, num(session.estimated_pages)) : 0;
+  return { measured: exact, estimated, combined: exact + estimated };
+}
+
+export function combinedPageTotals(rows: SessionInput[]) {
+  return rows.reduce(
+    (totals, session) => {
+      const progress = sessionPageProgress(session);
+      totals.measured += progress.measured;
+      totals.estimated += progress.estimated;
+      totals.combined += progress.combined;
+      return totals;
+    },
+    { measured: 0, estimated: 0, combined: 0 },
+  );
+}
+
 export const formatTime = (minutes: unknown) =>
   `${Math.floor(num(minutes) / 60)}h ${String(Math.round(num(minutes) % 60)).padStart(2, "0")}m`;
+/** Format a fraction such as 0.67 as a percentage. */
+export const formatPercent = (value: number | null) =>
+  value === null ? "—" : `${Math.round(value * 100)}%`;
+
 export const formatRatio = (v: number | null | undefined) =>
   v == null ? "—" : Number(v).toFixed(1);

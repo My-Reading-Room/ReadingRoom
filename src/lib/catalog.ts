@@ -226,9 +226,22 @@ function titleAuthorMatches(
   return true;
 }
 
+// Specific subgenres and formats precede broad categories. Keep existing labels
+// stable so old library assignments are never silently recategorized.
 const GENRE_RULES: [RegExp, string][] = [
+  [/\b(epic fantasy|high fantasy|heroic fantasy)\b/i, "Epic Fantasy"],
+  [/\b(epic poetry|epic poem|epics|sagas)\b/i, "Epics & Sagas"],
+  [/\b(literary fiction|upmarket fiction)\b/i, "Literary Fiction"],
+  [/\b(contemporary fiction|modern fiction)\b/i, "Contemporary Fiction"],
+  [/\b(young adult|ya fiction)\b/i, "Young Adult"],
+  [/\b(children'?s literature|children'?s books|middle grade fiction)\b/i, "Children's Literature"],
+  [/\b(manga|anime[ \/&]+manga|japanese comics)\b/i, "Manga"],
+  [/\b(mythology|folklore|folk tales)\b/i, "Mythology & Folklore"],
+  [/\b(short stories|short story collections?)\b/i, "Short Stories"],
+  [/\b(essays|essay collections?)\b/i, "Essays"],
+  [/\b(humor|humour|satire)\b/i, "Humor"],
   [/science[-\s]?fiction|sci[-\s]?fi|space opera|cyberpunk|dystop/i, "Science Fiction"],
-  [/fantasy|sword and sorcery|epic fantasy|urban fantasy|magic/i, "Fantasy"],
+  [/fantasy|sword and sorcery|urban fantasy|magic/i, "Fantasy"],
   [/thriller|suspense|espionage|spy/i, "Thriller"],
   [/mystery|detective|whodunit|crime fiction/i, "Mystery"],
   [/horror|ghost|vampire|zombie|supernatural/i, "Horror"],
@@ -252,7 +265,7 @@ const GENRE_RULES: [RegExp, string][] = [
   [/\b(science|physics|biology|astronomy|chemistry|mathematics)\b/i, "Science"],
   [/philosoph|stoic|ethics/i, "Philosophy"],
   [/politic|government|sociology|social science/i, "Politics & Society"],
-  [/graphic novel|comic|manga/i, "Graphic Novels"],
+  [/graphic novels?|comic books?|comics?/i, "Graphic Novels"],
   [/poetry|poems/i, "Poetry"],
   [/non[-\s]?fiction/i, "Nonfiction"],
   [/^fiction$/i, "Fiction"],
@@ -505,22 +518,6 @@ function OLedition(doc: Raw, fallback: EditionFallback = {}): CatalogBook {
   };
 }
 
-/**
- * Google Books descriptions are HTML. Keep only the text outside tags. A single
- * scan (not a regex replace) leaves no fragment from nested "<<b>script>" or
- * unclosed tags; literal "<" in Google's HTML arrives encoded as "&lt;".
- */
-export function plainTextDescription(html: unknown): string {
-  let text = "";
-  let inTag = false;
-  for (const char of String(html || "")) {
-    if (char === "<") inTag = true;
-    else if (char === ">") inTag = false;
-    else if (!inTag) text += char;
-  }
-  return text;
-}
-
 function googleVolume(item: Raw): CatalogBook {
   const vol = item.volumeInfo || {};
   const ids: Raw[] = vol.industryIdentifiers || [];
@@ -536,7 +533,7 @@ function googleVolume(item: Raw): CatalogBook {
     isbn,
     title: vol.title || "Untitled",
     author: (vol.authors || []).join(", ") || "Unknown author",
-    description: plainTextDescription(vol.description),
+    description: (vol.description || "").replace(/<[^>]+>/g, ""),
     published_year: year,
     edition_year: year,
     original_published_year: null,

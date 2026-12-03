@@ -17,6 +17,8 @@ const COLUMNS: [key: string, label: string, cell: (b: LibraryBook) => React.Reac
     ),
   ],
   ["author", "Author", (b) => b.author || "—"],
+  ["created_at", "Added to My Library", (b) => formatDate(b.created_at?.slice(0, 10))],
+  ["updated_at", "Last updated", (b) => formatDate(b.updated_at?.slice(0, 10))],
   ["genre", "Assigned genres", (b) => b.genres.join(", ") || "Uncategorized"],
   ["status", "Shelf", (b) => statusText(b.status)],
   ["rating", "Rating", (b) => formatRating(b.rating) ?? "—"],

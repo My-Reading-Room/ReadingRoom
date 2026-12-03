@@ -55,54 +55,44 @@ export async function saveTrackingStart(
   };
 }
 
-const level = z.enum(["full", "summary"]);
-
-export async function createInvite(
+/** One-use, seven-day code starts a request, it never grants viewing rights. */
+export async function createFriendCode(
   _prev: SettingsState,
-  formData: FormData,
+  _formData: FormData,
 ): Promise<SettingsState> {
-  const parsed = level.safeParse(formData.get("level"));
-  if (!parsed.success) return { error: "Choose a valid share level." };
   const { supabase } = await requireUser();
-  const { data, error } = await supabase.rpc("create_profile_share_invite", {
-    p_level: parsed.data,
-  });
-  if (error || !data) return { error: "Could not create an invitation." };
-  return { message: "One-use sharing code generated. It is valid for 7 days.", code: data };
+  const { data, error } = await supabase.rpc("create_friend_invite");
+  if (error || !data) return { error: "Could not generate a friend code. Try again later." };
+  return { code: data, message: "Friend code created. It is valid for 7 days." };
 }
 
-/**
- * Redeem someone's invite code. Rate-limited per reader (#7) so codes can't be
- * guessed by brute force; the database also rejects expired and used codes.
- */
-export async function redeemInvite(
+export async function redeemFriendCode(
   _prev: SettingsState,
   formData: FormData,
 ): Promise<SettingsState> {
   const code = String(formData.get("code") ?? "").trim();
-  if (!code || code.length > 64) return { error: "Enter a share code." };
+  if (!/^[a-fA-F0-9]{32}$/.test(code)) return { error: "Enter a valid friend code." };
   const { supabase, claims } = await requireUser();
-  const limited = rateLimit(`redeem-invite:${claims.sub}`, { limit: 10, windowMs: 15 * 60_000 });
-  if (!limited.ok)
-    return {
-      error: `Too many attempts. Try again in ${Math.ceil(limited.retryAfterSeconds / 60)} minutes.`,
-    };
-  const { error } = await supabase.rpc("redeem_profile_share_invite", { p_code: code });
-  if (error) return { error: error.message || "That code didn't work." };
+  const limited = rateLimit(`request-friend:${claims.sub}`, { limit: 8, windowMs: 15 * 60_000 });
+  if (!limited.ok) return { error: "Too many attempts. Try again later." };
+  const { data, error } = await supabase.rpc("request_friendship", { p_code: code });
+  if (error) return { error: "Request not sent. This code may be expired, already used, or unavailable." };
   revalidatePath("/settings");
-  return { message: "Shared profile linked. If you want mutual access, invite them back." };
+  revalidatePath("/friends");
+  return { message: data || "Friend request sent. They must accept before either profile is visible." };
 }
 
-export async function setShareLevel(viewerId: string, value: string): Promise<SettingsState> {
-  const viewer = z.guid().safeParse(viewerId);
-  const parsed = z.enum(["full", "summary", "none"]).safeParse(value);
-  if (!viewer.success || !parsed.success) return { error: "Choose a valid access level." };
+export async function changeFriendship(otherId: string, action: string): Promise<SettingsState> {
+  const parsed = z.guid().safeParse(otherId);
+  const operation = z.enum(["accept", "decline", "cancel", "unfriend", "block", "unblock"]).safeParse(action);
+  if (!parsed.success || !operation.success) return { error: "Invalid friendship action." };
   const { supabase } = await requireUser();
-  const { error } = await supabase.rpc("set_profile_share_level", {
-    p_viewer: viewer.data,
-    p_level: parsed.data,
+  const { error } = await supabase.rpc("friendship_action", {
+    p_other: parsed.data, p_action: operation.data,
   });
-  if (error) return { error: "Could not change access." };
+  if (error) return { error: "Could not update the friendship. Refresh and try again." };
   revalidatePath("/settings");
-  return { message: parsed.data === "none" ? "Access revoked." : "Access level updated." };
+  revalidatePath("/friends");
+  revalidatePath("/reader-tools");
+  return { message: "Friendship updated. Sharing permissions have changed." };
 }

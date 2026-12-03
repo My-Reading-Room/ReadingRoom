@@ -3,7 +3,9 @@
  * No start time is inferred for legacy or manually entered sessions.
  */
 import { WEEKDAY_NAMES } from "./calendar-week";
-import { bookReadingDays, readingSpeedStats } from "./reading-metrics";
+import { inclusiveCalendarDays, readingSpeedStats } from "./reading-metrics";
+import { readingPasses } from "./reading-history";
+import { tbrDateMatches, tbrStart, type TbrDateFilter, type TbrStart } from "./tbr-transitions";
 import type { ActivityMode, BookInput, IsoDate, ReadPass, SessionInput } from "./types";
 
 export type TimeOfDayId = "morning" | "midday" | "afternoon" | "evening" | "night";
@@ -365,44 +367,49 @@ export function completionEfficiency(
   { today, activityMode = "all" }: { today?: IsoDate; activityMode?: ModeFilter } = {},
 ) {
   return books
-    .map((book) => {
-      const history = Array.isArray(book.read_history)
-        ? (book.read_history as Partial<ReadPass>[])
-        : [];
-      const latest = history.length ? history.at(-1)!.number : 1;
-      const passSessions = sessions.filter(
-        (s) => s.user_book_id === book.id && Number(s.read_number || 1) === latest,
-      );
-      const d = bookReadingDays(book, passSessions, { today, activityMode });
-      const logs = passSessions.filter(
+    .flatMap((book) => {
+      // Report the latest pass, without mixing its sessions with earlier reads.
+      const pass = readingPasses(book).at(-1);
+      const start = pass?.started_on;
+      const end = pass?.status === "finished" || pass?.status === "dnf" ? pass.finished_on : today;
+      const elapsedDays = inclusiveCalendarDays(start, end);
+      const logs = sessions.filter(
         (s) =>
           s.user_book_id === book.id &&
+          Number(s.read_number || 1) === (pass?.number ?? 1) &&
           validDate(s.session_date) &&
+          validMinutes(s) > 0 &&
           (!today || s.session_date <= today) &&
           (activityMode === "all" || mode(s) === activityMode) &&
-          (!d.startDate || s.session_date >= d.startDate) &&
-          (!d.endDate || s.session_date <= d.endDate),
+          (!validDate(start) || s.session_date >= start) &&
+          (!validDate(end) || s.session_date <= end),
       );
+      if (!logs.length) return [];
+
+      const activeDays = new Set(logs.map((s) => s.session_date)).size;
+      const measured = logs.filter(
+        (s) =>
+          s.pages_read != null && Number.isFinite(Number(s.pages_read)) && Number(s.pages_read) > 0,
+      );
+      const measuredDays = new Set(measured.map((s) => s.session_date)).size;
       const minutes = logs.reduce((n, s) => n + validMinutes(s), 0);
-      const pages = logs.reduce((n, s) => {
-        const p = Number(s.pages_read);
-        return n + (s.pages_read != null && Number.isFinite(p) && p > 0 ? p : 0);
-      }, 0);
-      return {
-        bookId: book.id,
-        title: book.title,
-        status: book.status,
-        readingDays: d.readingDays,
-        elapsedDays: d.elapsedDays,
-        consistency: d.consistency,
-        minutes,
-        pages,
-        sessions: logs.length,
-        minutesPerActiveDay: d.readingDays ? minutes / d.readingDays : null,
-        pagesPerActiveDay: d.readingDays ? pages / d.readingDays : null,
-      };
+      const pages = measuredDays ? measured.reduce((n, s) => n + Number(s.pages_read), 0) : null;
+      return [
+        {
+          bookId: book.id,
+          title: book.title,
+          status: book.status,
+          readingDays: activeDays,
+          elapsedDays,
+          consistency: elapsedDays === null ? null : activeDays / elapsedDays,
+          minutes,
+          pages,
+          sessions: logs.length,
+          minutesPerActiveDay: minutes / activeDays,
+          pagesPerMeasuredDay: pages === null ? null : pages / measuredDays,
+        },
+      ];
     })
-    .filter((x) => x.elapsedDays !== null)
     .sort((a, b) => b.readingDays - a.readingDays || b.minutes - a.minutes);
 }
 
@@ -422,7 +429,7 @@ export const TBR_AGE_BINS = Object.freeze([
   { id: "1826+", label: "5+ years", min: 1826, max: Infinity },
 ]);
 
-export type TbrAgeSource = "tbr_added_on" | "goodreads_added_on" | "created_at";
+export type TbrAgeSource = TbrStart["source"];
 export type AgedTbrBook = {
   bookId?: string | null;
   title?: string | null;
@@ -464,7 +471,10 @@ type GenreStats = {
   avgRating: number | null;
 };
 
-export function libraryStatistics(books: BookInput[] = [], { today }: { today?: IsoDate } = {}) {
+export function libraryStatistics(
+  books: BookInput[] = [],
+  { today, tbrDateFilter = "all" }: { today?: IsoDate; tbrDateFilter?: TbrDateFilter } = {},
+) {
   const todayN = dateNumber(today);
   if (todayN === null) throw new RangeError("Valid today required");
   const groups = new Map<string, GenreStats>(),
@@ -526,32 +536,19 @@ export function libraryStatistics(books: BookInput[] = [], { today }: { today?: 
   let unknownTbr = 0;
   const aged = tbr
     .map((b): AgedTbrBook | null => {
-      const created = String(b.created_at || "").slice(0, 10);
-      const source: TbrAgeSource | null = validDate(b.tbr_added_on)
-        ? "tbr_added_on"
-        : validDate(b.goodreads_added_on)
-          ? "goodreads_added_on"
-          : validDate(created)
-            ? "created_at"
-            : null;
-      const date =
-        source === "tbr_added_on"
-          ? (b.tbr_added_on as IsoDate)
-          : source === "goodreads_added_on"
-            ? (b.goodreads_added_on as IsoDate)
-            : source === "created_at"
-              ? String(b.created_at).slice(0, 10)
-              : null;
-      if (!date || (dateNumber(date) as number) > todayN) {
+      const entry = tbrStart(b);
+      const date = entry && dateNumber(entry.date);
+      if (!entry || date === null || date > todayN) {
         unknownTbr++;
         return null;
       }
+      if (!tbrDateMatches(entry.source, tbrDateFilter)) return null;
       return {
         bookId: b.id,
         title: b.title,
-        addedOn: date,
-        ageDays: todayN - (dateNumber(date) as number),
-        source,
+        addedOn: entry.date,
+        ageDays: todayN - date,
+        source: entry.source,
       };
     })
     .filter((x): x is AgedTbrBook => Boolean(x))

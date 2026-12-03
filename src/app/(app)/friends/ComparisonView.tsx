@@ -37,6 +37,13 @@ function chartNum(value: unknown, kind: Kind = "count") {
   return Number.isInteger(n) ? fmt(n) : fmt(n, 1);
 }
 
+function exactChartValue(value: unknown, kind: Kind): string {
+  if (!valid(value)) return "—";
+  const n = Number(value);
+  return kind === "fraction" ? `${(100 * n).toLocaleString("en-US", { maximumFractionDigits: 12 })}%`
+    : n.toLocaleString("en-US", { maximumFractionDigits: 12 });
+}
+
 function Pairs({ title, rows, note }: { title: string; rows: Row[]; note?: string }) {
   return (
     <div className="compare-card">
@@ -90,9 +97,9 @@ function ColumnChart({
   note,
   kind = "count",
   unit = "",
-  limit = 40,
 }: { title: string; rows: Row[] } & ChartOpts) {
-  const shown = rows.slice(0, limit);
+  // Do not silently truncate a comparison with many days/categories.
+  const shown = rows;
   const values = shown
     .flatMap((r) => [r.a, r.b])
     .filter(valid)
@@ -122,7 +129,7 @@ function ColumnChart({
           <div
             className="compare-graph-scroll"
             tabIndex={0}
-            aria-label={`${title}; scroll sideways for additional dates`}
+            aria-label={`${title}; scroll sideways for all ${shown.length} categories`}
           >
             <div
               className="compare-column-plot"
@@ -145,9 +152,17 @@ function ColumnChart({
               ))}
             </div>
           </div>
-          {shown.length > 10 && (
-            <p className="compare-scroll-hint">Scroll sideways to explore all dates.</p>
+          {shown.length > 5 && (
+            <p className="compare-scroll-hint">Scroll sideways, or use the exact values table, to explore all {shown.length} categories.</p>
           )}
+          <details className="chart-data-table">
+            <summary>View exact values for all categories</summary>
+            <div className="chart-table-scroll"><table>
+              <caption>{title} · You and Friend</caption>
+              <thead><tr><th scope="col">Category</th><th scope="col">You</th><th scope="col">Friend</th></tr></thead>
+              <tbody>{shown.map((r, i) => <tr key={`${r.label}-${i}`}><th scope="row">{r.label}</th><td>{exactChartValue(r.a, kind)}</td><td>{exactChartValue(r.b, kind)}</td></tr>)}</tbody>
+            </table></div>
+          </details>
         </>
       ) : (
         <p className="compare-chart-empty">No chartable activity in this period.</p>
@@ -162,9 +177,8 @@ function BarChart({
   note,
   kind = "count",
   unit = "",
-  limit = 20,
 }: { title: string; rows: Row[] } & ChartOpts) {
-  const shown = rows.slice(0, limit);
+  const shown = rows;
   const values = shown
     .flatMap((r) => [r.a, r.b])
     .filter(valid)
@@ -183,9 +197,11 @@ function BarChart({
     <section className="compare-card compare-viz">
       <ChartHead title={title} note={note} unit={unit} />
       {values.some((v) => v > 0) ? (
+        <>
+        <div className="compare-hbar-scroll" role="region" tabIndex={0} aria-label={`${title}: scroll to see all categories`}>
         <div
           className="compare-hbar-rows"
-          role="img"
+          role="group"
           aria-label={`${title}: paired bars for You and Friend`}
         >
           {shown.map((r) => (
@@ -202,6 +218,16 @@ function BarChart({
             </div>
           ))}
         </div>
+        </div>
+        <details className="chart-data-table">
+          <summary>View exact values for all categories</summary>
+          <div className="chart-table-scroll"><table>
+            <caption>{title} · You and Friend</caption>
+            <thead><tr><th scope="col">Category</th><th scope="col">You</th><th scope="col">Friend</th></tr></thead>
+            <tbody>{shown.map((r, i) => <tr key={`${r.label}-${i}`}><th scope="row">{r.label}</th><td>{exactChartValue(r.a, kind)}</td><td>{exactChartValue(r.b, kind)}</td></tr>)}</tbody>
+          </table></div>
+        </details>
+        </>
       ) : (
         <p className="compare-chart-empty">No chartable activity in this period.</p>
       )}
@@ -336,9 +362,8 @@ function SummaryView({ d }: { d: Summary }) {
   return (
     <>
       <div className="notice">
-        Summary-only sharing: comparison is limited to the permitted annual aggregates for{" "}
-        <strong>{b.year || a.year || "the current year"}</strong>. More detailed metrics require the
-        friend to grant Full access.
+        Legacy summary view for{" "}
+        <strong>{b.year || a.year || "the current year"}</strong>. Detailed metrics now require an accepted friendship; no Summary/Full permissions exist.
       </div>
       <BarChart
         title="Reading time by method"
@@ -410,7 +435,7 @@ function FullView({ d }: { d: Full }) {
         <>
           <strong>{x.book.title}</strong>
           <small>
-            {x.book.author || ""} · {minutes(x.minutes)} · {fmt(x.pages)} pages · {x.sessions}{" "}
+            {x.book.author || ""} · {minutes(x.minutes)} · {x.estimatedPages ? "~" : ""}{fmt(x.pages)} pages · {x.sessions}{" "}
             sessions · {x.readingDays} active days
           </small>
         </>
@@ -435,15 +460,15 @@ function FullView({ d }: { d: Full }) {
   const efficiency = (p: typeof a) => (
     <BookList
       items={p.efficiency.slice(0, 6)}
-      empty="No dated reading passes."
+      empty="Log reading time for a book to see its completion efficiency."
       render={(e: (typeof a.efficiency)[number]) => (
         <>
           <strong>{e.title}</strong>
           <small>
-            {e.readingDays}/{e.elapsedDays} active/elapsed days ·{" "}
+            {e.readingDays}/{e.elapsedDays ?? "—"} active/elapsed days ·{" "}
             {e.minutesPerActiveDay == null ? "—" : `${dec(e.minutesPerActiveDay)}m`} per active day
-            · {e.pagesPerActiveDay == null ? "—" : `${dec(e.pagesPerActiveDay)}p`} per active day ·{" "}
-            {fraction(e.consistency)} consistency
+            · {e.pagesPerMeasuredDay == null ? "—" : `${dec(e.pagesPerMeasuredDay)}p`} per measured
+            day · {fraction(e.consistency)} consistency
           </small>
         </>
       )}
@@ -495,7 +520,7 @@ function FullView({ d }: { d: Full }) {
         {(
           [
             ["Reading time", minutes(a.minutes), minutes(b.minutes)],
-            ["Pages progressed", nozero(a.pages), nozero(b.pages)],
+            ["Pages progressed (incl. estimates)", `${a.estimatedPages ? "~" : ""}${nozero(a.pages)}`, `${b.estimatedPages ? "~" : ""}${nozero(b.pages)}`],
             ["Reading sessions", nozero(a.sessionCount), nozero(b.sessionCount)],
             ["Active days", nozero(a.activeDays), nozero(b.activeDays)],
           ] as const
@@ -535,7 +560,8 @@ function FullView({ d }: { d: Full }) {
         />
         <ColumnChart
           title="Pages progressed over time"
-          unit="pages"
+          note="Includes percentage-estimated page equivalents, not measured speed."
+          unit="pages (approx. when estimated)"
           rows={a.periods.map((p, i) => ({
             label: p.label,
             a: p.pages,
@@ -548,7 +574,8 @@ function FullView({ d }: { d: Full }) {
             title="Additional activity metrics"
             rows={[
               { label: "Reading time", a: a.minutes, b: b.minutes, format: minutes },
-              { label: "Pages progressed", a: a.pages, b: b.pages },
+              { label: "Pages progressed (incl. estimates)", a: a.pages, b: b.pages, aText: `${a.estimatedPages ? "~" : ""}${nozero(a.pages)}`, bText: `${b.estimatedPages ? "~" : ""}${nozero(b.pages)}` },
+              { label: "Estimated page equivalents", a: a.estimatedPages, b: b.estimatedPages },
               { label: "Physical-reading pages", a: a.physicalPages, b: b.physicalPages },
               {
                 label: "Audiobook page-equivalents",
@@ -1027,7 +1054,7 @@ function FullView({ d }: { d: Full }) {
         />
       </Group>
       <p className="tiny compare-footer-note">
-        Only information this friend explicitly shared with Full access is included. They can revoke
+        Only accepted friends’ reading information is included. They can revoke
         or reduce access in Settings at any time.
       </p>
     </>
@@ -1036,6 +1063,6 @@ function FullView({ d }: { d: Full }) {
 
 export function ComparisonBody({ result }: { result: FriendComparison }) {
   if (result.access === "none")
-    return <div className="notice warn">This reader has not shared a profile with you.</div>;
+    return <div className="notice warn">This person is not an accepted friend.</div>;
   return result.access === "summary" ? <SummaryView d={result} /> : <FullView d={result} />;
 }

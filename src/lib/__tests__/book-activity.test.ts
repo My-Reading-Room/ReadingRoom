@@ -43,7 +43,7 @@ const sessions = [
 
 test("multiple sessions on same date count separately but as one active reading day", () => {
   const stats = bookActivitySummary(sessions, { bookId: "dune" });
-  assert.deepEqual(stats, { sessions: 4, readingDays: 3, minutes: 140, pages: 99 });
+  assert.deepEqual(stats, { sessions: 4, readingDays: 3, minutes: 140, pages: 99, estimatedPages: 0 });
 });
 
 test("activity filters apply to both session and day counts; combined activity counts once", () => {
@@ -52,18 +52,21 @@ test("activity filters apply to both session and day counts; combined activity c
     readingDays: 1,
     minutes: 60,
     pages: 36,
+    estimatedPages: 0,
   });
   assert.deepEqual(bookActivitySummary(sessions, { bookId: "dune", activityMode: "audiobook" }), {
     sessions: 1,
     readingDays: 1,
     minutes: 50,
     pages: 45,
+    estimatedPages: 0,
   });
   assert.deepEqual(bookActivitySummary(sessions, { bookId: "dune", activityMode: "read_listen" }), {
     sessions: 1,
     readingDays: 1,
     minutes: 30,
     pages: 18,
+    estimatedPages: 0,
   });
 });
 
@@ -86,5 +89,6 @@ test("legacy reading mode and records with missing duration do not inflate total
     readingDays: 2,
     minutes: 50,
     pages: 14,
+    estimatedPages: 0,
   });
 });

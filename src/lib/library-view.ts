@@ -32,6 +32,9 @@ const SORT_KEYS: Record<string, string> = {
   binding: "binding",
   edition_year: "edition_year",
   original_published_year: "original_published_year",
+  created_at: "created_at",
+  updated_at: "updated_at",
+  shelf_order: "shelf_order",
   goodreads_added_on: "goodreads_added_on",
   tbr_added_on: "tbr_added_on",
   started_on: "started_on",
@@ -46,8 +49,8 @@ export function filterLibraryBooks<B extends BookInput>(
     genre = "all",
     query = "",
     modeForBook = () => [],
-    sort = "shelf_order",
-    sortDirection = "asc",
+    sort = "created_at",
+    sortDirection = "desc",
   }: LibraryFilter<B> = {},
 ): B[] {
   const q = String(query || "")
@@ -85,7 +88,11 @@ export function filterLibraryBooks<B extends BookInput>(
       typeof av === "number" && typeof bv === "number"
         ? av - bv
         : String(av).localeCompare(String(bv), undefined, { numeric: true, sensitivity: "base" });
-    return cmp * dir || (a.title || "").localeCompare(b.title || "");
+    return (
+      cmp * dir ||
+      (a.title || "").localeCompare(b.title || "") ||
+      String(a.id || "").localeCompare(String(b.id || ""))
+    );
   });
   return result;
 }

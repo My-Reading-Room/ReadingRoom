@@ -1,5 +1,5 @@
 import { bookChartColors } from "@/lib/book-chart-colors";
-import { addDays, formatTime, inGroup, weekStart } from "@/lib/insights-period";
+import { addDays, datesBetween, formatTime, inGroup, sessionPageProgress, weekStart } from "@/lib/insights-period";
 import { readingSpeedStats } from "@/lib/reading-metrics";
 import { dailyGoalTimeSeries } from "@/lib/reading-metrics";
 
@@ -35,7 +35,7 @@ export function HabitKpi({ value, label }: { value: React.ReactNode; label: stri
 
 const goalSeries = (ctx: InsightsContext) =>
   dailyGoalTimeSeries(ctx.sessions, {
-    targetMinutes: ctx.dailyGoalForYear(ctx.spec.year),
+    targetMinutes: ctx.dailyGoalForYear(Number(ctx.spec.start.slice(0, 4))),
     goalHistory: ctx.goalHistory,
     today: ctx.today,
     periodStart: ctx.spec.start,
@@ -48,11 +48,11 @@ const goalSeries = (ctx: InsightsContext) =>
 export function ActivityChart({ ctx }: { ctx: InsightsContext }) {
   const { entries, groups, metric, period, today } = ctx;
   const colors = bookChartColors(ctx.books, entries);
-  const field = metric === "minutes" ? "duration_minutes" : "pages_read";
   const mapped = groups.map((g) => {
     const totals = new Map<string, number>();
     for (const s of entries.filter((s) => inGroup(g, s.session_date))) {
-      totals.set(s.user_book_id, (totals.get(s.user_book_id) ?? 0) + num(s[field]));
+      totals.set(s.user_book_id, (totals.get(s.user_book_id) ?? 0) +
+          (metric === "minutes" ? num(s.duration_minutes) : sessionPageProgress(s).combined));
     }
     return { ...g, totals, total: [...totals.values()].reduce((a, b) => a + b, 0) };
   });
@@ -80,8 +80,8 @@ export function ActivityChart({ ctx }: { ctx: InsightsContext }) {
   });
   return (
     <>
-      <div className="activity-chart-scroll">
-        <div className={`chart-area ${period === "month" ? "chart-month" : ""}`}>
+      <div className="activity-chart-scroll" role="region" tabIndex={0} aria-label={`Scroll reading activity for ${ctx.spec.label} horizontally to see all dates`}>
+        <div className={`chart-area ${period === "month" ? "chart-month" : ""}`} style={{ minWidth: Math.max(420, mapped.length * (period === "month" ? 45 : 42)) }}>
           {path && (
             <svg
               className="activity-goal-overlay"
@@ -132,6 +132,19 @@ export function ActivityChart({ ctx }: { ctx: InsightsContext }) {
           })}
         </div>
       </div>
+      <details className="chart-data-table">
+        <summary>View all reading activity values as a table</summary>
+        <div className="chart-table-scroll"><table>
+          <caption>{ctx.spec.label} · each date’s {metric === "minutes" ? "minutes" : "pages progressed"} and book breakdown</caption>
+          <thead><tr><th scope="col">{period === "year" ? "Month" : "Date"}</th><th scope="col">Total</th><th scope="col">Books and values</th></tr></thead>
+          <tbody>{mapped.map((g) => (
+            <tr key={g.key}>
+              <th scope="row">{g.key}</th><td>{Number(g.total.toFixed(1)).toLocaleString("en-US")}</td>
+              <td>{ids.filter((b) => (g.totals.get(b.id) ?? 0) > 0).map((b) => `${b.title}: ${Number((g.totals.get(b.id) ?? 0).toFixed(1))}`).join("; ") || "No logged activity"}</td>
+            </tr>
+          ))}</tbody>
+        </table></div>
+      </details>
       <div className="legend book-chart-legend">
         {ids.length ? (
           ids.map((b) => (
@@ -210,11 +223,14 @@ export function GoalVsActualChart({ ctx }: { ctx: InsightsContext }) {
           <strong>{formatTime(actual)}</strong> logged
         </span>
         <span>
-          <strong>{formatTime(reference)}</strong> daily goal through today
+          <strong>{formatTime(reference)}</strong> dated goal reference
         </span>
       </div>
       <div
         className={`goal-reference-scroll ${period === "month" ? "" : "goal-reference-compact"}`}
+        role="region"
+        tabIndex={0}
+        aria-label={`Scroll daily goal and actual reading chart for ${spec.label}`}
       >
         <svg
           className="goal-reference-svg"
@@ -286,6 +302,16 @@ export function GoalVsActualChart({ ctx }: { ctx: InsightsContext }) {
           })}
         </svg>
       </div>
+      <details className="chart-data-table">
+        <summary>View exact daily goal values</summary>
+        <div className="chart-table-scroll"><table>
+          <caption>{spec.label} · actual minutes and dated goal minutes; future days excluded</caption>
+          <thead><tr><th scope="col">{period === "year" ? "Month" : "Date"}</th><th scope="col">Logged</th><th scope="col">Goal</th><th scope="col">Days met</th></tr></thead>
+          <tbody>{all.filter((r) => !r.future).map((r) => (
+            <tr key={r.key}><th scope="row">{r.key}</th><td>{Math.round(r.actualMinutes)}</td><td>{Math.round(r.targetMinutes)}</td><td>{r.daysMet}/{r.days}</td></tr>
+          ))}</tbody>
+        </table></div>
+      </details>
       <div className="goal-reference-legend">
         <span>
           <i className="legend-square actual" /> Actual reading minutes
@@ -317,7 +343,7 @@ export function SpeedTrend({ ctx }: { ctx: InsightsContext }) {
   );
   const yMax = Math.max(20, Math.ceil(Math.max(1, ...values) / 20) * 20);
   const L = 40,
-    R = 600,
+    R = Math.max(600, groups.length * 37),
     T = 12,
     B = 150,
     H = B - T,
@@ -329,11 +355,12 @@ export function SpeedTrend({ ctx }: { ctx: InsightsContext }) {
     ] as const;
   return (
     <div
-      className="speed-trend"
-      role="img"
-      aria-label={`Reading speed over ${spec.label}, in pages per hour by reading method`}
+      className="speed-trend speed-trend-scroll"
+      role="region"
+      tabIndex={0}
+      aria-label={`Reading speed over ${spec.label}, in pages per hour by reading method; scroll horizontally for more dates`}
     >
-      <svg viewBox="0 0 615 180" preserveAspectRatio="xMidYMid meet">
+      <svg width={R + 15} viewBox={`0 0 ${R + 15} 180`} role="img" aria-label="Measured reading speed by method" preserveAspectRatio="xMidYMid meet">
         <text x="3" y="12" fill="#809487" fontSize="10">
           pg/hr
         </text>
@@ -412,45 +439,64 @@ export function SpeedTrend({ ctx }: { ctx: InsightsContext }) {
   );
 }
 
-/** The last 12 weeks of daily minutes (all modes), with a gold outline where the goal was met. */
+/** The selected week/month/year only, rather than an unrelated rolling 12 weeks.
+ * Daily goals always use every reading method and ignore the visual filters. */
 export function Heatmap({ ctx }: { ctx: InsightsContext }) {
-  const { today, trackingStart } = ctx;
-  const first = weekStart(addDays(today, -77));
-  const days = Array.from({ length: 84 }, (_, i) => addDays(first, i));
+  const { today, trackingStart, spec, period } = ctx;
+  const first = weekStart(spec.start);
+  const final = addDays(weekStart(spec.end), 6);
+  const days = datesBetween(first, final);
+  const columns = Math.ceil(days.length / 7);
   const totals = new Map<string, number>();
   for (const s of ctx.sessions) {
     const m = Number(s.duration_minutes);
-    if (Number.isFinite(m) && m > 0 && s.session_date <= today)
+    if (Number.isFinite(m) && m > 0 && s.session_date >= spec.start && s.session_date <= spec.end && s.session_date <= today)
       totals.set(s.session_date, (totals.get(s.session_date) ?? 0) + m);
   }
   return (
     <>
-      <div className="heatmap">
-        {days.map((d) => {
-          const pre = Boolean(trackingStart && d < trackingStart);
-          const m = pre ? 0 : (totals.get(d) ?? 0),
-            target = ctx.targetForDate(d);
-          const future = d > today || pre;
-          const level = future || m === 0 ? 0 : m < 30 ? 1 : m < 60 ? 2 : m < 105 ? 3 : 4;
-          const met = !future && m >= target;
-          const label = pre
-            ? `${d}: before tracking start date`
-            : `${d}: ${m} of ${target} goal minutes${met ? " - goal met" : ""}`;
-          return (
-            <div
-              key={d}
-              className={`heat-cell ${level ? `lv${level}` : ""} ${met ? "goal-met" : ""}`}
-              title={label}
-              aria-label={label}
-            />
-          );
-        })}
+      <div className="heatmap-scroll" role="region" tabIndex={0} aria-label={`Daily goal heatmap for ${spec.label}; scroll horizontally for all days`}>
+        <div
+          className={`heatmap period-heatmap ${period === "week" ? "period-heatmap-week" : ""}`}
+          style={period === "week" ? undefined : { gridTemplateColumns: `repeat(${columns}, 14px)` }}
+        >
+          {days.map((d) => {
+            const outOfPeriod = d < spec.start || d > spec.end;
+            const beforeTracking = Boolean(trackingStart && d < trackingStart);
+            const m = beforeTracking || outOfPeriod ? 0 : (totals.get(d) ?? 0);
+            const target = ctx.targetForDate(d);
+            const future = d > today || beforeTracking || outOfPeriod;
+            const level = future || m === 0 ? 0 : m < 30 ? 1 : m < 60 ? 2 : m < 105 ? 3 : 4;
+            const met = !future && m >= target;
+            const label = outOfPeriod ? `${d}: outside selected period`
+              : beforeTracking ? `${d}: before tracking start date`
+              : d > today ? `${d}: future day, not evaluated`
+              : `${d}: ${m} of ${target} goal minutes${met ? " - goal met" : ""}`;
+            return <div key={d} className={`heat-cell ${level ? `lv${level}` : ""} ${met ? "goal-met" : ""}`}
+              title={label} aria-label={label} />;
+          })}
+        </div>
       </div>
+      {period === "week" && (
+        <div className="heatmap-week-labels" aria-hidden="true">
+          {["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"].map((day) => <span key={day}>{day}</span>)}
+        </div>
+      )}
+      <details className="chart-data-table">
+        <summary>View all days and goal statuses</summary>
+        <div className="chart-table-scroll"><table>
+          <caption>{spec.label} · logged minutes, historical target and status</caption>
+          <thead><tr><th scope="col">Date</th><th scope="col">Logged</th><th scope="col">Target</th><th scope="col">Status</th></tr></thead>
+          <tbody>{days.filter((d) => d >= spec.start && d <= spec.end && d <= today && (!trackingStart || d >= trackingStart)).map((d) => {
+            const minutes = totals.get(d) ?? 0;
+            const goal = ctx.targetForDate(d);
+            return <tr key={d}><th scope="row">{d}</th><td>{minutes}</td><td>{goal}</td><td>{minutes >= goal ? "Met" : "Not met"}</td></tr>;
+          })}</tbody>
+        </table></div>
+      </details>
       <div className="tiny heatmap-legend">
-        <span>12 weeks ago</span>
-        <span>
-          <i className="goal-key" /> Gold outline = daily goal met
-        </span>
+        <span>{spec.label}</span>
+        <span><i className="goal-key" /> Gold outline = daily goal met</span>
       </div>
     </>
   );

@@ -1,29 +1,29 @@
 "use server";
 
-import { revalidatePath } from "next/cache";
 import { z } from "zod";
 
 import { fetchAllRows } from "@/data/fetch-all";
-import { enrichBookMetadata } from "@/lib/catalog";
-import { allowedCoverUrl } from "@/lib/cover-hosts";
+import { coverByISBN, enrichBookMetadata } from "@/lib/catalog";
 import { isValidISBN, normalizeISBN } from "@/lib/book-detail-metadata";
-import { prepareGoodreadsImport } from "@/lib/goodreads-import";
+import { matchGoodreadsBook, identityText, planDateEvidence } from "@/lib/goodreads-review";
+import { isbn13ForEdition } from "@/lib/chapter-sourcing";
+import { isTrackingDate } from "@/lib/tracking-start";
+import { reviewItem, reviewLibrary, stageReview } from "@/data/reviewed-library";
+import { localToday } from "@/utils/local-today";
+import type { ChangeFields, ReviewIssue } from "@/lib/library-changes";
 import { ENRICH_BATCH, IMPORT_BATCH } from "@/lib/import-limits";
 import {
   applyTrustedMetadata,
-  ENRICH_FIELDS,
-  enrichAfterGoodreadsImport,
-  metadataChanged,
+  catalogMetadataPatch,
   needsImportEnrichment,
 } from "@/lib/import-enrichment";
-import type { UserBook } from "@/lib/types";
 import { rateLimit } from "@/utils/api/rate-limit";
 import { catalogServer } from "@/utils/catalog-server";
 import { requireUser } from "@/utils/supabase/server";
 
 const date = z
   .string()
-  .regex(/^\d{4}-\d{2}-\d{2}$/)
+  .refine(isTrackingDate)
   .nullish()
   .transform((v) => v ?? null);
 const text = (max: number) =>
@@ -103,155 +103,274 @@ const importRow = z
       )
       .max(100)
       .default([]),
-    notes: z.string().max(20_000).default(""),
-    _grReadCount: z.number().int().min(0).max(1000).optional(),
+    goodreads_book_id: z
+      .string()
+      .regex(/^\d{1,30}$/)
+      .nullish()
+      .transform((v) => v ?? null),
+    custom_shelves: z
+      .array(
+        z.object({
+          key: z.string().min(1).max(120),
+          name: z.string().trim().min(1).max(120),
+          position: z.number().int().min(1).max(2147483647).nullable(),
+        }),
+      )
+      .max(60)
+      .default([]),
+    inputKey: z.string().min(1).max(20),
+    _csvFinished: date,
+    resolution: z.union([z.guid(), z.literal("new")]).optional(),
   })
   .strip();
 
-const IMPORT_COLUMNS = Object.keys(importRow.shape).filter(
-  (k) => k !== "_grReadCount",
-) as (keyof UserBook)[];
-
-export type ImportBatchResult = {
-  error?: string;
-  added?: number;
-  updated?: number;
-  skipped?: number;
-  existing?: number;
-  /** Books in this batch, for the metadata step. */
-  ids?: string[];
-};
+const EXISTING_CSV_FIELDS = [
+  "isbn",
+  "published_year",
+  "edition_year",
+  "original_published_year",
+  "publisher",
+  "binding",
+  "page_count",
+  "genres",
+  "series_name",
+  "series_number",
+  "goodreads_added_on",
+  "tbr_added_on",
+  "rating",
+  "started_on",
+  "finished_on",
+  "read_history",
+  "goodreads_book_id",
+] as const;
 
 async function ownBooks() {
-  const { supabase, claims } = await requireUser();
-  const books = await fetchAllRows<UserBook>((from, to) =>
-    supabase.from("user_books").select("*").eq("user_id", claims.sub).order("id").range(from, to),
-  );
-  return { supabase, userId: claims.sub, books };
+  return reviewLibrary();
 }
 
-/**
- * Save up to 200 parsed rows. New books are inserted; books already in the
- * library get only their blank fields filled (legacy mergeGoodreadsBook).
- * The duplicate check runs here against the reader's own books.
- */
-export async function importGoodreadsBatch(rows: unknown): Promise<ImportBatchResult> {
+export async function previewGoodreadsCsv(
+  batch: string,
+  source: string,
+  rows: unknown,
+  shelvesOnly = false,
+) {
   const parsed = z.array(importRow).min(1).max(IMPORT_BATCH).safeParse(rows);
-  if (!parsed.success)
-    return {
-      error: "Some rows in this file could not be read. Check that it is a Goodreads export.",
-    };
+  if (!parsed.success || !z.guid().safeParse(batch).success) {
+    return { error: "Some CSV rows could not be read. Check their dates and field lengths." };
+  }
   const { supabase, userId, books } = await ownBooks();
-  const limited = rateLimit(`goodreads-import:${userId}`, { limit: 60, windowMs: 60 * 60_000 });
-  if (!limited.ok) return { error: "Too many imports in a short time. Try again later." };
-
-  const plan = prepareGoodreadsImport(parsed.data, books);
-  let order = books.reduce((max, b) => Math.max(max, b.shelf_order || 0), 0);
-  const inserts = plan.additions.map((row) => ({
-    ...Object.fromEntries(IMPORT_COLUMNS.map((k) => [k, (row as Record<string, unknown>)[k]])),
-    user_id: userId,
-    shelf_order: ++order,
-  }));
-  const ids: string[] = [];
-  if (inserts.length) {
-    const { data, error } = await supabase
-      .from("user_books")
-      .insert(inserts as never)
-      .select("id");
-    if (error) return { error: "Could not save the imported books." };
-    ids.push(...(data ?? []).map((r) => r.id));
-  }
-  for (const merged of plan.updates) {
-    const before = books.find((b) => b.id === merged.id)!;
-    const changes = Object.fromEntries(
-      IMPORT_COLUMNS.filter(
-        (k) => JSON.stringify(merged[k] ?? null) !== JSON.stringify(before[k] ?? null),
-      ).map((k) => [k, merged[k]]),
+  const limit = rateLimit(`csv-preview:${userId}`, { limit: 220, windowMs: 3_600_000 });
+  if (!limit.ok) return { error: "Too many CSV preview requests. Try again later." };
+  const [pending, shelves, memberships] = await Promise.all([
+    fetchAllRows((from, to) =>
+      supabase
+        .from("library_change_items")
+        .select("book_id,after_fields,create_book,book_label")
+        .eq("user_id", userId)
+        .eq("batch_id", batch)
+        .order("id")
+        .range(from, to),
+    ),
+    fetchAllRows((from, to) =>
+      supabase
+        .from("personal_shelves")
+        .select("id,source_key")
+        .eq("user_id", userId)
+        .order("id")
+        .range(from, to),
+    ),
+    fetchAllRows((from, to) =>
+      supabase
+        .from("personal_shelf_books")
+        .select("book_id,shelf_id")
+        .order("shelf_id")
+        .order("book_id")
+        .range(from, to),
+    ),
+  ]);
+  const shelfKeys = new Map(shelves.map((s) => [s.id, s.source_key]));
+  const currentTags = new Set(memberships.map((s) => `${s.book_id}|${shelfKeys.get(s.shelf_id)}`));
+  const ids = new Set(pending.map((x) => x.book_id));
+  const seen = new Set<string>();
+  const identityKey = (id: string | null, isbn: string | null, title: string, author: string) =>
+    id
+      ? `id:${id}`
+      : isbn13ForEdition(isbn)
+        ? `isbn:${isbn13ForEdition(isbn)}`
+        : `title:${identityText(title)}:${identityText(author)}`;
+  for (const p of pending) {
+    const values = p.after_fields as ChangeFields;
+    const matched = books.find((b) => b.id === p.book_id);
+    seen.add(
+      identityKey(
+        String(values.goodreads_book_id ?? matched?.goodreads_book_id ?? "") || null,
+        String(values.isbn ?? matched?.isbn ?? "") || null,
+        p.book_label,
+        String(values.author ?? matched?.author ?? ""),
+      ),
     );
-    const { error } = await supabase
-      .from("user_books")
-      .update(changes as Partial<UserBook>)
-      .eq("id", before.id)
-      .eq("user_id", userId);
-    if (error) return { error: "Could not update an existing book." };
   }
-  ids.push(
-    ...plan.all
-      .map((b) => (b as { id?: string }).id)
-      .filter((id): id is string => !!id && books.some((x) => x.id === id)),
+  const issues: ReviewIssue[] = [];
+  const proposals = parsed.data.map(
+    ({ custom_shelves, inputKey, resolution, _csvFinished, ...row }) => {
+      const key = identityKey(row.goodreads_book_id, row.isbn, row.title, row.author);
+      if (seen.has(key)) {
+        issues.push({ label: row.title, reason: "Duplicate input record." });
+        return null;
+      }
+      seen.add(key);
+      const match = matchGoodreadsBook(row, books);
+      const explicit =
+        match.kind === "conflict" && resolution && resolution !== "new"
+          ? match.candidates.find((b) => b.id === resolution)
+          : undefined;
+      const distinct = match.kind === "conflict" && resolution === "new";
+      if (match.kind === "conflict" && !explicit && !distinct) {
+        issues.push({
+          label: row.title,
+          reason: match.method + " needs review.",
+          inputKey,
+          candidates: match.candidates
+            .filter(
+              (b) =>
+                !row.goodreads_book_id ||
+                !b.goodreads_book_id ||
+                b.goodreads_book_id === row.goodreads_book_id,
+            )
+            .map((b) => ({
+              id: b.id,
+              label: `${b.title} · ${b.author}${b.isbn ? " · " + b.isbn : ""}`,
+            })),
+        });
+        return null;
+      }
+      const ambiguousHistory =
+        matchGoodreadsBook({ title: row.title }, books).kind === "conflict" ||
+        match.kind === "conflict";
+      if (ambiguousHistory) {
+        row.started_on = null;
+        row.finished_on = row.status === "finished" ? (_csvFinished ?? null) : null;
+        row.read_history = [];
+      }
+      const book = match.kind === "match" ? match.book : (explicit ?? null);
+      if (book && ids.has(book.id)) {
+        issues.push({
+          label: row.title,
+          reason: "Another reviewed row already targets this library book.",
+        });
+        return null;
+      }
+      if (shelvesOnly && !book) {
+        issues.push({ label: row.title, reason: "No existing match for this shelf membership." });
+        return null;
+      }
+      const tags = custom_shelves.filter((sh) => !book || !currentTags.has(`${book.id}|${sh.key}`));
+      let patch: ChangeFields;
+      if (!book) patch = { ...row, ...(row.isbn ? { cover_url: coverByISBN(row.isbn) } : {}) };
+      else {
+        patch = {};
+        const differentEdition = Boolean(
+          row.isbn && book.isbn && isbn13ForEdition(row.isbn) !== isbn13ForEdition(book.isbn),
+        );
+        const editionFields = new Set([
+          "isbn",
+          "publisher",
+          "binding",
+          "page_count",
+          "published_year",
+          "edition_year",
+        ]);
+        for (const field of EXISTING_CSV_FIELDS) {
+          const old = book[field],
+            value = row[field];
+          if (
+            (old != null && old !== "" && (!Array.isArray(old) || old.length)) ||
+            value == null ||
+            value === "" ||
+            (Array.isArray(value) && !value.length) ||
+            (differentEdition && editionFields.has(field)) ||
+            (field === "finished_on" && book.status !== "finished")
+          )
+            continue;
+          patch[field] = value;
+        }
+        if (patch.isbn && !book.cover_url) patch.cover_url = coverByISBN(String(patch.isbn));
+        if (patch.started_on && book.finished_on && String(patch.started_on) > book.finished_on)
+          delete patch.started_on;
+        if (patch.finished_on && book.started_on && String(patch.finished_on) < book.started_on)
+          delete patch.finished_on;
+        // Supplemental title-only reading histories may never cross an edition conflict.
+        if (differentEdition || match.kind === "conflict") {
+          delete patch.read_history;
+          delete patch.started_on;
+          delete patch.finished_on;
+        }
+      }
+      const method = explicit
+        ? "Reviewed match"
+        : distinct
+          ? "Reviewed separate edition"
+          : match.method;
+      const item = reviewItem(
+        batch,
+        "csv",
+        `${source.slice(0, 160)} · ${method}`,
+        book,
+        shelvesOnly ? {} : patch,
+        tags.map((tag) => ({ ...tag, position: tag.position ?? null })),
+      );
+      if (item) ids.add(item.book_id ?? null);
+      else
+        issues.push({
+          label: row.title,
+          reason: "This book already has the supplied fields and shelves.",
+        });
+      return item;
+    },
   );
-  revalidatePath("/library");
-  return {
-    added: inserts.length,
-    updated: plan.updates.length,
-    skipped: plan.skipped.length,
-    existing: plan.existing,
-    ids: [...new Set(ids)],
-  };
+  return { items: await stageReview(supabase, proposals), issues };
+}
+
+const evidence = z.object({
+  title: z.string().max(500).optional(),
+  author: z.string().max(300).optional(),
+  isbn: z.string().max(24).optional(),
+  goodreads_book_id: z
+    .string()
+    .regex(/^\d{1,30}$/)
+    .nullish(),
+  type: z.enum(["reading", "finished", "tbr"]),
+  start: date,
+  end: date,
+  date,
+  invalid: z.boolean().optional(),
+});
+
+export async function previewGoodreadsDates(batch: string, records: unknown, sources: string) {
+  const parsed = z.array(evidence).min(1).max(2500).safeParse(records);
+  if (!parsed.success || !z.guid().safeParse(batch).success)
+    return { error: "Choose a supported Goodreads JSON file with usable records." };
+  const { supabase, books } = await ownBooks();
+  const plan = planDateEvidence(
+    parsed.data.map((record) => ({
+      ...record,
+      start: record.start ?? null,
+      end: record.end ?? null,
+      date: record.date ?? null,
+    })),
+    books,
+    await localToday(),
+  );
+  const review = plan.changes.map(({ book, fields, methods }) =>
+    reviewItem(batch, "dates", `${sources.slice(0, 160)} · ${methods.join(", ")}`, book, fields),
+  );
+  return { items: await stageReview(supabase, review), issues: plan.issues, counts: plan.counts };
 }
 
 /** The reader's books that are still missing catalog metadata (legacy "Fill missing metadata"). */
 export async function booksNeedingMetadata(): Promise<string[]> {
   const { books } = await ownBooks();
   return books.filter(needsImportEnrichment).map((b) => b.id);
-}
-
-export type EnrichResult = {
-  error?: string;
-  saved?: number;
-  genreFilled?: number;
-  editionMatched?: number;
-  unresolved?: number;
-  errors?: number;
-};
-
-/**
- * Fill blank catalog fields on a few of the reader's books. Runs on the server
- * so the Google key stays here and Open Library sees one paced client.
- * Only ENRICH_FIELDS that were blank can change; covers must be allow-listed.
- */
-export async function enrichBooks(ids: unknown): Promise<EnrichResult> {
-  const parsed = z.array(z.guid()).min(1).max(ENRICH_BATCH).safeParse(ids);
-  if (!parsed.success) return { error: "Choose books to look up." };
-  const { supabase, claims } = await requireUser();
-  const limited = rateLimit(`enrich:${claims.sub}`, { limit: 150, windowMs: 60 * 60_000 });
-  if (!limited.ok)
-    return {
-      error:
-        "Metadata lookups are paused for a while to respect the catalogs’ limits. Try again later.",
-    };
-  const { data: books } = await supabase
-    .from("user_books")
-    .select("*")
-    .eq("user_id", claims.sub)
-    .in("id", parsed.data);
-  if (!books?.length)
-    return { saved: 0, genreFilled: 0, editionMatched: 0, unresolved: 0, errors: 0 };
-  const result = await enrichAfterGoodreadsImport(books, {
-    googleKey: catalogServer().googleKey,
-    // The server's catalog client already paces Open Library for everyone.
-    pacingMs: 0,
-    // Series totals stay a per-book lookup on the book page.
-    seriesConfigured: async () => false,
-    save: async (book) => {
-      const changes = Object.fromEntries(ENRICH_FIELDS.map((k) => [k, book[k] ?? null]));
-      changes.cover_url = allowedCoverUrl(changes.cover_url as string | null) ?? null;
-      const { error } = await supabase
-        .from("user_books")
-        .update(changes as Partial<UserBook>)
-        .eq("id", book.id)
-        .eq("user_id", claims.sub);
-      if (error) throw new Error(error.message);
-    },
-  });
-  revalidatePath("/library");
-  return {
-    saved: result.saved,
-    genreFilled: result.genreFilled,
-    editionMatched: result.editionMatched,
-    unresolved: result.unresolved,
-    errors: result.errors,
-  };
 }
 
 export type BulkMode = "editions" | "genres";
@@ -262,72 +381,122 @@ export async function booksForBulk(mode: BulkMode): Promise<string[]> {
   return (mode === "editions" ? books.filter((b) => !b.edition_key) : books).map((b) => b.id);
 }
 
-/**
- * Legacy "Match editions" (fill blank edition details where the catalogs agree
- * on several fields) and "Refresh genres" (replace genres with the catalog's
- * standardized ones; covers and everything else untouched).
- */
-export async function bulkCatalogUpdate(ids: unknown, mode: unknown): Promise<EnrichResult> {
+export async function seriesBackfillQueue() {
+  const { books } = await ownBooks();
+  const { bulkSeriesGroups } = await import("@/lib/series-backfill");
+  return bulkSeriesGroups(books).map(({ key, name, author, eligible, manual, books: members }) => ({
+    key,
+    name,
+    author,
+    eligible,
+    manual,
+    total: members.length,
+  }));
+}
+
+export async function previewSeriesGroup(batch: string, key: string) {
+  if (!z.guid().safeParse(batch).success || typeof key !== "string" || key.length > 700)
+    return { error: "Choose a valid series." };
+  const { supabase, books } = await ownBooks();
+  const { bulkSeriesGroups, confirmBulkSeries } = await import("@/lib/series-backfill");
+  const { lookupSeriesOnServer, seriesChanges } = await import("@/utils/series-catalog-server");
+  const { serverEnv } = await import("@/utils/server-env");
+  if (!serverEnv.listOfBooksApiKey()) return { error: "Series catalog lookup is not configured." };
+  const group = bulkSeriesGroups(books).find((g) => g.key === key);
+  if (!group) return { error: "This series is no longer in your library." };
+  const { data: reserved, error: reservationError } = await supabase.rpc(
+    "reserve_series_bulk_lookup",
+    { p_query: group.name },
+  );
+  if (reservationError || !reserved)
+    return { error: "Bulk series lookup limit reached. Resume after the current quota window." };
+  const result = await lookupSeriesOnServer({ series: group.name });
+  if (result === "unconfigured" || !result)
+    return { error: "The catalog did not return a usable result. Retry or skip this group." };
+  const matched = group.books.filter((book) => confirmBulkSeries(book, result));
+  const confirmed = new Date().toISOString();
+  const proposals = matched.map((book) => {
+    const patch = seriesChanges(book, result);
+    return reviewItem(
+      batch,
+      "series",
+      "List Of Books · exact series, author, and installment",
+      book,
+      {
+        ...patch,
+        series_source_url: book.series_source_url ?? result.url,
+        series_checked_at: confirmed,
+      } as ChangeFields,
+    );
+  });
+  return {
+    items: await stageReview(supabase, proposals),
+    unmatched: group.books.length - matched.length,
+    unknown: result.totalBooks == null ? 1 : 0,
+  };
+}
+
+export async function previewExistingCatalog(batch: string, ids: unknown, mode: unknown) {
   const parsed = z.array(z.guid()).min(1).max(ENRICH_BATCH).safeParse(ids);
-  const kind = z.enum(["editions", "genres"]).safeParse(mode);
-  if (!parsed.success || !kind.success) return { error: "Choose books to look up." };
+  const kind = z.enum(["fill", "editions", "genres"]).safeParse(mode);
+  if (!parsed.success || !kind.success || !z.guid().safeParse(batch).success)
+    return { error: "Choose books to review." };
   const { supabase, claims } = await requireUser();
-  const limited = rateLimit(`enrich:${claims.sub}`, { limit: 150, windowMs: 60 * 60_000 });
-  if (!limited.ok)
-    return {
-      error:
-        "Metadata lookups are paused for a while to respect the catalogs’ limits. Try again later.",
-    };
-  const { data: books } = await supabase
+  const limit = rateLimit(`catalog-preview:${claims.sub}`, { limit: 150, windowMs: 3_600_000 });
+  if (!limit.ok) return { error: "Catalog lookup is paused. Resume later." };
+  const { data: books, error } = await supabase
     .from("user_books")
     .select("*")
     .eq("user_id", claims.sub)
     .in("id", parsed.data);
-  const result = { saved: 0, genreFilled: 0, editionMatched: 0, unresolved: 0, errors: 0 };
+  if (error) return { error: "Could not load your selected books." };
   const { googleKey } = catalogServer();
+  const proposals = [];
+  const issues: ReviewIssue[] = [];
   for (const book of books ?? []) {
     try {
-      let changes: Partial<UserBook> | null = null;
-      if (kind.data === "editions") {
-        const lookup = await enrichBookMetadata(book, googleKey, {
-          preserveCover: true,
-          matchEdition: true,
-        });
-        const updated = applyTrustedMetadata(book, lookup);
-        if (metadataChanged(book, updated)) {
-          changes = Object.fromEntries(
-            ENRICH_FIELDS.map((k) => [k, updated[k] ?? null]),
-          ) as Partial<UserBook>;
-          changes.cover_url = allowedCoverUrl(changes.cover_url) ?? null;
-          if (!book.edition_key && updated.edition_key) result.editionMatched++;
-        }
-        if (!updated.edition_key) result.unresolved++;
-      } else {
-        const lookup = await enrichBookMetadata(book, googleKey, {
-          preserveCover: true,
-          forceGenres: true,
-        });
-        if (
-          lookup.genres?.length &&
-          JSON.stringify(lookup.genres) !== JSON.stringify(book.genres ?? [])
-        ) {
-          changes = { genres: lookup.genres, work_key: lookup.work_key || book.work_key };
-          result.genreFilled++;
-        } else if (!lookup.genres?.length) result.unresolved++;
-      }
-      if (changes) {
-        const { error } = await supabase
-          .from("user_books")
-          .update(changes)
-          .eq("id", book.id)
-          .eq("user_id", claims.sub);
-        if (error) throw error;
-        result.saved++;
-      }
+      const lookup = await enrichBookMetadata(book, googleKey, {
+        preserveCover: true,
+        matchEdition: kind.data === "editions",
+        forceGenres: kind.data === "genres",
+      });
+      const changes =
+        kind.data === "genres"
+          ? lookup.genres?.length
+            ? { genres: lookup.genres }
+            : {}
+          : catalogMetadataPatch(book, applyTrustedMetadata(book, lookup));
+      const plan = reviewItem(
+        batch,
+        "catalog",
+        "Open Library / Google Books · catalog suggestion",
+        book,
+        changes as ChangeFields,
+      );
+      if (plan) proposals.push(plan);
+      else issues.push({ label: book.title, reason: "No suitable changes found." });
     } catch {
-      result.errors++;
+      issues.push({
+        label: book.title,
+        reason: "Lookup did not complete. Try this book again later.",
+      });
     }
   }
-  revalidatePath("/library");
-  return result;
+  return { items: await stageReview(supabase, proposals), issues };
+}
+
+export async function pendingCatalogReview(batch: string) {
+  if (!z.guid().safeParse(batch).success) return [];
+  const { supabase, claims } = await requireUser();
+  return fetchAllRows((from, to) =>
+    supabase
+      .from("library_change_items")
+      .select("*")
+      .eq("user_id", claims.sub)
+      .eq("batch_id", batch)
+      .in("kind", ["series", "catalog"])
+      .order("created_at")
+      .order("id")
+      .range(from, to),
+  );
 }

@@ -11,7 +11,7 @@ export function BookCard({ book }: { book: LibraryBook }) {
       : null;
   return (
     <Link className="book-card" href={`/books/${book.id}`}>
-      <BookCover title={book.title} author={book.author} coverUrl={book.cover_url} />
+      <BookCover title={book.title} author={book.author} coverUrl={book.cover_url} bookId={book.id} />
       <div className="book-card-body">
         <div className="book-card-title">
           {book.title}{" "}
@@ -39,14 +39,8 @@ export function BookCard({ book }: { book: LibraryBook }) {
         )}
         {progress !== null && (
           <>
-            <div
-              className="progress"
-              role="progressbar"
-              aria-valuenow={progress}
-              aria-valuemin={0}
-              aria-valuemax={100}
-              aria-label="Reading progress"
-            >
+            <div className="progress" role="progressbar" aria-valuenow={progress}
+              aria-valuemin={0} aria-valuemax={100} aria-label="Reading progress">
               <div style={{ width: `${progress}%` }} />
             </div>
             <span className="tiny">{progress}% complete</span>

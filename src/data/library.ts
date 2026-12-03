@@ -1,6 +1,7 @@
 import "server-only";
 
 import type { ActivityMode } from "@/lib/types";
+import { READING_MODES } from "@/lib/book-mode-minutes";
 import { requireUser } from "@/utils/supabase/server";
 
 import { fetchAllRows } from "./fetch-all";
@@ -8,7 +9,7 @@ import { fetchAllRows } from "./fetch-all";
 const BOOK_COLUMNS =
   "id,title,author,genres,status,rating,favorite,page_count,current_page,isbn,asin,publisher,binding," +
   "edition_year,original_published_year,goodreads_added_on,tbr_added_on,started_on,finished_on," +
-  "shelf_order,cover_url,series_name,height_mm,thickness_mm";
+  "shelf_order,created_at,updated_at,cover_url,series_name,height_mm,thickness_mm";
 
 export type LibraryBook = {
   id: string;
@@ -31,6 +32,8 @@ export type LibraryBook = {
   started_on: string | null;
   finished_on: string | null;
   shelf_order: number;
+  created_at: string;
+  updated_at: string;
   cover_url: string | null;
   series_name: string | null;
   height_mm: number | null;
@@ -78,8 +81,10 @@ export async function getLibrary(
 
   const modes = new Map<string, Set<ActivityMode>>();
   for (const s of sessions) {
+    const mode = READING_MODES.includes(s.activity_mode as ActivityMode)
+      ? (s.activity_mode as ActivityMode) : "reading";
     if (!modes.has(s.user_book_id)) modes.set(s.user_book_id, new Set());
-    modes.get(s.user_book_id)!.add((s.activity_mode || "reading") as ActivityMode);
+    modes.get(s.user_book_id)!.add(mode);
   }
   return {
     books: books.map((b) => ({

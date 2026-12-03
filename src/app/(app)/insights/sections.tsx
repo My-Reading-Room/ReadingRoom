@@ -1,8 +1,8 @@
-import Link from "next/link";
+import { useState } from "react";
 
 import { RereadComparisonCard } from "@/components/RereadComparisonCard";
-import { STATUS_TEXT } from "@/lib/book-display";
-import { formatRatio, formatTime } from "@/lib/insights-period";
+import { formatPercent, formatRatio, formatTime } from "@/lib/insights-period";
+import { periodGoalStreaks } from "@/lib/insights-window";
 import {
   activityDistribution,
   completionEfficiency,
@@ -23,10 +23,14 @@ import {
 } from "@/lib/reading-history";
 import { bookReadingDays, dailyReadingGoalStats, readingSpeedByMode } from "@/lib/reading-metrics";
 import { seriesStatistics } from "@/lib/series-insights";
-import { tbrTransitions } from "@/lib/tbr-transitions";
+import { TBR_SOURCE_LABELS, tbrTransitions, type TbrDateFilter } from "@/lib/tbr-transitions";
 
 import { Bar, HabitKpi, SpeedTrend } from "./charts";
-import { FillSeriesButton } from "./FillSeriesButton";
+import { BookModeDonuts } from "./BookModeDonuts";
+import { DataCoverage } from "./DataCoverage";
+import type { SeriesPreference } from "@/lib/series-preferences";
+
+import { SeriesInsights } from "./SeriesInsights";
 import { MODE_COLORS, MODE_TEXT, SPEED_COLORS, SPEED_KEYS, type InsightsContext } from "./context";
 
 const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? "" : "s"}`;
@@ -275,12 +279,16 @@ export function HabitsSection({ ctx }: { ctx: InsightsContext }) {
   const dist = activityDistribution(entries);
   const heat = weekdayTimeHeatmap(entries);
   const goal = dailyReadingGoalStats(ctx.sessions, {
-    targetMinutes: 30,
+    targetMinutes: ctx.dailyGoalForYear(Number(spec.start.slice(0, 4))),
     goalHistory: ctx.goalHistory,
     today: ctx.today,
     periodStart: spec.start,
     periodEnd: spec.end,
     activeFrom: ctx.trackingStart,
+  });
+  const goalStreak = periodGoalStreaks(ctx.sessions, {
+    spec, today: ctx.today, trackingStart: ctx.trackingStart,
+    goalHistory: ctx.goalHistory, targetMinutes: ctx.dailyGoalForYear(Number(spec.start.slice(0, 4))),
   });
   const top = Math.max(1, ...t.buckets.map((x) => x.minutes));
   const wmax = Math.max(1, ...w.days.map((x) => x.avgMinutesPerDay));
@@ -302,15 +310,8 @@ export function HabitsSection({ ctx }: { ctx: InsightsContext }) {
     })
     .join(",");
   return (
-    <section id="insights-habits" className="insight-section">
-      <div className="insight-section-heading">
-        <div className="eyebrow">When &amp; how you read</div>
-        <h2 className="section-title">Reading Habits</h2>
-        <p className="section-sub">
-          Selected period and activity/book filters · optional start times improve time-of-day
-          charts
-        </p>
-      </div>
+    <div className="insight-section">
+      <p className="section-sub">Selected period and activity/book filters · optional start times improve time-of-day charts.</p>
       <div className="card settings-row">
         <h3 className="small-title">Reading by time of day</h3>
         <p className="section-sub">
@@ -435,12 +436,12 @@ export function HabitsSection({ ctx }: { ctx: InsightsContext }) {
           </p>
           <div className="habit-kpis">
             <HabitKpi
-              value={goal.percentDaysMet == null ? "—" : `${Math.round(goal.percentDaysMet)}%`}
+              value={formatPercent(goal.percentDaysMet)}
               label="Calendar days meeting goal"
             />
             <HabitKpi value={`${goal.daysMet}/${goal.evaluatedDays}`} label="Days goal achieved" />
-            <HabitKpi value={goal.currentGoalStreak} label="Current goal streak" />
-            <HabitKpi value={goal.longestGoalStreak} label="Longest goal streak" />
+            <HabitKpi value={goalStreak.current} label="Goal streak in period" />
+            <HabitKpi value={goalStreak.best} label="Longest in period" />
           </div>
         </div>
       </div>
@@ -517,45 +518,56 @@ export function HabitsSection({ ctx }: { ctx: InsightsContext }) {
           </div>
         </div>
       </div>
-    </section>
+      <BookModeDonuts
+        books={ctx.books}
+        sessions={ctx.entries}
+        title={`Reading methods by book · ${spec.label}`}
+        description="Every book with a logged session in the selected time period, using the current book and activity filters."
+      />
+    </div>
   );
 }
 
-export function LibrarySection({ ctx }: { ctx: InsightsContext }) {
+export function LibrarySection({
+  ctx,
+  ownerId,
+  seriesPreferences,
+}: {
+  ctx: InsightsContext;
+  ownerId: string;
+  seriesPreferences: SeriesPreference[];
+}) {
   const all = ctx.books;
-  const lib = libraryStatistics(all, { today: ctx.today });
+  const [tbrDateFilter, setTbrDateFilter] = useState<TbrDateFilter>("all");
+  const lib = libraryStatistics(all, { today: ctx.today, tbrDateFilter });
   const eff = completionEfficiency(all, ctx.sessions, {
     today: ctx.today,
     activityMode: ctx.mode,
   }).slice(0, 7);
   const genreMax = Math.max(1, ...lib.genres.map((x) => x.books));
   const primary = lib.genres.filter((g) => g.genre !== "Uncategorized").slice(0, 10);
-  const transitions = tbrTransitions(all);
+  const transitions = tbrTransitions(all, tbrDateFilter);
   const series = seriesStatistics(all, ctx.sessions);
   const rereads = rereadingStats(all, ctx.sessions);
   const compare = rereadComparisonStats(all, ctx.sessions, { today: ctx.today });
   const tbrMax = Math.max(1, ...lib.tbr.distribution.buckets.map((b) => b.count));
   const drill = ctx.openDrill;
   return (
-    <section id="insights-books" className="insight-section">
-      <div className="insight-section-heading">
-        <div className="eyebrow">From your shelves</div>
-        <h2 className="section-title">Books &amp; Library</h2>
-        <p className="section-sub">
-          Lifetime library and per-book efficiency · not restricted to the selected period
-        </p>
-      </div>
+    <div className="insight-section">
+      <p className="section-sub">Lifetime library and per-book efficiency · not restricted to the selected period or activity/book filters unless explicitly noted.</p>
+      <DataCoverage books={all} sessions={ctx.sessions} today={ctx.today} editable={ctx.editable} />
       <div className="card settings-row">
         <h3 className="small-title">Book completion efficiency</h3>
         <p className="section-sub">
-          Active reading days vs elapsed days, plus average minutes and pages per active day
+          Lifetime latest-reading-pass metrics, with the selected reading-mode filter applied ·
+          Active vs elapsed days, minutes per active day, and measured pages per day
         </p>
         <div className="habit-book-table">
           <div className="habit-book-head">
             <span>Book</span>
             <span>Active / elapsed</span>
             <span>Minutes / day</span>
-            <span>Pages / day</span>
+            <span>Pages / measured day</span>
           </div>
           {eff.length ? (
             eff.map((x, i) => (
@@ -568,14 +580,16 @@ export function LibrarySection({ ctx }: { ctx: InsightsContext }) {
                   </small>
                 </span>
                 <span>
-                  {x.readingDays} / {x.elapsedDays}
+                  {x.readingDays} / {x.elapsedDays ?? "—"}
                 </span>
                 <span>{formatRatio(x.minutesPerActiveDay)}</span>
-                <span>{formatRatio(x.pagesPerActiveDay)}</span>
+                <span>{formatRatio(x.pagesPerMeasuredDay)}</span>
               </div>
             ))
           ) : (
-            <p className="text-sm muted">Log sessions and start dates to calculate this metric.</p>
+            <p className="text-sm muted">
+              Log reading time for a book to see its completion efficiency.
+            </p>
           )}
         </div>
       </div>
@@ -688,43 +702,26 @@ export function LibrarySection({ ctx }: { ctx: InsightsContext }) {
           {rereads.currentlyRereading} currently being reread · {rereads.rereadSessions} logged
           reread sessions.
         </p>
-        <div className="reread-overview-kpis">
-          <HabitKpi
-            value={
-              compare.avgFirstMinutes === null
-                ? "—"
-                : formatTime(Math.round(compare.avgFirstMinutes))
-            }
-            label="Avg original time"
-          />
-          <HabitKpi
-            value={
-              compare.avgRereadMinutes === null
-                ? "—"
-                : formatTime(Math.round(compare.avgRereadMinutes))
-            }
-            label="Avg latest reread time"
-          />
-          <HabitKpi value={compare.pairedTimeCount} label="Paired, completed books" />
-          <HabitKpi
-            value={compare.avgFirstSessions === null ? "—" : compare.avgFirstSessions.toFixed(1)}
-            label="Avg first-read sessions"
-          />
-          <HabitKpi
-            value={compare.avgRereadSessions === null ? "—" : compare.avgRereadSessions.toFixed(1)}
-            label="Avg reread sessions"
-          />
-          <HabitKpi
-            value={
-              compare.mostCommonSwitch
-                ? `${passModeLabel(compare.mostCommonSwitch.from)} → ${passModeLabel(compare.mostCommonSwitch.to)}`
-                : "—"
-            }
-            label="Most common method switch"
-          />
-        </div>
+        {compare.pairedTimeCount > 0 ? (
+          <div className="reread-overview-kpis">
+            <HabitKpi value={formatTime(Math.round(compare.avgFirstMinutes!))} label="Avg original logged time" />
+            <HabitKpi value={formatTime(Math.round(compare.avgRereadMinutes!))} label="Avg latest completed reread time" />
+            <HabitKpi value={compare.pairedTimeCount} label="Complete timed pairs" />
+            {compare.avgFirstSessions !== null && (
+              <HabitKpi value={`${compare.avgFirstSessions.toFixed(1)} / ${compare.avgRereadSessions!.toFixed(1)}`} label="Avg sessions · original / reread" />
+            )}
+            {compare.mostCommonSwitch && (
+              <HabitKpi value={`${passModeLabel(compare.mostCommonSwitch.from)} → ${passModeLabel(compare.mostCommonSwitch.to)}`} label="Most common method switch" />
+            )}
+          </div>
+        ) : rereads.booksReread > 0 ? (
+          <p className="tiny reread-comparison-warning">No completed original/reread pair has a full set of timed sessions yet. Historical date-only reads are retained but not used to invent time or speed comparisons.</p>
+        ) : null}
+        {compare.pairedTimeCount === 0 && compare.mostCommonSwitch && (
+          <p className="tiny">Recorded method change: {passModeLabel(compare.mostCommonSwitch.from)} → {passModeLabel(compare.mostCommonSwitch.to)} (based on sessions only).</p>
+        )}
         {compare.entries.length ? (
-          compare.entries.slice(0, 8).map((b) => (
+          compare.entries.slice(0, 5).map((b) => (
             <div key={b.bookId ?? b.title} className="reread-book-report">
               <div className="rank-top">
                 <strong>{b.title}</strong>
@@ -744,6 +741,18 @@ export function LibrarySection({ ctx }: { ctx: InsightsContext }) {
       <div className="card settings-row">
         <h3 className="small-title">TBR aging</h3>
         <p className="section-sub">Days since each book entered your Want to Read shelf</p>
+        <label className="inline">
+          TBR date source
+          <select
+            className="select"
+            value={tbrDateFilter}
+            onChange={(e) => setTbrDateFilter(e.target.value as TbrDateFilter)}
+          >
+            <option value="all">All usable dates</option>
+            <option value="saved">Saved entry dates</option>
+            <option value="approximate">Approximate dates only</option>
+          </select>
+        </label>
         <div className="habit-kpis">
           <HabitKpi value={lib.tbr.count} label="Books on TBR" />
           <HabitKpi
@@ -777,7 +786,13 @@ export function LibrarySection({ ctx }: { ctx: InsightsContext }) {
               type="button"
               className="tbr-age-row insight-drill-row"
               aria-label={`See ${b.count} books on TBR for ${b.label}`}
-              onClick={() => drill("tbr-age", b.id, `TBR waiting ${b.label}`)}
+              onClick={() =>
+                drill(
+                  tbrDateFilter === "all" ? "tbr-age" : `tbr-age-${tbrDateFilter}`,
+                  b.id,
+                  `TBR waiting ${b.label}`,
+                )
+              }
             >
               <span className="tbr-age-label">{b.label}</span>
               <div className="tbr-age-track">
@@ -807,8 +822,7 @@ export function LibrarySection({ ctx }: { ctx: InsightsContext }) {
                 <span>{x.ageDays} days</span>
               </div>
               <div className="tiny">
-                Reference date {x.addedOn}
-                {x.source !== "tbr_added_on" ? " · approximate" : ""}
+                {x.addedOn} · {x.source ? TBR_SOURCE_LABELS[x.source] : ""}
               </div>
             </div>
           ))
@@ -820,7 +834,8 @@ export function LibrarySection({ ctx }: { ctx: InsightsContext }) {
       <div className="card settings-row">
         <h3 className="small-title">From TBR to reading and finished</h3>
         <p className="section-sub">
-          Wait from the saved TBR date to the first known start or completion
+          Wait from the reference date to the first known start or completion. The two averages may
+          use different books.
         </p>
         <div className="habit-kpis">
           <HabitKpi
@@ -867,95 +882,20 @@ export function LibrarySection({ ctx }: { ctx: InsightsContext }) {
           )}
         </div>
         <p className="tiny">
-          Means use only books with usable dates; {transitions.overall.approximateCount} use an
-          approximate starting date. Unknown and negative intervals are excluded.
+          {transitions.overall.approximateCount} books use a Goodreads or library creation date as
+          an approximate reference. Unknown and negative intervals are excluded.
+          {(transitions.overall.toStartCount < 3 || transitions.overall.toFinishCount < 3) &&
+            " Averages based on fewer than three books can change substantially with one additional record."}
         </p>
       </div>
 
-      <div className="card settings-row">
-        <h3 className="small-title">Series progress &amp; reading patterns</h3>
-        <p className="section-sub">
-          Series order from Goodreads titles such as “Dune (Dune #1)” or Book Details metadata.
-        </p>
-        <div className="habit-kpis">
-          <HabitKpi value={series.fullSeries} label="All known volumes read" />
-          <HabitKpi value={series.startedNotComplete} label="Started, not confirmed complete" />
-          <HabitKpi value={series.tracked} label="Series in library" />
-          <HabitKpi value={series.unverified} label="Started · total unknown" />
-        </div>
-        {series.series.length ? (
-          series.series.map((x) => (
-            <details key={x.name} className="series-card">
-              <summary>
-                <span>
-                  <strong>{x.name}</strong>
-                  <small>
-                    {x.finishedCount} finished · {x.trackedCount} tracked installments
-                    {x.expectedTotal
-                      ? ` of ${x.expectedTotal} known main books`
-                      : " · total unknown"}
-                    {x.inconsistentTotals ? " · conflicting totals" : ""}
-                  </small>
-                </span>
-                <span className="series-status">
-                  {x.fullyRead ? "✓ Fully read" : x.started ? "In progress" : "Not started"}
-                </span>
-              </summary>
-              <div className="series-installments">
-                {x.rows.map((b) => (
-                  <div key={b.bookId} className="series-installment">
-                    <Link href={`/books/${b.bookId}`}>
-                      <strong>
-                        #{b.number} {b.title}
-                      </strong>
-                    </Link>
-                    <span>{STATUS_TEXT[b.status as keyof typeof STATUS_TEXT] ?? b.status}</span>
-                    <span>{b.rating === null ? "Unrated" : `${b.rating.toFixed(2)} ★`}</span>
-                    <div
-                      className="series-rating-track"
-                      title={b.rating === null ? "No rating" : `${b.rating} stars`}
-                    >
-                      <i style={{ width: `${((b.rating || 0) / 5) * 100}%` }} />
-                    </div>
-                    <div
-                      className="series-mode-chart"
-                      aria-label="Reading modes by recorded minutes"
-                    >
-                      {SPEED_KEYS.map((mode) => {
-                        const m = b.speed[mode].minutes;
-                        return m > 0 ? (
-                          <i
-                            key={mode}
-                            style={{
-                              width: `${b.speed.overall.minutes ? (m / b.speed.overall.minutes) * 100 : 0}%`,
-                              background: MODE_COLORS[mode],
-                            }}
-                            title={`${MODE_TEXT[mode]}: ${Math.round(m)} measured minutes`}
-                          />
-                        ) : null;
-                      })}
-                    </div>
-                    <small>
-                      {b.speed.overall.pagesPerHour == null
-                        ? "Speed unavailable"
-                        : `${b.speed.overall.pagesPerHour.toFixed(1)} pg/hr`}{" "}
-                      · {b.sessions} logs
-                    </small>
-                  </div>
-                ))}
-              </div>
-              {ctx.editable && <FillSeriesButton name={x.name} />}
-              <p className="tiny">
-                Totals are only filled where blank; manually entered totals are never overwritten.
-              </p>
-            </details>
-          ))
-        ) : (
-          <p className="tiny">
-            No series detected yet. Edit name, order or known total in Book Details.
-          </p>
-        )}
-      </div>
-    </section>
+      <SeriesInsights
+        key={ownerId}
+        stats={series}
+        ownerId={ownerId}
+        editable={ctx.editable}
+        preferences={seriesPreferences}
+      />
+    </div>
   );
 }

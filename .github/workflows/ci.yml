@@ -39,6 +39,8 @@ jobs:
       - run: npm run lint
       - run: npm run typecheck
       - run: npm test
+      - name: Legacy app tests
+        run: npm run test:legacy
       - run: npm run build
 
   database:

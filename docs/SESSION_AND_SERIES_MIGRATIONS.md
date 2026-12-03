@@ -1,0 +1,7 @@
+# Session methods and series preferences
+
+Apply the session and series migrations in timestamp order before deploying the matching app. The migrations preserve existing session rows and book progress. Percentage checkpoints are scoped to a book, reading pass, and edition revision. Changes to edition key, ISBN, or page count start a new revision. Estimates round to the nearest whole page using the count captured when the session was logged. For example, 25% to 32% of a 400-page edition records 28 estimated pages.
+
+Series preferences follow the normalized series name used by Insights for that reader. Case, whitespace, and Unicode normalization differences keep the same preference. When a distinct name disappears after a rename or merge, readers can move its preference to the surviving series in Insights. Readers can save a device-only hidden setting from the same editor to sync it to other devices.
+
+For an application rollback, keep both migrations in place to preserve the new data. The previous app can read the minutes and existing page records, but its edit form cannot save either new session method. To fully reverse the database migrations, export the new session fields and series preferences first. The previous schema cannot represent the new rows as-is. Decide how to retain those sessions before removing the new fields, and restore the prior session constraint and RPC definitions together.

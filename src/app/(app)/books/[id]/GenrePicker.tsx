@@ -85,7 +85,8 @@ export function GenrePicker({ name, initial }: { name: string; initial: string[]
       )}
       <p className="tiny genre-explainer">
         Choose from {STANDARD_GENRES.length} standard genres. The first listed is primary for
-        Insights.
+        Insights. "Epic Fantasy" is a fiction subgenre; "Manga" and "Graphic Novels" are book
+        formats retained here as shelf categories (not anime as a separate book genre).
       </p>
     </div>
   );

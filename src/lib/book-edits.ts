@@ -9,7 +9,7 @@ import {
   normalizeASIN,
   normalizeISBN,
 } from "./book-detail-metadata";
-import { readingPasses, updateLatestPass } from "./reading-history";
+import { finishTimeZone, readingPasses, updateLatestPass } from "./reading-history";
 import { isSeriesSourceURL } from "./series-catalog";
 import { seriesMetadata } from "./series-insights";
 import type { BookInput, BookStatus, IsoDate } from "./types";
@@ -22,6 +22,8 @@ export type BookEditForm = {
   rating: string;
   started_on: string;
   finished_on: string;
+  finished_local_time?: string;
+  finished_time_zone?: string;
   page_count: string;
   current_page: string;
   isbn: string;
@@ -177,11 +179,20 @@ export function applyBookEdits<B extends BookInput>(
   const seriesName = trimmed(form.series_name);
   if (seriesName.length > LIMITS.seriesName) return fail("Series name is too long.");
 
+  const requestedTime = form.finished_local_time || "";
+  if (requestedTime && !/^([01]\d|2[0-3]):[0-5]\d$/.test(requestedTime))
+    return fail("Enter a valid local finish time (HH:MM), or leave it blank.");
+  if (requestedTime && status !== "finished")
+    return fail("Only finished books can have a completion time.");
+  if (requestedTime && form.finished_time_zone && !finishTimeZone(form.finished_time_zone))
+    return fail("Choose a valid local completion time zone.");
   let finished: IsoDate | null = form.finished_on || null;
   // A historical, year-only finish must not silently become today's exact date.
   if (status === "finished" && !finished && !readingPasses(book).at(-1)?.finished_year)
     finished = today;
   if (status !== "finished") finished = null;
+  if (requestedTime && !finished)
+    return fail("A completion time requires an exact finish date.");
 
   const proposal = seriesProposal;
   const catalogApplied = Boolean(
@@ -202,11 +213,17 @@ export function applyBookEdits<B extends BookInput>(
       ? book.tbr_added_on || String(book.created_at ?? "").slice(0, 10) || today
       : today;
 
+  // A deliberate TBR -> Currently Reading transition has a real local start date.
+  // Never infer one while merely saving TBR metadata or importing an old book.
+  const startedOn =
+    form.started_on ||
+    (book.status === "tbr" && status === "reading" && !book.started_on ? today : null);
+
   const updated = {
     ...book,
     status,
     rating,
-    started_on: form.started_on || null,
+    started_on: startedOn,
     finished_on: finished,
     page_count: pages,
     current_page: status === "finished" && pages ? pages : current,
@@ -243,5 +260,5 @@ export function applyBookEdits<B extends BookInput>(
     notes: form.notes || "",
     tbr_added_on: status === "tbr" ? form.tbr_added_on || tbrDefault : book.tbr_added_on || null,
   };
-  return { ok: true, book: updateLatestPass(book, updated) as B };
+  return { ok: true, book: updateLatestPass(book, updated, requestedTime || null, form.finished_time_zone || null) as B };
 }

@@ -9,16 +9,22 @@ import { AuthForm } from "../AuthForm";
 
 export const metadata: Metadata = { title: "Sign in" };
 
-type LoginSearchParams = Promise<{ next?: string | string[]; error?: string | string[] }>;
+type LoginSearchParams = Promise<{ next?: string | string[]; error?: string | string[]; reset?: string | string[] }>;
 
 async function LoginForm({ searchParams }: { searchParams: LoginSearchParams }) {
-  const { next, error } = await searchParams;
+  const { next, error, reset } = await searchParams;
+
 
   return (
     <>
       {error === "link" && (
         <div className="notice error" role="alert">
           That link is invalid or has expired. Sign in, or request a new link.
+        </div>
+      )}
+      {reset === "success" && (
+        <div className="notice" role="status">
+          Password updated. Sign in with your new password.
         </div>
       )}
       <AuthForm
@@ -46,6 +52,9 @@ export default function LoginPage({ searchParams }: PageProps<"/login">) {
       <Suspense>
         <LoginForm searchParams={searchParams} />
       </Suspense>
+      <p className="auth-foot">
+        <Link href="/forgot-password">Forgot your password?</Link>
+      </p>
       <p className="auth-foot">
         New here? <Link href="/signup">Create an account</Link>
       </p>

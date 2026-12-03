@@ -1,8 +1,12 @@
 "use client";
 
+import { useState } from "react";
+
 import { useActionForm } from "@/hooks/useActionForm";
+import { Celebration } from "@/components/Celebration";
 import { useLocalToday } from "@/hooks/useLocalToday";
 import { STATUS_TEXT } from "@/lib/book-display";
+import { readingPasses } from "@/lib/reading-history";
 import { seriesMetadata } from "@/lib/series-insights";
 import type { UserBook } from "@/lib/types";
 
@@ -42,6 +46,14 @@ export function BookEditForm({ book }: { book: UserBook }) {
     {},
   );
   const today = useLocalToday();
+  const [status, setStatus] = useState(book.status);
+  const [pageCount, setPageCount] = useState(book.page_count == null ? "" : String(book.page_count));
+  const [currentPage, setCurrentPage] = useState(String(book.current_page ?? 0));
+  const [startDate, setStartDate] = useState(book.started_on ?? "");
+  const knownFinish = readingPasses(book).at(-1);
+  const [finishDate, setFinishDate] = useState(book.finished_on ?? "");
+  const [finishTime, setFinishTime] = useState(knownFinish?.finished_local_time ?? "");
+  const [finishZone, setFinishZone] = useState(knownFinish?.finished_time_zone ?? "");
   const series = seriesMetadata(book);
 
   return (
@@ -50,7 +62,21 @@ export function BookEditForm({ book }: { book: UserBook }) {
       <section className="book-status-edit" aria-label="Edit reading status">
         <div className="book-status-main">
           <label htmlFor="edit-status">Reading status</label>
-          <select className="select" id="edit-status" name="status" defaultValue={book.status}>
+          <select
+            className="select"
+            id="edit-status"
+            name="status"
+            value={status}
+            onChange={(event) => {
+              const next = event.target.value;
+              setStatus(next);
+              if (next !== "finished") {setFinishTime("");setFinishZone("");}
+              if (next === "finished" && pageCount) setCurrentPage(pageCount);
+              if (book.status === "tbr" && next === "reading" && !startDate && today) {
+                setStartDate(today);
+              }
+            }}
+          >
             {Object.entries(STATUS_TEXT).map(([id, label]) => (
               <option key={id} value={id}>
                 {label}
@@ -80,32 +106,48 @@ export function BookEditForm({ book }: { book: UserBook }) {
             ))}
           </select>
         </div>
-        <Field
-          label="Started reading"
-          name="started_on"
-          type="date"
-          defaultValue={book.started_on}
-        />
-        <Field
-          label="Finished reading"
-          name="finished_on"
-          type="date"
-          defaultValue={book.finished_on}
-        />
-        <Field
-          label="Page count (exact edition)"
-          name="page_count"
-          type="number"
-          min={1}
-          defaultValue={book.page_count}
-        />
-        <Field
-          label="Current page"
-          name="current_page"
-          type="number"
-          min={0}
-          defaultValue={book.current_page ?? 0}
-        />
+        <div className="formfield">
+          <label htmlFor="edit-started_on">Started reading</label>
+          <input
+            className="input"
+            id="edit-started_on"
+            name="started_on"
+            type="date"
+            value={startDate}
+            onChange={(event) => setStartDate(event.target.value)}
+          />
+          {book.status === "tbr" && status === "reading" && (
+            <p className="tiny">Starts today by default. You can change the date before saving.</p>
+          )}
+        </div>
+        <div className="formfield">
+          <label htmlFor="edit-finished_on">Finished reading date</label>
+          <input className="input" id="edit-finished_on" name="finished_on" type="date"
+            value={finishDate} onChange={(event) => {
+              setFinishDate(event.target.value);
+              // The time belongs to the exact date. Never carry it onto another date.
+              setFinishTime("");
+              setFinishZone("");
+            }} />
+        </div>
+        {/* Keep an existing recorded time when the completion date is unchanged.
+            Changing the shelf to Finished without a timed session records the
+            date only; no midnight or manually guessed time is requested. */}
+        <input type="hidden" name="finished_local_time" value={status === "finished" ? finishTime : ""} />
+        <input type="hidden" name="finished_time_zone" value={status === "finished" ? finishZone : ""} />
+        <div className="formfield">
+          <label htmlFor="edit-page_count">Page count (exact edition)</label>
+          <input className="input" id="edit-page_count" type="number" min={1} name="page_count"
+            value={pageCount} onChange={event => {
+              setPageCount(event.target.value);
+              if (status === "finished") setCurrentPage(event.target.value);
+            }} />
+        </div>
+        <div className="formfield">
+          <label htmlFor="edit-current_page">Current page</label>
+          <input className="input" id="edit-current_page" type="number" min={0} name="current_page"
+            value={currentPage} onChange={event => setCurrentPage(event.target.value)} />
+        </div>
         <Field
           label="ISBN-10 / ISBN-13"
           name="isbn"
@@ -230,6 +272,7 @@ export function BookEditForm({ book }: { book: UserBook }) {
           {state.error}
         </div>
       )}
+      {state.completedNow && <Celebration label="Book completed!" />}
       {state.message && (
         <div className="notice" role="status">
           {state.message}

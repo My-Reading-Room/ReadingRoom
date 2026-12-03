@@ -16,7 +16,7 @@ export async function GET(request: NextRequest) {
   const supabase = await createClient();
   const me = guard.userId;
   // Every query is scoped to the reader's own rows: never other people's records.
-  const all = <T>(table: "user_books" | "reading_sessions" | "chapter_boundaries") =>
+  const all = <T>(table: "user_books" | "chapter_boundaries") =>
     fetchAllRows<T>(
       (from, to) =>
         supabase.from(table).select("*").eq("user_id", me).order("id").range(from, to) as never,
@@ -34,8 +34,29 @@ export async function GET(request: NextRequest) {
       headers: headers(`reading-room-books-${today}.csv`, "text/csv; charset=utf-8"),
     });
   }
-  const [sessions, chapters, profile, goals, goalHistory, shelf] = await Promise.all([
-    all("reading_sessions"),
+  const [
+    sessionRows,
+    chapters,
+    profile,
+    goals,
+    goalHistory,
+    shelf,
+    personalShelves,
+    personalShelfBooks,
+    sessionEditions,
+    seriesPreferences,
+    bookNotes,
+    readerTools,
+    reviews,
+  ] = await Promise.all([
+    fetchAllRows((from, to) =>
+      supabase
+        .from("reading_sessions")
+        .select("*,reading_session_private_notes(note)")
+        .eq("user_id", me)
+        .order("id")
+        .range(from, to),
+    ),
     all("chapter_boundaries"),
     supabase
       .from("profiles")
@@ -59,16 +80,68 @@ export async function GET(request: NextRequest) {
       .eq("user_id", me)
       .maybeSingle()
       .then((r) => r.data),
+    fetchAllRows((from, to) =>
+      supabase.from("personal_shelves").select("*").eq("user_id", me).order("id").range(from, to),
+    ),
+    fetchAllRows((from, to) =>
+      supabase
+        .from("personal_shelf_books")
+        .select("*")
+        .order("shelf_id")
+        .order("book_id")
+        .range(from, to),
+    ),
+    fetchAllRows((from, to) =>
+      supabase.from("reading_session_editions").select("*").order("session_id").range(from, to),
+    ),
+    fetchAllRows((from, to) =>
+      supabase
+        .from("series_preferences")
+        .select("*")
+        .eq("user_id", me)
+        .order("series_key")
+        .range(from, to),
+    ),
+    fetchAllRows((from, to) =>
+      supabase
+        .from("book_private_notes")
+        .select("book_id,note")
+        .eq("user_id", me)
+        .order("book_id")
+        .range(from, to),
+    ),
+    fetchAllRows((from, to) =>
+      supabase
+        .from("reader_tool_entries")
+        .select("*")
+        .eq("user_id", me)
+        .order("kind")
+        .order("entry_key")
+        .range(from, to),
+    ),
+    fetchAllRows((from, to) =>
+      supabase.from("book_reviews").select("*").eq("user_id", me).order("book_id").range(from, to),
+    ),
   ]);
+  const privateNotes = new Map(bookNotes.map((row) => [row.book_id, row.note]));
   const backup = {
     exported_at: new Date().toISOString(),
     profile,
-    books,
-    sessions,
+    books: books.map((book) => ({ ...book, notes: privateNotes.get(String(book.id)) ?? "" })),
+    sessions: sessionRows.map(({ reading_session_private_notes: privateNote, ...session }) => ({
+      ...session,
+      notes: privateNote?.note ?? session.notes,
+    })),
     chapters,
     goals,
     goalHistory,
     shelf,
+    personalShelves,
+    personalShelfBooks,
+    sessionEditions,
+    seriesPreferences,
+    readerTools,
+    reviews,
   };
   return new NextResponse(JSON.stringify(backup, null, 2), {
     headers: headers(`reading-room-backup-${today}.json`, "application/json"),

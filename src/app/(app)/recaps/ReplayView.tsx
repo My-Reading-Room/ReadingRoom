@@ -1,9 +1,12 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import Link from "next/link";
+import { Celebration } from "@/components/Celebration";
+import { readingHighlights } from "@/lib/reader-tools";
+import { useEffect, useMemo, useRef, useState } from "react";
 
 import type { InsightsData } from "@/data/insights";
-import { allowedCoverUrl } from "@/lib/cover-hosts";
+import { CoverImage } from "@/components/BookCover";
 import { buildReadingReplay, replayPeriod } from "@/lib/reading-replay";
 import { profileTrackingStart } from "@/lib/tracking-start";
 import type { IsoDate } from "@/lib/types";
@@ -59,15 +62,17 @@ export function replayModel(data: InsightsData, today: IsoDate, kind: Kind, offs
   });
 }
 
-export function replayShareText(recap: Recap) {
+export function replayShareText(recap: Recap, showEstimates = false) {
   const p = recap.period;
   const lines = [
     `My Reading Room · ${NAMES[p.kind as Kind]} Replay · ${p.label}`,
     `Finished books: ${recap.finished.length}`,
     `Tracked reading time: ${recap.hasSessionData ? hm(recap.minutes) : "not recorded"}`,
-    `Tracked pages progressed: ${recap.hasSessionData ? nf(recap.pages) : "not recorded"}`,
+    `Pages progressed: ${recap.pages || recap.estimatedPages ? `${recap.estimatedPages ? "~" : ""}${nf(recap.pages + (recap.estimatedPages ?? 0))}` : "not recorded"}`,
     `Active days: ${recap.hasSessionData ? nf(recap.activeDays) : "not recorded"}`,
   ];
+  if (showEstimates && recap.estimatedPages != null)
+    lines.push(`Of these, estimated page equivalents: ~${nf(recap.estimatedPages)}`);
   if (recap.goal?.days) lines.push(`Daily goals met: ${recap.goal.daysMet} / ${recap.goal.days}`);
   if (recap.topBooks[0]) lines.push(`Most-read by time: ${recap.topBooks[0].book.title}`);
   return lines.join("\n");
@@ -103,13 +108,11 @@ function Fact({ number, label }: { number: React.ReactNode; label: string }) {
   );
 }
 
-function ReplayCover({ book }: { book: { title?: string | null; cover_url?: string | null } }) {
-  const src = allowedCoverUrl(book.cover_url);
+function ReplayCover({ book }: { book: { id?: string | null; title?: string | null; cover_url?: string | null } }) {
   return (
     <div className="replay-book-cover">
       <span>{book.title || "A good book"}</span>
-      {/* eslint-disable-next-line @next/next/no-img-element -- allow-listed remote covers, as BookCover */}
-      {src && <img loading="lazy" decoding="async" referrerPolicy="no-referrer" src={src} alt="" />}
+      <CoverImage coverUrl={book.cover_url} bookId={book.id} />
     </div>
   );
 }
@@ -127,9 +130,10 @@ function Split({ items }: { items: [string, React.ReactNode][] }) {
   );
 }
 
-function cards(r: Recap): Card[] {
+function cards(r: Recap, showEstimates: boolean, titles: Record<string, string>): Card[] {
   const kind = r.period.kind as Kind;
   const minutesText = r.hasSessionData ? hm(r.minutes) : "—";
+  const highlights = readingHighlights(r.rows);
   const timeline = r.timeline || [];
   const sparkMax = Math.max(1, ...timeline.map((d) => d.value));
   const modeTotal = r.mode.reduce((n, x) => n + x.minutes, 0);
@@ -202,7 +206,10 @@ function cards(r: Recap): Card[] {
         <>
           <div className="replay-facts">
             <Fact number={minutesText} label="Reading time" />
-            <Fact number={r.hasSessionData ? nf(r.pages) : "—"} label="Pages progressed" />
+            <Fact number={r.pages || r.estimatedPages ? `${r.estimatedPages ? "~" : ""}${nf(r.pages + (r.estimatedPages ?? 0))}` : "—"} label="Pages progressed (including estimates)" />
+            {showEstimates && r.estimatedPages != null && (
+              <Fact number={`~${nf(r.estimatedPages)}`} label="Estimated share of page progress" />
+            )}
             <Fact number={r.hasSessionData ? nf(r.activeDays) : "—"} label="Active days" />
             <Fact number={nf(r.finished.length)} label="Books completed" />
             <Fact number={r.hasSessionData ? nf(r.sessions) : "—"} label="Reading sessions" />
@@ -215,11 +222,13 @@ function cards(r: Recap): Card[] {
               label="Measured pages / hour"
             />
           </div>
-          <p className="replay-muted">
-            {nf(r.physicalPages)} print pages
-            {r.audioPages ? ` + ${nf(r.audioPages)} audio equivalents` : ""}. Combined reading +
-            listening counts once.
-          </p>
+          {r.hasExactPages && (
+            <p className="replay-muted">
+              {nf(r.physicalPages)} print pages
+              {r.audioPages ? ` + ${nf(r.audioPages)} audio equivalents` : ""}. Combined reading +
+              listening counts once. Additional percentage-estimated pages are included only in the approximate progress total, never in measured speed.
+            </p>
+          )}
         </>
       ),
     },
@@ -310,6 +319,42 @@ function cards(r: Recap): Card[] {
             {r.topBooks.length
               ? "Ranked by logged reading time."
               : "Finished dates come from saved book history, including Goodreads imports."}
+          </p>
+        </>
+      ),
+    },
+    {
+      id: "highlights",
+      tag: "Reading highlights",
+      title: "The moments that stood out",
+      content: (
+        <>
+          {highlights.longest && (
+            <p>
+              <strong>Longest session</strong> · {highlights.longest.duration_minutes} min ·{" "}
+              {highlights.longest.session_date}
+              {titles[highlights.longest.user_book_id ?? ""]
+                ? ` · ${titles[highlights.longest.user_book_id ?? ""]}`
+                : ""}
+            </p>
+          )}
+          {highlights.day && (
+            <p>
+              <strong>Busiest reading day</strong> · {highlights.day.minutes} min ·{" "}
+              {highlights.day.date} · {highlights.day.books} books · {highlights.day.sessions}{" "}
+              sessions
+            </p>
+          )}
+          {!highlights.longest && <p>No timed sessions in this completed period.</p>}
+          {highlights.badge ? (
+            <p>
+              <strong>{highlights.badge.name}</strong> · {highlights.badge.evidence}
+            </p>
+          ) : (
+            <p>No reading badge for this period.</p>
+          )}
+          <p className="replay-muted">
+            Sessions count on their recorded start date. Ties show the earliest day.
           </p>
         </>
       ),
@@ -540,10 +585,23 @@ export function ReplayView({
   const [slide, setSlide] = useState(0);
   const [copied, setCopied] = useState<string | null>(null);
   const recap = useMemo(() => replayModel(data, today, kind, offset), [data, today, kind, offset]);
-  const set = cards(recap);
+  const [showEstimates, setShowEstimates] = useState(true);
+  const celebrated = useRef(new Set<string>());
+  const [reveal, setReveal] = useState("");
+  const set = cards(
+    recap,
+    showEstimates,
+    Object.fromEntries(data.books.map((b) => [b.id, b.title])),
+  );
   const index = Math.min(slide, set.length - 1);
   const item = set[index];
   const p = recap.period;
+  const revealKey = `${kind}:${p.start}:${p.end}`;
+  useEffect(() => {
+    if (item.id !== "final" || !recap.hasAnyData || celebrated.current.has(revealKey)) return;
+    celebrated.current.add(revealKey);
+    setReveal(revealKey);
+  }, [item.id, recap.hasAnyData, revealKey]);
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -582,7 +640,7 @@ export function ReplayView({
             type="button"
             onClick={async () => {
               try {
-                await navigator.clipboard.writeText(replayShareText(recap));
+                await navigator.clipboard.writeText(replayShareText(recap, showEstimates));
                 setCopied("Recap summary copied. You choose if and where to share it.");
               } catch {
                 setCopied("Unable to copy automatically. Try a secure browser connection.");
@@ -633,6 +691,16 @@ export function ReplayView({
           </button>
         </div>
       </div>
+      {recap.estimatedPages != null && (
+        <label className="inline">
+          <input
+            type="checkbox"
+            checked={showEstimates}
+            onChange={(event) => setShowEstimates(event.target.checked)}
+          />
+          Show estimated-page breakdown in recap
+        </label>
+      )}
       {!recap.hasAnyData && (
         <div className="replay-empty-banner">
           No logged activity or recorded completions in this {kind}. You can still explore the recap
@@ -650,6 +718,7 @@ export function ReplayView({
           <i style={{ width: `${((index + 1) / set.length) * 100}%` }} />
         </div>
       </div>
+      {item.id === "final" && reveal === revealKey && <Celebration key={revealKey} label="Your reading replay is complete!" />}
       <article
         className={`replay-story replay-theme-${PALETTES[index % PALETTES.length]}`}
         aria-live="polite"
@@ -712,7 +781,7 @@ export function ReplayView({
       </div>
       {!data.editable && (
         <p className="replay-sharing-notice">
-          This is a view-only recap of a Full-shared profile. Only the profile owner can copy a
+          This is a view-only recap of a accepted friend’s profile. Only the profile owner can copy a
           recap summary.
         </p>
       )}

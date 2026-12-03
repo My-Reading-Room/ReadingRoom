@@ -18,8 +18,8 @@ const DEFAULTS: LibraryFilters = {
   mode: "all",
   genre: "all",
   query: "",
-  sort: "shelf_order",
-  sortDirection: "asc",
+  sort: "created_at",
+  sortDirection: "desc",
   view: "cards",
 };
 
@@ -37,14 +37,15 @@ const KEYS: Record<keyof LibraryFilters, string> = {
  * Library filter state kept in the URL, so Back/Forward, refresh and shared
  * links restore the same view. Defaults are omitted to keep URLs short.
  */
-export function useLibraryFilters() {
+export function useLibraryFilters(defaultShelf = DEFAULTS.shelf) {
   const params = useSearchParams();
   const router = useRouter();
   const pathname = usePathname();
 
   const filters = useMemo<LibraryFilters>(() => {
     const read = <K extends keyof LibraryFilters>(key: K) =>
-      (params.get(KEYS[key]) ?? DEFAULTS[key]) as LibraryFilters[K];
+      (params.get(KEYS[key]) ??
+        (key === "shelf" ? defaultShelf : DEFAULTS[key])) as LibraryFilters[K];
     return {
       shelf: read("shelf"),
       mode: read("mode"),
@@ -54,27 +55,35 @@ export function useLibraryFilters() {
       sortDirection: read("sortDirection") === "desc" ? "desc" : "asc",
       view: read("view") === "table" ? "table" : "cards",
     };
-  }, [params]);
+  }, [defaultShelf, params]);
 
   const update = useCallback(
     (changes: Partial<LibraryFilters>) => {
       const next = new URLSearchParams(params);
       for (const [key, value] of Object.entries(changes) as [keyof LibraryFilters, string][]) {
-        if (value === DEFAULTS[key] || value === "") next.delete(KEYS[key]);
+        if (value === (key === "shelf" ? defaultShelf : DEFAULTS[key]) || value === "")
+          next.delete(KEYS[key]);
         else next.set(KEYS[key], value);
       }
       const qs = next.toString();
       router.replace(qs ? `${pathname}?${qs}` : pathname, { scroll: false });
     },
-    [params, pathname, router],
+    [defaultShelf, params, pathname, router],
   );
 
-  /** Clicking the active column flips direction; a new column starts ascending. */
+  /** Clicking the active column flips direction; newer-first date columns start descending. */
   const toggleSort = useCallback(
     (column: string) =>
       update({
         sort: column,
-        sortDirection: filters.sort === column && filters.sortDirection === "asc" ? "desc" : "asc",
+        sortDirection:
+          filters.sort === column
+            ? filters.sortDirection === "asc"
+              ? "desc"
+              : "asc"
+            : ["created_at", "updated_at"].includes(column)
+              ? "desc"
+              : "asc",
       }),
     [filters.sort, filters.sortDirection, update],
   );

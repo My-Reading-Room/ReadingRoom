@@ -1,9 +1,14 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useMemo, useState, useSyncExternalStore } from "react";
 
 import { currentReadNumber, readNumberForDate, readingPasses } from "@/lib/reading-history";
 import { chapterRangePages, type ChapterBound, type SessionLogInput } from "@/lib/session-log";
+import {
+  estimatePercentPages,
+  percentNeighbors,
+  PERCENT_INPUT,
+} from "@/lib/session-percent-progress";
 import { pagesFromEndingPage, sessionPageStart } from "@/lib/session-page-progress";
 import type { BookInput, SessionInput } from "@/lib/types";
 
@@ -28,7 +33,39 @@ const blank = (date: string): SessionLogInput => ({
   chapterTo: "",
   audioStart: "",
   audioEnd: "",
+  startingPercent: "",
+  endingPercent: "",
 });
+
+const noSubscription = () => () => {};
+const emptySnapshot = () => "";
+const readDraft = (key: string) => {
+  try {
+    return sessionStorage.getItem(key) ?? "";
+  } catch {
+    return "";
+  }
+};
+
+function editValues(session: SessionInput, date: string): SessionLogInput {
+  return {
+    date: session.session_date || date,
+    minutes: String(session.duration_minutes ?? ""),
+    mode: session.activity_mode || "reading",
+    method: session.log_type || "pages",
+    pass: String(session.read_number || 1),
+    startTime: session.start_local_time?.slice(0, 5) ?? "",
+    startingPage: String(session.start_page ?? ""),
+    endingPage: String(session.end_page ?? ""),
+    chapterFrom: String(session.chapter_from ?? ""),
+    chapterTo: String(session.chapter_to ?? ""),
+    audioStart: String(session.audio_start_minute ?? ""),
+    audioEnd: String(session.audio_end_minute ?? ""),
+    startingPercent: String(session.progress_start_percent ?? ""),
+    endingPercent: String(session.progress_end_percent ?? ""),
+    notes: session.notes ?? "",
+  };
+}
 
 /**
  * Log Reading form state plus a live preview computed with the same functions
@@ -39,25 +76,56 @@ export function useSessionLogForm(
   sessions: SessionInput[],
   chapters: ChapterBound[],
   date: string,
+  editing?: SessionInput | null,
+  draftKey?: string,
 ) {
-  const [values, setValues] = useState<SessionLogInput>(() => blank(date));
+  const snapshot = useSyncExternalStore(
+    noSubscription,
+    () => (draftKey ? readDraft(draftKey) : ""),
+    emptySnapshot,
+  );
+  const initial = useMemo(() => {
+    const defaults = editing ? editValues(editing, date) : blank(date);
+    if (snapshot) {
+      try {
+        return { ...defaults, ...JSON.parse(snapshot) } as SessionLogInput;
+      } catch {
+        return defaults;
+      }
+    }
+    return defaults;
+  }, [date, editing, snapshot]);
+  const [editedValues, setValues] = useState<SessionLogInput | null>(null);
+  const values = editedValues ?? initial;
   const set = <K extends keyof SessionLogInput>(key: K, value: SessionLogInput[K]) =>
-    setValues((v) => ({ ...v, [key]: value }));
+    setValues((current) => ({ ...(current ?? values), [key]: value }));
   const reset = (keep: Partial<SessionLogInput> = {}) =>
     setValues({ ...blank(values.date), ...keep });
+  useEffect(() => {
+    if (!draftKey || !editedValues) return;
+    try {
+      sessionStorage.setItem(draftKey, JSON.stringify(editedValues));
+    } catch {
+      /* Editing remains available without storage. */
+    }
+  }, [draftKey, editedValues]);
 
   // Mirrors planSessionLog: a never-started book begins pass 1 on this date.
+  const entryDate = values.date;
   const started =
-    book && !readingPasses(book).length ? { ...book, status: "reading", started_on: date } : book;
+    book && !readingPasses(book).length
+      ? { ...book, status: "reading", started_on: entryDate }
+      : book;
   const passes = started ? readingPasses(started) : [];
   const pass = started
     ? values.pass === "auto"
-      ? readNumberForDate(started, date)
+      ? readNumberForDate(started, entryDate)
       : Number(values.pass)
     : 1;
   const context = started
-    ? sessionPageStart(started, sessions, {
-        date,
+    ? sessionPageStart(started, editing ? sessions.filter((s) => s.id !== editing.id) : sessions, {
+        date: entryDate,
+        editing: editing ?? undefined,
         readNumber: pass,
         currentPass: currentReadNumber(started),
       })
@@ -78,7 +146,32 @@ export function useSessionLogForm(
   const to = Number(values.chapterTo || sorted[0]?.chapter_number);
   const chapterPages = chapterRangePages(chapters, from, to);
 
+  const percentSession = editing?.log_type === "percent" ? editing : null;
+  const previousPercent =
+    book && values.method === "percent"
+      ? percentNeighbors(sessions, {
+          bookId: book.id,
+          date: entryDate,
+          pass,
+          revision: percentSession?.progress_edition_revision ?? book.progress_edition_revision,
+          editing: editing ?? undefined,
+        }).previous
+      : null;
+  const percentStart = values.startingPercent || previousPercent?.toString() || "";
+  const estimate =
+    PERCENT_INPUT.test(percentStart) &&
+    values.endingPercent &&
+    PERCENT_INPUT.test(values.endingPercent)
+      ? estimatePercentPages(
+          Number(percentStart),
+          Number(values.endingPercent),
+          percentSession ? percentSession.progress_edition_page_count : book?.page_count,
+        )
+      : null;
+
   return {
+    previousPercent,
+    estimate,
     values,
     set,
     reset,

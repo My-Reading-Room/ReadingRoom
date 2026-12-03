@@ -2,11 +2,6 @@
 import { test } from "vitest";
 import assert from "node:assert/strict";
 import { friendActivityFeed } from "@/lib/friend-feed";
-const shares = [
-  { owner_id: "bob", viewer_id: "me", access_level: "full" },
-  { owner_id: "sue", viewer_id: "me", access_level: "summary" },
-  { owner_id: "me", viewer_id: "sue", access_level: "full" },
-];
 const books = [
   {
     id: "b",
@@ -62,7 +57,7 @@ const sessions = [
 ];
 const options = {
   viewerId: "me",
-  shares,
+  acceptedFriendIds: ["bob"],
   books,
   sessions,
   profiles: [
@@ -72,7 +67,7 @@ const options = {
   ],
   today: "2026-11-17",
 };
-test("only own and inbound Full shares appear; notes and summary-only books never appear", () => {
+test("only own and accepted friends appear; notes and summary-only books never appear", () => {
   const feed = friendActivityFeed(options);
   assert.equal(feed.fullShareCount, 1);
   assert.ok(feed.events.length >= 6);
@@ -99,14 +94,14 @@ test("started/reread/session/finish events preserve dates, known local times, an
   assert.equal(mine.localTime, "19:30");
   assert.equal(mine.isOwn, true);
 });
-test("revoke and summary downgrade immediately remove only the friend, not own activity", () => {
+test("unfriend or pending request removes friend, not own activity", () => {
   const downgraded = friendActivityFeed({
     ...options,
-    shares: [{ owner_id: "bob", viewer_id: "me", access_level: "summary" }],
+    acceptedFriendIds: [],
   });
   assert.ok(downgraded.events.every((e) => e.ownerId === "me"));
   assert.equal(downgraded.fullShareCount, 0);
-  const revoked = friendActivityFeed({ ...options, shares: [] });
+  const revoked = friendActivityFeed({ ...options, acceptedFriendIds: [] });
   assert.ok(revoked.events.every((e) => e.ownerId === "me"));
   assert.ok(revoked.total > 0);
 });

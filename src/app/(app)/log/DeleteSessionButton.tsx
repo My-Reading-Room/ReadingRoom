@@ -1,10 +1,12 @@
 "use client";
 
 import { useState, useTransition } from "react";
+import { useRouter } from "next/navigation";
 
 import { deleteSession } from "./actions";
 
 export function DeleteSessionButton({ sessionId }: { sessionId: string }) {
+  const router = useRouter();
   const [confirming, setConfirming] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [pending, startTransition] = useTransition();
@@ -30,6 +32,11 @@ export function DeleteSessionButton({ sessionId }: { sessionId: string }) {
           startTransition(async () => {
             const r = await deleteSession(sessionId);
             if (r.error) setError(r.error);
+            else {
+              setConfirming(false);
+              setError(null);
+              router.refresh();
+            }
           })
         }
       >

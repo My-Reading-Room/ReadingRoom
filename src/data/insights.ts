@@ -1,5 +1,6 @@
 import "server-only";
 
+import type { SeriesPreference } from "@/lib/series-preferences";
 import type {
   GoalHistoryRow,
   GoalInput,
@@ -20,16 +21,18 @@ export type InsightsData = {
   /** Only the owner may change goals. */
   editable: boolean;
   ownerId: string;
+  seriesPreferences: SeriesPreference[];
 };
 
 /**
  * Everything Insights needs for one reader: the signed-in reader by default, or
- * someone who shared a full profile with them (RLS returns nothing otherwise).
+ * an accepted friend (RLS returns nothing otherwise).
  */
 export async function getInsightsData(ownerId?: string): Promise<InsightsData> {
   const { supabase, claims } = await requireUser();
   const owner = ownerId ?? claims.sub;
-  const [books, sessions, goals, history, profile] = await Promise.all([
+  const editable = owner === claims.sub;
+  const [books, sessions, goals, history, profile, seriesPreferences] = await Promise.all([
     fetchAllRows<UserBook>((from, to) =>
       supabase.from("user_books").select("*").eq("user_id", owner).order("id").range(from, to),
     ),
@@ -51,10 +54,19 @@ export async function getInsightsData(ownerId?: string): Promise<InsightsData> {
       .select("id,display_name,created_at,tracking_start_date,tracking_start_goal_minutes")
       .eq("id", owner)
       .maybeSingle(),
+    editable
+      ? fetchAllRows((from, to) =>
+          supabase
+            .from("series_preferences")
+            .select("series_key,series_name,status,hidden")
+            .eq("user_id", owner)
+            .order("series_key")
+            .range(from, to),
+        )
+      : Promise.resolve([]),
   ]);
-  const editable = owner === claims.sub;
   return {
-    // Personal notes stay private even under a Full share (legacy never showed them to friends).
+    // Personal notes always remain private, including for accepted friends.
     books: editable ? books : books.map((b) => ({ ...b, notes: "" })),
     sessions,
     goals: goals.data ?? [],
@@ -62,5 +74,6 @@ export async function getInsightsData(ownerId?: string): Promise<InsightsData> {
     profile: profile.data,
     editable,
     ownerId: owner,
+    seriesPreferences,
   };
 }

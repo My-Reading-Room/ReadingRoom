@@ -1,6 +1,6 @@
 /** Side-by-side, permission-scoped Insights for two readers.
- * Full-profile shares only: the caller must not expose detailed rows under
- * Summary-only. The Supabase RLS policy independently enforces this boundary.
+ * Accepted friends only: the caller must not expose detailed rows under
+ * Friendship-only. The Supabase RLS policy independently enforces this boundary.
  * Metrics reuse the same pure calculations as the owner's Insights screen.
  */
 import {
@@ -15,6 +15,7 @@ import {
   timeOfDayStats,
   weekdayTimeHeatmap,
 } from "./reading-habits";
+import { sessionPageProgress } from "./insights-period";
 import { completedBooksInYear, rereadComparisonStats, rereadingStats } from "./reading-history";
 import {
   bookActivitySummary,
@@ -35,7 +36,6 @@ import type {
   ProfileInput,
   ProfileSummary,
   SessionInput,
-  ShareInput,
 } from "./types";
 
 export type ComparisonPeriod = {
@@ -65,9 +65,7 @@ const validMinutes = (row: SessionInput | null | undefined) => {
   return Number.isFinite(n) && n > 0 ? n : 0;
 };
 const validPages = (row: SessionInput | null | undefined) =>
-  row?.pages_read != null && Number.isFinite(Number(row.pages_read)) && Number(row.pages_read) > 0
-    ? Number(row.pages_read)
-    : 0;
+  row ? sessionPageProgress(row).combined : 0;
 const modeOf = (s: SessionInput) =>
   ["audiobook", "read_listen"].includes(s.activity_mode as string) ? s.activity_mode : "reading";
 
@@ -175,13 +173,14 @@ function metricsForOwner(data: Dataset, owner: string, period: ComparisonPeriod)
       (a, b) => b.minutes - a.minutes || String(a.book.title).localeCompare(String(b.book.title)),
     );
   const minutes = rows.reduce((a, s) => a + validMinutes(s), 0),
-    pages = rows.reduce((a, s) => a + validPages(s), 0);
+    pages = rows.reduce((a, s) => a + validPages(s), 0),
+    estimatedPages = rows.reduce((a, s) => a + sessionPageProgress(s).estimated, 0);
   const physicalPages = rows
     .filter((s) => modeOf(s) !== "audiobook")
-    .reduce((a, s) => a + validPages(s), 0);
+    .reduce((a, s) => a + sessionPageProgress(s).measured, 0);
   const audiobookEquivalents = rows
     .filter((s) => modeOf(s) === "audiobook")
-    .reduce((a, s) => a + validPages(s), 0);
+    .reduce((a, s) => a + sessionPageProgress(s).measured, 0);
   const distinctDates = new Set(rows.filter((s) => validMinutes(s) > 0).map((s) => s.session_date));
   const y = Number(period.year),
     completions = completedBooksInYear(ownedBooks, y).length;
@@ -260,6 +259,7 @@ function metricsForOwner(data: Dataset, owner: string, period: ComparisonPeriod)
     allSessions,
     minutes,
     pages,
+    estimatedPages,
     physicalPages,
     audiobookEquivalents,
     distinctBooks: perBook.length,
@@ -357,7 +357,7 @@ export type FriendComparison =
 export function buildFriendComparison({
   viewerId,
   friendId,
-  shares = [],
+  acceptedFriendIds = [],
   profiles = [],
   books = [],
   sessions = [],
@@ -368,24 +368,16 @@ export function buildFriendComparison({
 }: Dataset & {
   viewerId?: string | null;
   friendId?: string | null;
-  shares?: ShareInput[];
+  acceptedFriendIds?: string[];
   summaries?: Partial<ProfileSummary>[];
   period?: ComparisonPeriod;
 } = {}): FriendComparison {
   if (!viewerId || !friendId || viewerId === friendId) return { access: "none" };
-  const share = shares.find((sh) => sh.owner_id === friendId && sh.viewer_id === viewerId);
-  if (!share || !["full", "summary"].includes(share.access_level as string))
-    return { access: "none" };
+  if (!acceptedFriendIds.includes(friendId)) return { access: "none" };
   const friend = profiles.find((p) => p.id === friendId) || {
     id: friendId,
     display_name: "Reader",
   };
-  if (share.access_level === "summary") {
-    const own = summaries.find((s) => s.owner_id === viewerId),
-      other = summaries.find((s) => s.owner_id === friendId);
-    // Nothing from books or sessions is even inspected in this branch.
-    return { access: "summary", friend, own: own || null, other: other || null };
-  }
   if (!period || !period.start || !period.end || !period.today) {
     throw new Error("Comparison requires a calendar period");
   }

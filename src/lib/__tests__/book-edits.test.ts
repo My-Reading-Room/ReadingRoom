@@ -1,6 +1,7 @@
 import { describe, expect, test } from "vitest";
 
 import { applyBookEdits, type BookEditForm } from "@/lib/book-edits";
+import { readingPasses } from "@/lib/reading-history";
 import type { BookInput } from "@/lib/types";
 
 const today = "2026-11-19";
@@ -184,5 +185,33 @@ describe("server-side bounds (new: legacy only validated in the browser)", () =>
   test("accepts quarter-star ratings", () => {
     expect(ok(applyBookEdits(book, form({ rating: "4.75" }), ctx)).rating).toBe(4.75);
     expect(ok(applyBookEdits(book, form({ rating: "" }), ctx)).rating).toBeNull();
+  });
+});
+
+describe("TBR to Currently Reading start-date defaults", () => {
+  test("a deliberate TBR to Reading status change records today if no date exists", () => {
+    const tbr = { ...book, status: "tbr", started_on: null };
+    const changed = ok(applyBookEdits(tbr, form({ status: "reading", started_on: "" }), ctx));
+    expect(changed.started_on).toBe(today);
+    expect(readingPasses(changed)[0]).toEqual(
+      expect.objectContaining({ status: "reading", started_on: today }),
+    );
+  });
+  test("user-provided earlier dates win, and saving TBR metadata does not make up a start", () => {
+    const tbr = { ...book, status: "tbr", started_on: null };
+    expect(
+      ok(applyBookEdits(tbr, form({ status: "reading", started_on: "2026-11-01" }), ctx))
+        .started_on,
+    ).toBe("2026-11-01");
+    expect(
+      ok(applyBookEdits(tbr, form({ status: "tbr", started_on: "" }), ctx)).started_on,
+    ).toBeNull();
+  });
+  test("never replaces a previously recorded start date", () => {
+    const tbr = { ...book, status: "tbr", started_on: "2026-10-05" };
+    const changed = ok(
+      applyBookEdits(tbr, form({ status: "reading", started_on: "2026-10-05" }), ctx),
+    );
+    expect(changed.started_on).toBe("2026-10-05");
   });
 });

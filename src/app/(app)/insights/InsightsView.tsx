@@ -9,22 +9,24 @@ import { bookChartColors } from "@/lib/book-chart-colors";
 import { STATUS_TEXT } from "@/lib/book-display";
 import {
   dailyGoalForYear,
+  combinedPageTotals,
   formatTime,
   modeOf,
   pageTotals,
   periodGroups,
   periodSpec,
   shortDate,
-  streaks,
   sumOf,
   type InsightPeriod,
 } from "@/lib/insights-period";
+import { periodActivityStreaks, periodGoalStreaks } from "@/lib/insights-window";
 import { insightBooks } from "@/lib/library-drilldown";
 import { completedBooksInYear, readingPasses } from "@/lib/reading-history";
 import {
   bookActivitySummary,
   dailyGoalTargetAt,
   dailyReadingGoalStats,
+  readingSpeedStats,
 } from "@/lib/reading-metrics";
 import {
   anchoredGoalHistory,
@@ -35,6 +37,8 @@ import type { IsoDate } from "@/lib/types";
 import type { InsightsData } from "@/data/insights";
 
 import { ActivityChart, GoalVsActualChart, Heatmap, Kpi } from "./charts";
+import { CollapsibleInsightsSection } from "./CollapsibleInsightsSection";
+import { BookModeDonuts } from "./BookModeDonuts";
 import {
   MODE_TEXT,
   SPEED_KEYS,
@@ -100,27 +104,21 @@ export function InsightsView({ data, today }: { data: InsightsData; today: IsoDa
   }, [data, today, period, year, bookFilter, mode, metric]);
 
   const { entries, spec } = ctx;
-  const minutes = sumOf(entries, "duration_minutes"),
-    pages = sumOf(entries, "pages_read");
-  const pageEntries = entries.filter((s) => s.pages_read != null && modeOf(s) !== "audiobook");
-  const pageMinutes = sumOf(pageEntries, "duration_minutes");
+  const minutes = sumOf(entries, "duration_minutes");
+  const pageProgress = combinedPageTotals(entries);
+  const pages = pageProgress.combined;
+  const pageLabel = pageProgress.estimated > 0 ? "Pages progressed (approx.)" : "Pages progressed";
+  const physicalSpeed = readingSpeedStats(entries.filter((s) => modeOf(s) !== "audiobook"));
   const totals = pageTotals(entries);
   const activeDays = new Set(entries.map((s) => s.session_date)).size;
-  const streak = streaks(
-    data.sessions.filter(
-      (s) =>
-        (mode === "all" || modeOf(s) === mode) &&
-        (bookFilter === "all" || s.user_book_id === bookFilter),
-    ),
-    today,
-    ctx.trackingStart,
-  );
-  const complete = completedBooksInYear(data.books, year);
-  const goal = Number(data.goals.find((g) => Number(g.year) === year)?.books_target) || 12;
+  const streak = periodActivityStreaks(entries, spec, today, ctx.trackingStart);
+  const annualYear = spec.year;
+  const complete = completedBooksInYear(data.books, annualYear);
+  const goal = Number(data.goals.find((g) => Number(g.year) === annualYear)?.books_target) || 12;
   const pct = Math.min(100, Math.round((complete.length / goal) * 100));
   const dailyTarget = ctx.targetForDate(today);
   const goalOptions = {
-    targetMinutes: 30,
+    targetMinutes: ctx.dailyGoalForYear(Number(today.slice(0, 4))),
     goalHistory: ctx.goalHistory,
     today,
     activeFrom: ctx.trackingStart,
@@ -128,8 +126,16 @@ export function InsightsView({ data, today }: { data: InsightsData; today: IsoDa
   const dailyGoal = dailyReadingGoalStats(data.sessions, goalOptions);
   const periodGoal = dailyReadingGoalStats(data.sessions, {
     ...goalOptions,
+    targetMinutes: ctx.dailyGoalForYear(Number(spec.start.slice(0, 4))),
     periodStart: spec.start,
     periodEnd: spec.end,
+  });
+  const goalStreak = periodGoalStreaks(data.sessions, {
+    spec,
+    today,
+    trackingStart: ctx.trackingStart,
+    goalHistory: ctx.goalHistory,
+    targetMinutes: ctx.dailyGoalForYear(Number(spec.start.slice(0, 4))),
   });
   const goalPercent = Math.min(100, Math.round((100 * dailyGoal.todayMinutes) / dailyTarget));
   const periodBooks = new Set(entries.map((s) => s.user_book_id)).size;
@@ -263,7 +269,7 @@ export function InsightsView({ data, today }: { data: InsightsData; today: IsoDa
         <div>
           <h2 className="section-title">Reading activity by book</h2>
           <p className="section-sub">
-            {metric === "minutes" ? "Minutes" : "Pages"} per {period === "year" ? "month" : "day"} ·
+            {metric === "minutes" ? "Minutes" : "Pages (including labeled estimates)"} per {period === "year" ? "month" : "day"} ·
             values shown above bars
           </p>
         </div>
@@ -283,7 +289,7 @@ export function InsightsView({ data, today }: { data: InsightsData; today: IsoDa
         {drillBooks.length ? (
           drillBooks.map((b) => (
             <Link key={b.id} href={`/books/${b.id}`} className="insight-drilldown-book">
-              <BookCover title={b.title} author={b.author} coverUrl={b.cover_url} size="small" />
+              <BookCover title={b.title} author={b.author} coverUrl={b.cover_url} bookId={b.id} size="small" />
               <span>
                 <strong>{b.title}</strong>
                 <small>
@@ -312,7 +318,7 @@ export function InsightsView({ data, today }: { data: InsightsData; today: IsoDa
           <h2 className="section-title">{spec.label} snapshot</h2>
           <div className="kpis summary-kpis">
             <Kpi value={formatTime(minutes)} label="Reading time" />
-            <Kpi value={pages.toLocaleString("en-US")} label="Pages progressed" />
+            <Kpi value={pages.toLocaleString("en-US")} label={pageLabel} />
             <Kpi value={activeDays} label="Days with activity" />
             <Kpi value={entries.length} label="Sessions" />
             <Kpi
@@ -322,8 +328,8 @@ export function InsightsView({ data, today }: { data: InsightsData; today: IsoDa
             <Kpi value={periodBooks} label="Books read this period" />
           </div>
           <div className="grid2 summary-spotlights">
-            <div className="card">
-              <h3 className="small-title">Daily reading goal</h3>
+            {annualYear === thisYear ? <div className="card">
+              <h3 className="small-title">Daily reading goal · today</h3>
               <p className="section-sub">All reading methods count toward your goal</p>
               <div className="goal-number">
                 {formatTime(dailyGoal.todayMinutes)} <span>of {dailyTarget} minutes today</span>
@@ -332,10 +338,13 @@ export function InsightsView({ data, today }: { data: InsightsData; today: IsoDa
                 <div style={{ width: `${goalPercent}%` }} />
               </div>
               <p className="tiny">
-                {dailyGoal.currentGoalStreak} day current goal streak · {periodGoal.daysMet} of{" "}
+                {goalStreak.current} day goal streak in this period · {periodGoal.daysMet} of{" "}
                 {periodGoal.evaluatedDays} tracked days met their goal
               </p>
-            </div>
+            </div> : <div className="card">
+              <h3 className="small-title">Historical reading goals</h3>
+              <p className="section-sub">Daily goal progress for {annualYear} is shown in the detailed Insights chart for that calendar year, without mixing in today’s activity.</p>
+            </div>}
             <div className="card">
               <h3 className="small-title">Most-read book</h3>
               {lead ? (
@@ -343,7 +352,7 @@ export function InsightsView({ data, today }: { data: InsightsData; today: IsoDa
                   <BookCover
                     title={lead.b.title}
                     author={lead.b.author}
-                    coverUrl={lead.b.cover_url}
+                    coverUrl={lead.b.cover_url} bookId={lead.b.id}
                     size="small"
                   />
                   <div>
@@ -359,7 +368,9 @@ export function InsightsView({ data, today }: { data: InsightsData; today: IsoDa
               )}
               <div className="cardline" />
               <p className="tiny">
-                {complete.length} books finished in {year} · {pct}% of the {goal}-book annual goal
+                {period === "year"
+                  ? `${complete.length} books finished in ${annualYear} · ${pct}% of the ${goal}-book annual goal`
+                  : `Annual book completions and goals are shown in the This Year view.`}
               </p>
             </div>
           </div>
@@ -382,22 +393,23 @@ export function InsightsView({ data, today }: { data: InsightsData; today: IsoDa
       {header}
       <nav className="insight-subnav" aria-label="Insights sections">
         <a href="#insights-overview">Overview</a>
-        <a href="#insights-habits">Habits</a>
         <a href="#insights-performance">Performance</a>
+        <a href="#insights-habits">Habits</a>
         <a href="#insights-books">Books &amp; Library</a>
       </nav>
-      <div id="insights-overview" />
+      <h2 id="insights-overview" className="section-title insight-section-heading">{spec.label} · Period overview</h2>
       <div className="kpis">
         <Kpi value={formatTime(minutes)} label="Reading time" />
-        <Kpi value={pages.toLocaleString("en-US")} label="Pages progressed" />
+        <Kpi value={pages.toLocaleString("en-US")} label={pageLabel} />
         <Kpi value={periodBooks} label="Books read" />
         <Kpi value={activeDays} label="Active days" />
         <Kpi value={entries.length} label="Reading sessions" />
         <Kpi
-          value={pageMinutes ? (totals.physical / (pageMinutes / 60)).toFixed(1) : "—"}
-          label="Read pages / hour"
+          value={physicalSpeed.pagesPerHour != null ? physicalSpeed.pagesPerHour.toFixed(1) : "—"}
+          label="Measured reading pages / hour"
         />
         <Kpi value={totals.physical.toLocaleString("en-US")} label="Physical read pages" />
+        <Kpi value={`~${pageProgress.estimated.toLocaleString("en-US")}`} label="Estimated page equivalents" />
         <Kpi
           value={totals.audioEquivalent.toLocaleString("en-US")}
           label="Audiobook page-equivalents"
@@ -425,28 +437,33 @@ export function InsightsView({ data, today }: { data: InsightsData; today: IsoDa
       </div>
       <div className="settings-row">{activityCard}</div>
 
-      <div id="insights-performance" className="insight-section-heading">
-        <div className="eyebrow">Pace &amp; efficiency</div>
-        <h2 className="section-title">Reading Performance</h2>
-      </div>
-      <SpeedPanel ctx={ctx} />
-      <BookDaysCard
-        ctx={ctx}
-        showAll={showAllBookDays}
-        onToggle={() => setShowAllBookDays((v) => !v)}
-      />
+      <CollapsibleInsightsSection
+        id="insights-performance"
+        title="Reading Performance"
+        eyebrow="Pace & efficiency"
+        description={`${spec.label} · speed and reading efficiency from selected sessions`}
+        defaultOpen
+      >
+        <SpeedPanel ctx={ctx} />
+        <BookDaysCard
+          ctx={ctx}
+          showAll={showAllBookDays}
+          onToggle={() => setShowAllBookDays((v) => !v)}
+        />
+      </CollapsibleInsightsSection>
 
+      {period === "year" && (
       <div className="card goal settings-row">
         <div className="cardhead">
           <div>
-            <div className="eyebrow">{year} reading challenge</div>
+            <div className="eyebrow">{annualYear} reading challenge</div>
             <h2 className="section-title">Annual reading goal</h2>
             <p className="section-sub">
               Distinct books finished in the selected year, including imported completions.
             </p>
           </div>
           {data.editable ? (
-            <AnnualGoalForm year={year} target={goal} />
+            <AnnualGoalForm year={annualYear} target={goal} />
           ) : (
             <span className="status-pill">{goal} books target</span>
           )}
@@ -467,12 +484,12 @@ export function InsightsView({ data, today }: { data: InsightsData; today: IsoDa
               const pass = readingPasses(b).find(
                 (x) =>
                   x.status === "finished" &&
-                  Number(x.finished_year || x.finished_on?.slice(0, 4)) === year,
+                  Number(x.finished_year || x.finished_on?.slice(0, 4)) === annualYear,
               );
               return (
                 <span key={b.id} className="status-pill finished">
                   {b.title} ·{" "}
-                  {pass?.finished_on ? shortDate(pass.finished_on) : `${year} (year only)`}
+                  {pass?.finished_on ? shortDate(pass.finished_on) : `${annualYear} (year only)`}
                 </span>
               );
             })}
@@ -485,6 +502,9 @@ export function InsightsView({ data, today }: { data: InsightsData; today: IsoDa
         )}
       </div>
 
+      )}
+
+      {(period !== "year" || annualYear === thisYear) && (
       <div className="card daily-goal-card settings-row">
         <div className="cardhead">
           <div>
@@ -519,44 +539,66 @@ export function InsightsView({ data, today }: { data: InsightsData; today: IsoDa
             days met goal in selected period
           </span>
           <span>
-            <strong>{dailyGoal.currentGoalStreak}</strong> goal streak days
+            <strong>{goalStreak.current}</strong> goal streak days in this period
           </span>
           <span>
-            <strong>{dailyGoal.longestGoalStreak}</strong> longest goal streak
+            <strong>{goalStreak.best}</strong> longest goal streak in this period
           </span>
         </div>
         <p className="tiny">
-          Daily goal evaluation starts on your tracking start date (Settings). The goal ignores book
-          and activity filters. Changing your target applies from today forward; earlier days keep
+          Today’s progress is current-day activity, independent of the selected chart period.
+          Period goal streaks never extend outside the selected dates. Daily goal evaluation starts
+          on your tracking start date (Settings). The goal ignores book and activity filters. Changing your target applies from today forward; earlier days keep
           theirs.
         </p>
       </div>
+      )}
       <GoalVsActualChart ctx={ctx} />
 
+      <CollapsibleInsightsSection
+        id="insights-habits"
+        title="Reading Habits"
+        eyebrow="When & how you read"
+        description={`${spec.label} · activity patterns and selected-period consistency`}
+        defaultOpen
+      >
       <div className="grid2 settings-row">
         <div className="card">
-          <h2 className="section-title">Reading streaks</h2>
-          <p className="section-sub">Consecutive days with a logged session</p>
+          <h2 className="section-title">Reading streaks · selected period</h2>
+          <p className="section-sub">Consecutive logged days within {spec.label}; the count never crosses a period boundary.</p>
           <div className="inline streak-row">
             <div>
               <div className="kpi-num">{streak.current}</div>
-              <div className="kpi-label">Current streak</div>
+              <div className="kpi-label">Current within period</div>
             </div>
             <div>
               <div className="kpi-num">{streak.best}</div>
-              <div className="kpi-label">Best streak</div>
+              <div className="kpi-label">Best within period</div>
             </div>
           </div>
         </div>
         <div className="card">
           <h2 className="section-title">Reading consistency</h2>
-          <p className="section-sub">Daily minutes across all activity types · Past 12 weeks</p>
+          <p className="section-sub">Daily minutes across all activity types · {spec.label}</p>
           <Heatmap ctx={ctx} />
         </div>
       </div>
 
       <HabitsSection ctx={ctx} />
+      </CollapsibleInsightsSection>
 
+      <CollapsibleInsightsSection
+        id="insights-books"
+        title="Books & Library"
+        eyebrow="Your shelves"
+        description="Selected-period most-read books and separately labeled lifetime library information"
+      >
+      <BookModeDonuts
+        books={ctx.books}
+        sessions={ctx.sessions.filter((session) => ctx.bookFilter === "all" || session.user_book_id === ctx.bookFilter)}
+        title="Reading methods by book · all logged sessions"
+        description="Lifetime reading, audiobook, and combined minutes for every book with a saved session (all reading passes and all dates). The book filter still applies; the period and mode filters do not."
+      />
       <div className="grid2 settings-row">
         <div className="card">
           <h2 className="section-title">Most-read books</h2>
@@ -587,7 +629,7 @@ export function InsightsView({ data, today }: { data: InsightsData; today: IsoDa
           )}
         </div>
         <div className="card">
-          <h2 className="section-title">Personal rating distribution</h2>
+          <h2 className="section-title">Personal rating distribution · lifetime</h2>
           <p className="section-sub">
             Quarter-star precision · {rated.length} rated books · select a rating to see its books
           </p>
@@ -628,11 +670,12 @@ export function InsightsView({ data, today }: { data: InsightsData; today: IsoDa
         </div>
       </div>
 
-      <LibrarySection ctx={ctx} />
+      <LibrarySection ctx={ctx} ownerId={data.ownerId} seriesPreferences={data.seriesPreferences} />
+      </CollapsibleInsightsSection>
       <p className="tiny settings-row">
-        Pages progressed includes physical-reading pages and audiobook-only print-edition
-        page-equivalents, labeled separately. Read pages/hour excludes audiobook-only sessions.
-        Nothing is estimated.
+        Combined pages progressed includes separately labeled percentage-estimated page equivalents.
+        Exact and estimated progress are never combined for speed: speed remains based only on
+        measured page progress and its corresponding measured session minutes.
       </p>
       {drillModal}
     </>

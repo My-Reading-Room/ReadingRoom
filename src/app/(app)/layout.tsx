@@ -17,7 +17,7 @@ export default function AppLayout({ children }: LayoutProps<"/">) {
     <div className="app-shell">
       <TimeZoneCookie />
       <header className="topbar">
-        <Link className="brand" href="/insights">
+        <Link className="brand" href="/">
           <Image src="/icon.svg" alt="" width={34} height={34} />
           <strong>
             reading <em>room.</em>

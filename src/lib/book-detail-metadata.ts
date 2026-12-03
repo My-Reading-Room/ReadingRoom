@@ -74,14 +74,25 @@ export function manualGenres(value: unknown): string[] {
 
 // Manual editing only offers the same canonical values as catalog enrichment.
 // Existing unconventional labels survive unrelated edits, but cannot be newly added.
+// Recognized older spellings can be displayed with a single standard option.
+// Unknown custom/imported tags are preserved exactly rather than deleted.
+const GENRE_ALIASES: Record<string, string> = {
+  "graphic novel": "Graphic Novels",
+  "comic books": "Graphic Novels",
+  "epic": "Epics & Sagas",
+  "anime/manga": "Manga",
+  "anime & manga": "Manga",
+};
+
 export function selectedGenres(value: unknown): string[] {
   const input = Array.isArray(value) ? value : manualGenres(value);
   const seen = new Set<string>();
   return input
     .map((v) => {
       const genre = String(v ?? "").trim();
+      const candidate = GENRE_ALIASES[genre.toLocaleLowerCase()] || genre;
       return (
-        STANDARD_GENRES.find((g) => g.toLocaleLowerCase() === genre.toLocaleLowerCase()) || genre
+        STANDARD_GENRES.find((g) => g.toLocaleLowerCase() === candidate.toLocaleLowerCase()) || genre
       );
     })
     .filter((v) => {

@@ -21,6 +21,7 @@ export type BookSession = Pick<
   | "start_page"
   | "end_page"
   | "created_at"
+  | "estimated_pages"
 >;
 
 export type BookDetail = {
@@ -51,12 +52,13 @@ export async function getBookDetail(id: string): Promise<BookDetail> {
   if (error) throw new Error(error.message);
   if (!book) notFound();
 
-  const [sessions, chapters] = await Promise.all([
+  const editable = book.user_id === claims.sub;
+  const [sessions, chapters, privateNote] = await Promise.all([
     fetchAllRows((from, to) =>
       supabase
         .from("reading_sessions")
         .select(
-          "id,user_book_id,session_date,duration_minutes,pages_read,activity_mode,read_number,log_type,start_page,end_page,created_at",
+          "id,user_book_id,session_date,duration_minutes,pages_read,activity_mode,read_number,log_type,start_page,end_page,created_at,estimated_pages",
         )
         .eq("user_book_id", id)
         .order("id")
@@ -67,8 +69,18 @@ export async function getBookDetail(id: string): Promise<BookDetail> {
       .select("id,chapter_number,chapter_label,start_page,end_page")
       .eq("user_book_id", id)
       .order("chapter_number"),
+    editable
+      ? supabase.from("book_private_notes").select("note").eq("book_id", id).maybeSingle()
+      : { data: null },
   ]);
   if (chapters.error) throw new Error(chapters.error.message);
+  if (editable && "error" in privateNote && privateNote.error)
+    throw new Error(privateNote.error.message);
 
-  return { book, editable: book.user_id === claims.sub, sessions, chapters: chapters.data ?? [] };
+  return {
+    book: { ...book, notes: privateNote.data?.note ?? "" },
+    editable,
+    sessions,
+    chapters: chapters.data ?? [],
+  };
 }

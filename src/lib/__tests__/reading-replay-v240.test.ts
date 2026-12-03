@@ -163,3 +163,19 @@ test("Session boundary, unknown pages and audio equivalents preserve honest metr
   assert.equal(r.peakMonth!.month, "2026-11");
   assert.ok(r.goal);
 });
+
+test("time-only and percentage sessions add time and days without changing exact pages or speed", () => {
+  const timeOnly = { ...session("b", "2026-11-15", 60, null), log_type: "time_only" };
+  const percent = {
+    ...session("b", "2026-11-16", 45, null),
+    log_type: "percent",
+    estimated_pages: 28,
+  };
+  const replay = model({ sessions: [timeOnly, percent] });
+  assert.equal(replay.minutes, 105);
+  assert.equal(replay.activeDays, 2);
+  assert.equal(replay.goal?.daysMet, 1);
+  assert.equal(replay.hasExactPages, false);
+  assert.equal(replay.estimatedPages, 28);
+  assert.equal(replay.speed.overall.pagesPerHour, null);
+});

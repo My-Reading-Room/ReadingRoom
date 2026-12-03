@@ -49,4 +49,8 @@ export type ReadPass = {
   started_on: IsoDate | null;
   finished_on: IsoDate | null;
   finished_year: number | null;
+  /** Actual local completion time (HH:MM). Null means no time was recorded. */
+  finished_local_time?: string | null;
+  finished_time_zone?: string | null;
+  finished_time_source?: "entered" | "calculated" | null;
 };

@@ -13,14 +13,20 @@ import { LibraryTable } from "./LibraryTable";
 const SHELVES: [id: string, label: string][] = [
   ["all", "All Books"],
   ["tbr", "TBR"],
-  ["reading", "Reading"],
+  ["reading", "Currently Reading"],
   ["finished", "Finished"],
   ["dnf", "DNF"],
   ["favorites", "♥ Favorites"],
 ];
 
-export function LibraryView({ books }: { books: LibraryBook[] }) {
-  const { filters, update, toggleSort } = useLibraryFilters();
+export function LibraryView({
+  books,
+  defaultShelf,
+}: {
+  books: LibraryBook[];
+  defaultShelf?: string;
+}) {
+  const { filters, update, toggleSort } = useLibraryFilters(defaultShelf);
   const genres = useMemo(() => availableGenres(books), [books]);
   // A genre in the URL that no longer exists falls back to all genres.
   const genre = ["all", "__uncategorized__", ...genres].includes(filters.genre)

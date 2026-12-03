@@ -12,6 +12,10 @@ import {
   type ManualBookInput,
 } from "@/lib/book-add";
 import { seriesMetadata } from "@/lib/series-insights";
+import { isValidISBN } from "@/lib/book-detail-metadata";
+import { lookupISBNMetadata, searchCatalog } from "@/lib/catalog";
+import { catalogServer } from "@/utils/catalog-server";
+import { planManualEnrichment } from "@/lib/manual-book-enrichment";
 import { clientToday } from "@/utils/client-date";
 import { lookupSeriesOnServer, seriesChanges } from "@/utils/series-catalog-server";
 import { requireUser } from "@/utils/supabase/server";
@@ -61,6 +65,9 @@ async function context() {
 async function insertAndOpen(
   ctx: Awaited<ReturnType<typeof context>>,
   result: AddResult,
+  manual = false,
+  returnTo = "",
+  returnDate = "",
 ): Promise<AddState> {
   if ("error" in result) return { error: result.error };
   // user_id always comes from the session (set by toLibraryBook from ctx.userId).
@@ -70,7 +77,7 @@ async function insertAndOpen(
   // Legacy enrichOneSeriesOnAdd: once the response is sent, fill blank series
   // fields from List Of Books (when configured). Adding never waits on it.
   const { id } = result.book;
-  after(async () => {
+  const enrich = async () => {
     try {
       const { data: book } = await ctx.supabase
         .from("user_books")
@@ -80,22 +87,58 @@ async function insertAndOpen(
         .single();
       if (!book) return;
       const name = seriesMetadata(book).series_name;
-      const details = await lookupSeriesOnServer(
-        name ? { series: name } : { title: book.title, author: book.author },
-      );
-      if (!details || details === "unconfigured") return;
-      const changes = seriesChanges(book, details);
-      if (changes)
-        await ctx.supabase
-          .from("user_books")
-          .update(changes)
-          .eq("id", id)
-          .eq("user_id", ctx.userId);
+      // ISBN verification is only used for manual additions. Title-only
+      // catalog guesses must be reviewed on the book's metadata screen.
+      const [edition, details, titleCandidates] = await Promise.all([
+        manual && book.isbn && isValidISBN(book.isbn) && !book.genres.length
+          ? lookupISBNMetadata(book.isbn, catalogServer().googleKey).catch(() => null)
+          : Promise.resolve(null),
+        lookupSeriesOnServer(
+          name ? { series: name } : { title: book.title, author: book.author },
+        ).catch(() => null),
+        manual && !book.isbn && !book.genres.length
+          ? searchCatalog(`${book.title} ${book.author}`, catalogServer().googleKey).catch(() => [])
+          : Promise.resolve([]),
+      ]);
+      if (manual) {
+        const planned = planManualEnrichment(
+          book, edition, details === "unconfigured" ? null : details, titleCandidates,
+        );
+        if (!Object.keys(planned.changes).length) return;
+        // CAS prevents overwriting a user edit that occurred during the remote lookup.
+        const updated = await ctx.supabase.from("user_books")
+          .update(planned.changes)
+          .eq("id", id).eq("user_id", ctx.userId)
+          .eq("updated_at", book.updated_at)
+          .select("id").maybeSingle();
+        if (updated.error || !updated.data) return;
+        await ctx.supabase.from("reader_tool_entries").upsert({
+          user_id: ctx.userId,
+          kind: "plan",
+          entry_key: `manual-metadata:${id}`,
+          payload: planned.provenance,
+          updated_at: new Date().toISOString(),
+        }, { onConflict: "user_id,kind,entry_key" });
+      } else if (details && details !== "unconfigured") {
+        const changes = seriesChanges(book, details);
+        if (changes) await ctx.supabase.from("user_books")
+          .update(changes).eq("id", id).eq("user_id", ctx.userId)
+          .eq("updated_at", book.updated_at);
+      }
     } catch {
-      // The book is already added; series details can be looked up later.
+      // The book is already added. Metadata lookup is best effort, and never
+      // changes or overwrites the owner's explicit selections.
     }
-  });
-  redirect(`/books/${id}?added=1`);
+  };
+  // Manual additions must finish their lookup before redirect: a deferred
+  // action can lose the user-scoped Supabase context after a response is sent.
+  if (manual) await enrich();
+  else after(enrich);
+  const backToLog = returnTo === "log";
+  const date = /^\d{4}-\d{2}-\d{2}$/.test(returnDate) ? returnDate : "";
+  redirect(backToLog
+    ? `/log?${new URLSearchParams({book: id, ...(date ? {date} : {})})}`
+    : `/books/${id}?added=1`);
 }
 
 export async function addCatalogBook(_prev: AddState, formData: FormData): Promise<AddState> {
@@ -113,7 +156,7 @@ export async function addCatalogBook(_prev: AddState, formData: FormData): Promi
   const result = newCatalogBook(
     edition.data,
     {
-      status: String(formData.get("status") ?? "tbr"),
+      status: String(formData.get("status") ?? (formData.get("returnTo") === "log" ? "reading" : "tbr")),
       pages: String(formData.get("pages") ?? "").trim(),
     },
     {
@@ -123,7 +166,8 @@ export async function addCatalogBook(_prev: AddState, formData: FormData): Promi
       order: ctx.order,
     },
   );
-  return insertAndOpen(ctx, result);
+  return insertAndOpen(ctx, result, false,
+    String(formData.get("returnTo") ?? ""), String(formData.get("returnDate") ?? ""));
 }
 
 const MANUAL_FIELDS: (keyof ManualBookInput)[] = [
@@ -143,11 +187,13 @@ export async function addManualBook(_prev: AddState, formData: FormData): Promis
   const input = Object.fromEntries(
     MANUAL_FIELDS.map((k) => [k, String(formData.get(k) ?? "")]),
   ) as ManualBookInput;
+  if (!input.status) input.status = formData.get("returnTo") === "log" ? "reading" : "tbr";
   const result = newManualBook(input, {
     userId: ctx.userId,
     today: clientToday(formData.get("today")),
     existing: ctx.existing,
     order: ctx.order,
   });
-  return insertAndOpen(ctx, result);
+  return insertAndOpen(ctx, result, true,
+    String(formData.get("returnTo") ?? ""), String(formData.get("returnDate") ?? ""));
 }

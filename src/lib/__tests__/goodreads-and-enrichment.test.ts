@@ -4,6 +4,7 @@ import { stubbable } from "./helpers";
 import assert from "node:assert/strict";
 import { dailyGoalTimeSeries, dailyReadingGoalStats } from "@/lib/reading-metrics";
 import { enrichBookMetadata, normalizeGenres } from "@/lib/catalog";
+import { catalogMetadataPatch } from "@/lib/import-enrichment";
 
 test("dailyGoalTimeSeries and dailyReadingGoalStats skip days before activeFrom account creation", () => {
   const sessions = [{ session_date: "2026-11-16", duration_minutes: 35, activity_mode: "reading" }];
@@ -84,4 +85,22 @@ test("enrichBookMetadata preserves existing verified cover and normalizes genres
   } finally {
     stubbable.fetch = original;
   }
+});
+
+test("catalog writes preserve an existing cover and only accept allowed catalog URLs", () => {
+  const old = { cover_url: "https://example.com/my-cover.jpg" };
+  assert.deepEqual(catalogMetadataPatch(old, { ...old, publisher: "A Publisher" }), {
+    publisher: "A Publisher",
+  });
+  assert.deepEqual(catalogMetadataPatch(old, { cover_url: null }), {});
+  assert.deepEqual(
+    catalogMetadataPatch({}, { cover_url: "https://example.com/catalog-cover.jpg" }),
+    {},
+  );
+  assert.deepEqual(
+    catalogMetadataPatch({}, { cover_url: "http://books.google.com/books/content?id=x" }),
+    {
+      cover_url: "https://books.google.com/books/content?id=x",
+    },
+  );
 });
