@@ -195,7 +195,7 @@ export function ShelfView({
                     {spine ? (
                       <span className="spine-text">{b.title}</span>
                     ) : (
-                      <BookCover title={b.title} author={b.author} coverUrl={b.cover_url} />
+                      <BookCover title={b.title} author={b.author} coverUrl={b.cover_url} bookId={b.id} />
                     )}
                   </Link>
                 );

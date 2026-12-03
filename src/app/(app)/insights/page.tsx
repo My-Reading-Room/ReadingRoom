@@ -1,3 +1,4 @@
+import Link from "next/link";
 import type { Metadata } from "next";
 
 import { getInsightsData } from "@/data/insights";
@@ -16,6 +17,11 @@ export default async function InsightsPage() {
       <div className="eyebrow">Your reading patterns</div>
       <h1 className="heading">Reading Insights</h1>
       <p className="subtitle">Your reading at a glance, or in full detail.</p>
+      <div className="toolbar">
+        <Link className="btn" href="/reader-tools?view=goal">
+          Reading goals
+        </Link>
+      </div>
       <InsightsView data={data} today={today} />
     </>
   );

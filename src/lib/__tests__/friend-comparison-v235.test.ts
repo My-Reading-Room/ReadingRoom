@@ -140,7 +140,7 @@ const opts = {
     { user_id: "bob", year: 2026, books_target: 20, daily_minutes_target: 45 },
   ],
   goalHistory: [],
-  shares: [{ owner_id: "bob", viewer_id: "me", access_level: "full" }],
+  acceptedFriendIds: ["bob"],
   summaries: [
     { owner_id: "me", year: 2026, total_minutes: 500 },
     { owner_id: "bob", year: 2026, total_minutes: 300 },
@@ -156,11 +156,11 @@ const opts = {
 };
 
 test("revoked shares and unrelated shares deny comparison", () => {
-  assert.equal(buildFriendComparison({ ...opts, shares: [] }).access, "none");
+  assert.equal(buildFriendComparison({ ...opts, acceptedFriendIds: [] }).access, "none");
   assert.equal(
     buildFriendComparison({
       ...opts,
-      shares: [{ owner_id: "me", viewer_id: "bob", access_level: "full" }],
+      acceptedFriendIds: ["me"],
     }).access,
     "none",
   );
@@ -211,17 +211,8 @@ test("full comparison data never includes books or sessions from unshared reader
   assert.match(payload, /The Martian/);
 });
 
-test("summary-only shares expose only whitelisted annual metrics, not session or book data (data)", () => {
-  const d = buildFriendComparison({
-    ...opts,
-    shares: [{ owner_id: "bob", viewer_id: "me", access_level: "summary" }],
-  });
-  assert.equal(d.access, "summary");
-  assert.equal("mine" in d, false);
-  assert.equal("interests" in d, false);
-  assert.deepEqual(Object.keys(d).sort(), ["access", "friend", "other", "own"]);
-  assert.doesNotMatch(
-    JSON.stringify(d),
-    /Dune|The Martian|PRIVATE TITLE|09:00|"pages_read"|"user_book_id"/,
-  );
+test("pending or old one-way shares never authorize any friend comparison", () => {
+  const pending = buildFriendComparison({ ...opts, acceptedFriendIds: [] });
+  assert.equal(pending.access, "none");
+  assert.doesNotMatch(JSON.stringify(pending), /Dune|The Martian|PRIVATE TITLE|pages_read/);
 });

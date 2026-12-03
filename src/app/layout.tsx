@@ -7,6 +7,7 @@ import { ServiceWorker } from "@/components/ServiceWorker";
 import "./design-tokens.css";
 import "./globals.css";
 import "./components.css";
+import "./community.css";
 
 const dmSans = DM_Sans({ variable: "--font-dm-sans", subsets: ["latin"] });
 const newsreader = Newsreader({ variable: "--font-newsreader", subsets: ["latin"] });

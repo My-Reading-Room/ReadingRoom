@@ -16,11 +16,13 @@ export const COVER_HOSTS = [
  */
 export const COVER_REDIRECT_HOSTS = ["https://archive.org", "https://*.us.archive.org"] as const;
 
-/** The cover URL if it is https on an allowed host, otherwise null (render the fallback tile). */
+/** Return a safe HTTPS URL, including upgrades of older links from these catalogs. */
 export function allowedCoverUrl(value: string | null | undefined): string | null {
   if (!value) return null;
   try {
     const url = new URL(value);
+    if (url.username || url.password || url.port) return null;
+    if (url.protocol === "http:") url.protocol = "https:";
     return url.protocol === "https:" && (COVER_HOSTS as readonly string[]).includes(url.origin)
       ? url.href
       : null;

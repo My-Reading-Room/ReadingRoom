@@ -3,18 +3,22 @@ import Link from "next/link";
 
 import { SelectNav } from "@/components/SelectNav";
 import { getFriendsData } from "@/data/friends";
+import { readFeedInteractions } from "@/data/feed-interactions";
+import { isAcceptedFriend } from "@/lib/friendship";
 import { buildFriendComparison } from "@/lib/friend-comparison";
 import { friendActivityFeed, type FeedEventKind } from "@/lib/friend-feed";
 import { periodSpec } from "@/lib/insights-period";
 import { localToday } from "@/utils/local-today";
 
+import { Competitions } from "../groups/Competitions";
+import { loadFeedReviews } from "./ReviewFeed";
 import { ComparisonBody } from "./ComparisonView";
 import { FeedView } from "./FeedView";
 
 export const metadata: Metadata = { title: "Friends" };
 
 const one = (v: string | string[] | undefined) => (typeof v === "string" ? v : undefined);
-const TYPES = ["all", "started", "session", "finished"] as const;
+const TYPES = ["all", "started", "session", "finished", "reviews"] as const;
 const PERIODS = ["week", "month", "year"] as const;
 
 /**
@@ -53,13 +57,13 @@ export default async function FriendsPage({ searchParams }: PageProps<"/friends"
     const limit = Math.min(600, Math.max(30, Math.floor(Number(one(params.limit)) || 30)));
     const feed = friendActivityFeed({
       viewerId: data.me,
-      shares: data.shares,
+      acceptedFriendIds: data.friendIds,
       profiles: data.profiles,
       books: data.books,
       sessions: data.sessions,
       today,
       limit,
-      type: type as FeedEventKind | "all",
+      type: type === "reviews" ? "all" : (type as FeedEventKind | "all"),
     });
     // Only the covers of books that appear in this page of the feed.
     const ids = new Set(feed.events.map((e) => e.bookId));
@@ -68,42 +72,42 @@ export default async function FriendsPage({ searchParams }: PageProps<"/friends"
         .filter((b) => ids.has(b.id))
         .map((b) => [b.id, { id: b.id, title: b.title, author: b.author, cover_url: b.cover_url }]),
     );
+    const reviews =
+      type === "all" || type === "reviews"
+        ? await loadFeedReviews(data.books, data.profiles, limit)
+        : null;
+    const allowedOwners = [...new Set([
+      ...feed.events.map(e => e.ownerId), ...(reviews?.posts ?? []).map(p => p.review.user_id),
+    ].filter((id): id is string => Boolean(id)))].filter(
+      owner => isAcceptedFriend(data.me, owner, data.friendIds),
+    );
+    const interactionKeys = [
+      ...feed.events.filter(e => e.ownerId && allowedOwners.includes(e.ownerId)).map(e => e.id),
+      ...(reviews?.posts ?? []).filter(p => allowedOwners.includes(p.review.user_id))
+        .map(p => `review:${p.book.id}:1`),
+    ];
+    const interactions = await readFeedInteractions(interactionKeys);
     return (
       <>
         {toggle}
-        <FeedView feed={feed} books={books} type={type} limit={limit} />
+        <FeedView feed={feed} books={books} type={type} limit={limit} reviews={reviews}
+          interactions={interactions} viewerId={data.me} allowedOwners={allowedOwners} />
       </>
     );
   }
 
-  const friends = [
-    ...new Map(
-      data.incoming
-        .filter((s) => ["full", "summary"].includes(s.access_level))
-        .map((s) => [s.owner_id, s]),
-    ).values(),
-  ];
-  const nameOf = (id: string) => data.profiles.find((p) => p.id === id)?.display_name || "Reader";
+  const friends = data.friends;
+  const nameOf = (id: string) => friends.find((f) => f.other_id === id)?.display_name || "Reader";
   if (!friends.length) {
-    return (
-      <>
-        {toggle}
-        <div className="eyebrow">Reading together</div>
-        <h1 className="heading">Compare friends</h1>
-        <p className="subtitle">Compare what you read, how you read, and your reading habits.</p>
-        <div className="card feed-empty">
-          <strong>No shared profiles yet</strong>
-          <p>
-            Ask a friend to share their profile with you in Settings, then compare your reading
-            here.
-          </p>
-        </div>
-      </>
-    );
+    return <>{toggle}
+      <div className="eyebrow">Reading together</div><h1 className="heading">Compare friends</h1>
+      <p className="subtitle">Compare reading habits with friends who accepted your request.</p>
+      <div className="card feed-empty"><strong>No accepted friends yet</strong>
+        <p>Exchange friend invitation codes and accept requests in <Link href="/settings">Settings</Link> to get started.</p>
+      </div><Competitions error={one(params.error)} />
+    </>;
   }
-  const friendId =
-    friends.find((s) => s.owner_id === one(params.friend))?.owner_id ?? friends[0].owner_id;
-  const access = friends.find((s) => s.owner_id === friendId)?.access_level;
+  const friendId = friends.find((f) => f.other_id === one(params.friend))?.other_id ?? friends[0].other_id;
   const periodKind = PERIODS.find((p) => p === one(params.period)) ?? "year";
   const yearParam = Math.floor(Number(one(params.year)));
   const year = yearParam >= thisYear - 6 && yearParam <= thisYear ? yearParam : thisYear;
@@ -111,7 +115,7 @@ export default async function FriendsPage({ searchParams }: PageProps<"/friends"
   const comparison = buildFriendComparison({
     viewerId: data.me,
     friendId,
-    shares: data.shares,
+    acceptedFriendIds: data.friendIds,
     profiles: data.profiles,
     books: data.books,
     sessions: data.sessions,
@@ -156,37 +160,20 @@ export default async function FriendsPage({ searchParams }: PageProps<"/friends"
             id="compare-friend"
             value={href({ friend: friendId })}
             options={friends.map((s) => ({
-              href: href({ friend: s.owner_id }),
-              text: `${nameOf(s.owner_id)} · ${s.access_level === "full" ? "Full access" : "Summary only"}`,
+              href: href({ friend: s.other_id }),
+              text: nameOf(s.other_id),
             }))}
           />
         </div>
         <div className="formfield">
           <label>Time period</label>
-          {access === "summary" ? (
-            <p className="tiny">Current-year summary only (no dated activity is shared).</p>
-          ) : (
-            <div className="segmented compare-period-toggle">
-              {(
-                [
-                  ["week", "This week"],
-                  ["month", "This month"],
-                  ["year", "This year"],
-                ] as const
-              ).map(([id, label]) => (
-                <Link
-                  key={id}
-                  href={href({ period: id })}
-                  className={`seg-btn ${periodKind === id ? "active" : ""}`}
-                  scroll={false}
-                >
-                  {label}
-                </Link>
-              ))}
-            </div>
-          )}
+          <div className="segmented compare-period-toggle">
+            {([ ["week", "This week"], ["month", "This month"], ["year", "This year"] ] as const).map(([id,label]) => (
+              <Link key={id} href={href({ period: id })} className={`seg-btn ${periodKind === id ? "active" : ""}`} scroll={false}>{label}</Link>
+            ))}
+          </div>
         </div>
-        {access === "full" && periodKind === "year" && (
+        {periodKind === "year" && (
           <div className="formfield">
             <label htmlFor="compare-year">Year</label>
             <SelectNav
@@ -210,12 +197,13 @@ export default async function FriendsPage({ searchParams }: PageProps<"/friends"
           {friendName}
         </span>
         <span className="compare-access">
-          {access === "full" ? "Full comparison" : "Summary-only access"}
+          Accepted friend
         </span>
         <Link className="btn sm" href={`/friends/${friendId}`}>
           Open {friendName}&apos;s profile →
         </Link>
       </div>
+      <Competitions friend={friendId} error={one(params.error)} />
       <ComparisonBody result={comparison} />
     </>
   );

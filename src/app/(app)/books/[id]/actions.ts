@@ -11,7 +11,7 @@ import type { UserBook } from "@/lib/types";
 import { clientToday } from "@/utils/client-date";
 import { requireUser } from "@/utils/supabase/server";
 
-export type BookActionState = { error?: string; message?: string };
+export type BookActionState = { error?: string; message?: string; completedNow?: boolean };
 
 // z.guid(): any 8-4-4-4-12 hex id, as Postgres accepts (z.uuid() also enforces RFC version bits).
 const bookId = z.guid();
@@ -69,6 +69,8 @@ const FORM_FIELDS: (keyof BookEditForm)[] = [
   "rating",
   "started_on",
   "finished_on",
+  "finished_local_time",
+  "finished_time_zone",
   "page_count",
   "current_page",
   "isbn",
@@ -111,13 +113,14 @@ export async function saveBook(
 
   const { error } = await owned.supabase
     .from("user_books")
-    .update(pick(result.book))
+    .update({ ...pick(result.book), notes: result.book.notes })
     .eq("id", owned.book.id)
     .eq("user_id", owned.userId);
   if (error) return { error: "Could not save the book. Try again." };
   revalidatePath(`/books/${owned.book.id}`);
   revalidatePath("/library");
-  return { message: "Book details saved." };
+  revalidatePath("/reader-tools");
+  return { message: "Book details saved.", completedNow: owned.book.status !== "finished" && result.book.status === "finished" };
 }
 
 export async function toggleFavorite(id: string): Promise<BookActionState> {
@@ -131,6 +134,7 @@ export async function toggleFavorite(id: string): Promise<BookActionState> {
   if (error) return { error: "Could not update favorites." };
   revalidatePath(`/books/${owned.book.id}`);
   revalidatePath("/library");
+  revalidatePath("/reader-tools");
   return { message: owned.book.favorite ? "Removed from Favorites." : "Added to Favorites." };
 }
 
@@ -153,6 +157,7 @@ export async function startReread(
   if (error) return { error: "Could not start the reread." };
   revalidatePath(`/books/${owned.book.id}`);
   revalidatePath("/library");
+  revalidatePath("/reader-tools");
   return { message: "Reread started. Original completion preserved." };
 }
 
@@ -167,6 +172,7 @@ export async function deleteBook(id: string): Promise<BookActionState> {
     .eq("user_id", owned.userId);
   if (error) return { error: "Could not delete the book." };
   revalidatePath("/library");
+  revalidatePath("/reader-tools");
   redirect("/library");
 }
 
@@ -177,6 +183,8 @@ const passEntries = z
       started_on: z.string().max(10).default(""),
       finished_on: z.string().max(10).default(""),
       finished_year: z.string().max(4).default(""),
+      finished_local_time: z.string().max(5).default(""),
+      finished_time_zone: z.string().max(100).default(""),
     }),
   )
   .min(1)
@@ -220,32 +228,36 @@ export async function saveReadHistory(
   });
   if ("error" in plan) return { error: plan.error };
 
-  if (!assignmentOnly) {
-    const { error } = await owned.supabase
-      .from("user_books")
-      .update(pick(plan.book as UserBook))
-      .eq("id", owned.book.id)
-      .eq("user_id", owned.userId);
-    if (error) return { error: "Could not save reading history." };
-  }
-  let moved = 0;
-  for (const move of plan.corrections) {
-    // Only the pass number changes; time, pages, mode, notes and dates stay as logged.
-    const { error } = await owned.supabase
-      .from("reading_sessions")
-      .update({ read_number: move.to })
-      .eq("id", move.session.id)
-      .eq("user_id", owned.userId);
-    if (error) {
-      revalidatePath(`/books/${owned.book.id}`);
-      return {
-        error: `Reading history saved but only ${moved} of ${plan.corrections.length} session moves completed. Use "Recheck saved session assignments" to retry.`,
+  // One parent-row lock, one optimistic version check and one transaction.
+  // The former independent book update + per-session PostgREST updates could
+  // leave partially reassigned rereads and bypass checkpoint handling.
+  const updates = assignmentOnly
+    ? {}
+    : {
+        read_history: plan.book.read_history,
+        status: plan.book.status,
+        started_on: plan.book.started_on,
+        finished_on: plan.book.finished_on,
       };
-    }
-    moved++;
-  }
+  const moves = plan.corrections.map((move) => ({
+    session_id: move.session.id,
+    from: move.from,
+    to: move.to,
+  }));
+  const { data: moved, error } = await owned.supabase.rpc("save_read_history_atomic", {
+    p_book_id: owned.book.id,
+    p_expected_updated_at: owned.book.updated_at,
+    p_updates: updates,
+    p_moves: moves,
+  });
+  if (error?.code === "40001")
+    return { error: "Reading history changed. Refresh and review your session assignments." };
+  if (error?.code === "22023") return { error: error.message };
+  if (error || moved === null)
+    return { error: "Could not save reading history. Check that the Batch 08 local database migration is applied." };
   revalidatePath(`/books/${owned.book.id}`);
   revalidatePath("/library");
+  revalidatePath("/reader-tools");
   const verb = assignmentOnly ? "checked" : "saved";
   return {
     message: `Reading history ${verb}${moved ? `; ${moved} saved session${moved === 1 ? "" : "s"} moved into the appropriate reread` : ""}.`,

@@ -1,5 +1,6 @@
 // Shared filtering for clickable Insights charts. Never accesses another reader's books:
 // caller supplies only the already-authorized viewBooks() subset.
+import type { TbrDateFilter } from "./tbr-transitions";
 import { TBR_AGE_BINS, libraryStatistics } from "./reading-habits";
 import { seriesMetadata } from "./series-insights";
 import type { BookInput, IsoDate, ReadPass } from "./types";
@@ -48,11 +49,13 @@ export function insightBooks<B extends BookInput>(
       (b) => seriesMetadata(b).series_name?.toLowerCase() === String(value || "").toLowerCase(),
     );
   }
-  if (kind === "tbr-age") {
+  if (kind === "tbr-age" || kind === "tbr-age-saved" || kind === "tbr-age-approximate") {
+    const tbrDateFilter: TbrDateFilter =
+      kind === "tbr-age-saved" ? "saved" : kind === "tbr-age-approximate" ? "approximate" : "all";
     const bucket = TBR_AGE_BINS.find((x) => x.id === value);
     if (!bucket) return [];
     const ids = new Set(
-      libraryStatistics(rows, { today })
+      libraryStatistics(rows, { today, tbrDateFilter })
         .tbr.aged.filter((x) => x.ageDays >= bucket.min && x.ageDays <= bucket.max)
         .map((x) => String(x.bookId)),
     );

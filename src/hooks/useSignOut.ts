@@ -2,6 +2,8 @@
 
 import { useCallback, useTransition } from "react";
 
+import { deviceHasPendingLogs } from "@/lib/offline-reading-log";
+
 import { signOut } from "@/app/(app)/actions";
 
 /**
@@ -14,6 +16,17 @@ export function useSignOut() {
   const [pending, startTransition] = useTransition();
 
   const run = useCallback(() => {
+    try {
+      if (
+        deviceHasPendingLogs(window.localStorage) &&
+        !window.confirm(
+          "Signing out clears unsynced reading logs from this device. Sign out anyway?",
+        )
+      )
+        return;
+    } catch {
+      /* Storage may be unavailable. */
+    }
     startTransition(async () => {
       try {
         await signOut();

@@ -112,6 +112,19 @@ export function ReadHistoryEditor({ book, sessions, editable }: Props) {
               />
             </div>
             <div className="formfield">
+              <label htmlFor={`pass-${row.key}-time`}>Finished time (local, optional)</label>
+              <input
+                id={`pass-${row.key}-time`}
+                className="input"
+                type="time"
+                step={60}
+                value={row.finished_local_time}
+                disabled={!editable || row.status !== "finished" || !row.finished_on}
+                onChange={(e) => update(row.key, "finished_local_time", e.target.value)}
+              />
+              <p className="tiny">Leave blank for historical date-only finishes. Never assumed to be 12:00 AM.</p>
+            </div>
+            <div className="formfield">
               <label htmlFor={`pass-${row.key}-year`}>
                 Finished year (when exact date unknown)
               </label>

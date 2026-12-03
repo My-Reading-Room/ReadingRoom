@@ -1,16 +1,18 @@
 "use client";
 
 import { useState, useTransition } from "react";
+import { useRouter } from "next/navigation";
+import type { FriendRow } from "@/data/settings";
 
 import { useActionForm } from "@/hooks/useActionForm";
 import { useLocalToday } from "@/hooks/useLocalToday";
 
 import {
-  createInvite,
-  redeemInvite,
+  createFriendCode,
+  redeemFriendCode,
+  changeFriendship,
   saveProfile,
   saveTrackingStart,
-  setShareLevel,
   type SettingsState,
 } from "./actions";
 
@@ -94,132 +96,82 @@ export function TrackingForm({ start, goal }: { start: string; goal: number }) {
   );
 }
 
-export function InviteForms() {
-  const invite = useActionForm<SettingsState>(createInvite, {});
-  const redeem = useActionForm<SettingsState>(redeemInvite, {});
+/** Two-way relationships: redeeming a code sends a request; the recipient
+ * must explicitly accept it before either profile becomes visible.
+ */
+export function FriendCodeForms() {
+  const invite = useActionForm<SettingsState>(createFriendCode, {});
+  const redeem = useActionForm<SettingsState>(redeemFriendCode, {});
   const [copied, setCopied] = useState(false);
-  return (
-    <>
-      <form onSubmit={invite.onSubmit}>
-        <div className="formfield">
-          <label htmlFor="share-invite-level">What may this person see?</label>
-          <select id="share-invite-level" name="level" className="select" defaultValue="summary">
-            <option value="summary">Summary only · totals, goals and modes, no book titles</option>
-            <option value="full">Full · library, reading logs, bookshelves and Insights</option>
-          </select>
+  return <>
+    <form onSubmit={invite.onSubmit}>
+      <p className="tiny">Give this private one-use code to someone you want to become friends with. They will send you a request using it, which you can accept or decline.</p>
+      <button className="btn primary form-footer" type="submit" disabled={invite.pending}>Create friend invitation code</button>
+    </form>
+    {invite.state.code ? <div className="notice">
+      <label htmlFor="friend-invite-display">One-use code · valid for 7 days</label>
+      <div className="inline">
+        <input id="friend-invite-display" className="input" readOnly value={invite.state.code} />
+        <button type="button" className="btn sm" onClick={async () => {
+          try { await navigator.clipboard.writeText(invite.state.code!); setCopied(true); }
+          catch { setCopied(false); }
+        }}>{copied ? "Copied" : "Copy"}</button>
+      </div>
+    </div> : <Result state={invite.state} />}
+    <div className="cardline" />
+    <form onSubmit={redeem.onSubmit}>
+      <div className="formfield">
+        <label htmlFor="friend-invite-code">Received a friend's code?</label>
+        <div className="inline">
+          <input id="friend-invite-code" name="code" className="input" maxLength={32}
+            placeholder="Paste invitation code" required />
+          <button className="btn" disabled={redeem.pending}>Send request</button>
         </div>
-        <button className="btn primary form-footer" type="submit" disabled={invite.pending}>
-          Generate one-use invitation
-        </button>
-      </form>
-      {invite.state.code ? (
-        <div className="notice">
-          <label htmlFor="share-invite-display">Copy this one-use code (valid for 7 days)</label>
-          <div className="inline">
-            <input id="share-invite-display" className="input" readOnly value={invite.state.code} />
-            <button
-              type="button"
-              className="btn sm"
-              onClick={async () => {
-                try {
-                  await navigator.clipboard.writeText(invite.state.code!);
-                  setCopied(true);
-                } catch {
-                  setCopied(false);
-                }
-              }}
-            >
-              {copied ? "Copied" : "Copy"}
-            </button>
-          </div>
-        </div>
-      ) : (
-        <Result state={invite.state} />
-      )}
-      <div className="cardline" />
-      <form onSubmit={redeem.onSubmit}>
-        <div className="formfield">
-          <label htmlFor="accept-share-code">Have someone&apos;s invite code?</label>
-          <div className="inline">
-            <input
-              id="accept-share-code"
-              name="code"
-              className="input"
-              placeholder="Paste a one-use code"
-              maxLength={64}
-              required
-            />
-            <button className="btn" type="submit" disabled={redeem.pending}>
-              Join
-            </button>
-          </div>
-        </div>
-        <Result state={redeem.state} />
-      </form>
-      <p className="tiny">
-        Sharing is directional: accepting a code lets you view the sender at their chosen level. To
-        let them view your profile, generate a code for them in return.
-      </p>
-    </>
-  );
+      </div>
+      <Result state={redeem.state} />
+    </form>
+    <p className="tiny">Both libraries are private until a request is accepted. No Summary or Full access settings are needed.</p>
+  </>;
 }
 
-/** Change or revoke one person's access. Revoking asks first. */
-export function ShareLevel({
-  viewerId,
-  name,
-  level,
-}: {
-  viewerId: string;
-  name: string;
-  level: string;
-}) {
+export function FriendRelationship({ row, me }: { row: FriendRow; me: string }) {
+  const router = useRouter();
   const [pending, startTransition] = useTransition();
   const [result, setResult] = useState<SettingsState>({});
-  const [confirmRevoke, setConfirmRevoke] = useState(false);
-  const apply = (value: string) =>
-    startTransition(async () => {
-      setResult(await setShareLevel(viewerId, value));
-      setConfirmRevoke(false);
-    });
-  return (
-    <div className="session-breakdown">
-      <div className="inline share-row">
-        <strong>{name}</strong>
-        <select
-          className="select share-level"
-          aria-label={`Access level for ${name}`}
-          value={level}
-          disabled={pending}
-          onChange={(e) =>
-            e.target.value === "none" ? setConfirmRevoke(true) : apply(e.target.value)
-          }
-        >
-          <option value="full">Full access</option>
-          <option value="summary">Summary only</option>
-          <option value="none">Revoke access</option>
-        </select>
-      </div>
-      {confirmRevoke && (
-        <div className="notice warn confirm-box">
-          <p>
-            Revoke {name}&apos;s access to your profile? They lose access immediately; it can&apos;t
-            erase anything they already saved.
-          </p>
-          <button
-            className="btn sm danger"
-            type="button"
-            disabled={pending}
-            onClick={() => apply("none")}
-          >
-            Revoke access
-          </button>{" "}
-          <button className="btn sm" type="button" onClick={() => setConfirmRevoke(false)}>
-            Cancel
-          </button>
-        </div>
-      )}
-      <Result state={result} />
+  const [confirm, setConfirm] = useState<string | null>(null);
+  const inbound = row.state === "pending" && row.requested_by !== me;
+  const outbound = row.state === "pending" && row.requested_by === me;
+  const blockedByMe = row.state === "blocked" && row.blocked_by === me;
+  const doAction = (action: string) => startTransition(async () => {
+    const updated = await changeFriendship(row.other_id, action);
+    setResult(updated);
+    setConfirm(null);
+    if (!updated.error) router.refresh();
+  });
+  const danger = confirm === "block" || confirm === "unfriend";
+  return <div className="session-breakdown">
+    <div className="inline share-row">
+      <strong>{row.display_name || "Reader"}</strong>
+      <span className="status-pill">
+        {inbound ? "Request received" : outbound ? "Waiting for acceptance" :
+        row.state === "accepted" ? "Friend" : blockedByMe ? "Blocked" :
+        row.state === "blocked" ? "Unavailable" : "Declined"}
+      </span>
     </div>
-  );
+    <div className="toolbar form-footer">
+      {inbound && <><button type="button" className="btn sm primary" disabled={pending} onClick={() => doAction("accept")}>Accept</button>
+        <button type="button" className="btn sm" disabled={pending} onClick={() => doAction("decline")}>Decline</button></>}
+      {outbound && <button type="button" className="btn sm" disabled={pending} onClick={() => doAction("cancel")}>Cancel request</button>}
+      {row.state === "accepted" && <><button type="button" className="btn sm" disabled={pending} onClick={() => setConfirm("unfriend")}>Unfriend</button>
+        <button type="button" className="btn sm danger" disabled={pending} onClick={() => setConfirm("block")}>Block</button></>}
+      {row.state === "pending" && <button type="button" className="btn sm danger" disabled={pending} onClick={() => setConfirm("block")}>Block</button>}
+      {blockedByMe && <button type="button" className="btn sm" disabled={pending} onClick={() => doAction("unblock")}>Unblock</button>}
+    </div>
+    {confirm && <div className="notice warn">
+      <p>{danger ? `${confirm === "block" ? "Block" : "Unfriend"} ${row.display_name}? You will both lose access to each other's profiles immediately. Existing screenshots cannot be recalled.` : "Confirm this change?"}</p>
+      <button type="button" className="btn sm danger" disabled={pending} onClick={() => doAction(confirm)}>Confirm {confirm}</button>{" "}
+      <button type="button" className="btn sm" disabled={pending} onClick={() => setConfirm(null)}>Cancel</button>
+    </div>}
+    <Result state={result} />
+  </div>;
 }

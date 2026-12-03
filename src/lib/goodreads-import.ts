@@ -1,4 +1,7 @@
 // Pure Goodreads CSV parsing and careful reimport merging. No network calls or browser state.
+import { goodreadsId, goodreadsShelves } from "./goodreads-review";
+import { isTrackingDate } from "./tracking-start";
+import type { ShelfEntry } from "./library-changes";
 import { coverByISBN } from "./catalog";
 import { parseSeriesFromTitle } from "./series-insights";
 import type { BookInput, BookStatus, IsoDate, PassStatus, ReadPass } from "./types";
@@ -44,9 +47,15 @@ export function parseCSVDate(value: unknown): IsoDate | null {
   const str = String(value || "").trim();
   if (!str) return null;
   let m = str.match(/^(\d{4})[/-](\d{1,2})[/-](\d{1,2})$/);
-  if (m) return `${m[1]}-${m[2].padStart(2, "0")}-${m[3].padStart(2, "0")}`;
+  if (m) {
+    const date = `${m[1]}-${m[2].padStart(2, "0")}-${m[3].padStart(2, "0")}`;
+    return isTrackingDate(date) ? date : null;
+  }
   m = str.match(/^(\d{1,2})[/-](\d{1,2})[/-](\d{4})$/);
-  if (m) return `${m[3]}-${m[1].padStart(2, "0")}-${m[2].padStart(2, "0")}`;
+  if (m) {
+    const date = `${m[3]}-${m[1].padStart(2, "0")}-${m[2].padStart(2, "0")}`;
+    return isTrackingDate(date) ? date : null;
+  }
   return null;
 }
 
@@ -141,6 +150,9 @@ export type GoodreadsBook = {
   read_history: ImportedHistory;
   /** Goodreads "Read Count"; dropped before saving (see prepareGoodreadsImport). */
   _grReadCount: number;
+  _csvFinished: IsoDate | null;
+  goodreads_book_id: string | null;
+  custom_shelves: ShelfEntry[];
   notes: string;
   shelf_order: number;
 };
@@ -168,6 +180,11 @@ export function parseGoodreads(
     throw new Error(
       "This does not look like a Goodreads CSV export (Title and Author columns required).",
     );
+  }
+  const matchingTitles = new Map<string, number>();
+  for (const row of rows) {
+    const title = normTitle(row.Title);
+    matchingTitles.set(title, (matchingTitles.get(title) ?? 0) + 1);
   }
   return rows
     .filter((r) => r.Title?.trim())
@@ -199,7 +216,7 @@ export function parseGoodreads(
         null,
         csvFinished,
         readCount,
-        sessionsMap,
+        matchingTitles.get(normTitle(r.Title)) === 1 ? sessionsMap : {},
       );
       const last = history.at(-1);
       const grGenres = genresMap?.[normTitle(r.Title)] || [];
@@ -236,6 +253,12 @@ export function parseGoodreads(
         current_page: status === "finished" && page_count ? page_count : 0,
         read_history: history,
         _grReadCount: readCount,
+        _csvFinished: csvFinished,
+        goodreads_book_id: goodreadsId(r["Book Id"]),
+        custom_shelves: goodreadsShelves(
+          r.Bookshelves ?? "",
+          r["Bookshelves with positions"] ?? "",
+        ),
         notes: r["My Review"]?.trim() || r["Private Notes"]?.trim() || "",
         shelf_order: existingCount + i + 1,
       };

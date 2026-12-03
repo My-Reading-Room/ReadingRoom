@@ -6,7 +6,7 @@ import type { Database } from "@/types/database";
 import { supabasePublishableKey, supabaseUrl } from "./env";
 
 /** Routes reachable without a session. Everything else requires sign-in. */
-const PUBLIC_PATHS = ["/login", "/signup", "/auth/"];
+const PUBLIC_PATHS = ["/login", "/signup", "/forgot-password", "/auth/"];
 
 function isPublicPath(pathname: string) {
   return PUBLIC_PATHS.some((path) =>
@@ -57,7 +57,7 @@ export async function updateSession(request: NextRequest) {
     const url = request.nextUrl.clone();
     url.pathname = "/login";
     url.search = "";
-    if (pathname !== "/") url.searchParams.set("next", pathname);
+    if (pathname !== "/") url.searchParams.set("next", pathname + request.nextUrl.search);
     return redirect(url, response);
   }
 

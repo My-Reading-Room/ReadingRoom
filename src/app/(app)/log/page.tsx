@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { z } from "zod";
 
 import { BookCover } from "@/components/BookCover";
 import { getLogData, type LogSession } from "@/data/log";
@@ -18,6 +19,14 @@ const positive = (n: number | null) => (n && n > 0 ? n : 0);
 const fmtTime = (m: number) => (m >= 60 ? `${Math.floor(m / 60)}h ${m % 60}m` : `${m}m`);
 
 function detail(s: LogSession) {
+  if (s.log_type === "time_only") return `${s.duration_minutes} min · pages not tracked`;
+  if (s.log_type === "percent") {
+    const estimate =
+      s.estimated_pages == null
+        ? "page estimate unavailable"
+        : `~${s.estimated_pages} estimated pages`;
+    return `${s.duration_minutes} min · ${s.progress_start_percent}%–${s.progress_end_percent}% · ${estimate}`;
+  }
   const method =
     s.log_type === "chapters"
       ? `Chapters ${s.chapter_from}–${s.chapter_to}`
@@ -43,10 +52,13 @@ export default async function LogPage({ searchParams }: PageProps<"/log">) {
   const show =
     typeof params.show === "string" && params.show in ACTIVITY_LABELS ? params.show : "all";
 
-  const { userId, books, selected, daySessions, bookSessions, chapters } = await getLogData(
-    date,
-    typeof params.book === "string" ? params.book : null,
-  );
+  const edit = z.guid().safeParse(params.edit);
+  const { userId, books, selected, daySessions, bookSessions, chapters, editing } =
+    await getLogData(
+      date,
+      typeof params.book === "string" ? params.book : null,
+      edit.success ? edit.data : null,
+    );
 
   const shown = daySessions.filter((s) => show === "all" || modeOf(s) === show);
   const minutes = shown.reduce((n, s) => n + positive(s.duration_minutes), 0);
@@ -56,6 +68,8 @@ export default async function LogPage({ searchParams }: PageProps<"/log">) {
   const audio = shown
     .filter((s) => modeOf(s) === "audiobook")
     .reduce((n, s) => n + positive(s.pages_read), 0);
+  const hasExactPages = shown.some((s) => s.pages_read != null);
+  const estimates = shown.filter((s) => s.estimated_pages != null);
   const bookIds = [...new Set(shown.map((s) => s.user_book_id))];
   const titleOf = new Map(books.map((b) => [b.id, b]));
   const showHref = (mode: string) => {
@@ -72,12 +86,21 @@ export default async function LogPage({ searchParams }: PageProps<"/log">) {
       <div className="eyebrow">Reading journal</div>
       <h1 className="heading">Log Reading</h1>
       <p className="subtitle">
-        Label each session as Reading Only, Audiobook Only, or Read + Listen. Enter the page you
-        stopped on, or use exact mapped chapters. Pages are never estimated.
+        Log your reading or listening time. Choose how to track progress for each session.
       </p>
+      {params.edit && !editing && (
+        <p className="notice warn" role="status">
+          This reading session is no longer available.
+        </p>
+      )}
+      <div className="toolbar log-filter">
+        <Link href="/log/history" className="btn sm">
+          View all reading history →
+        </Link>
+      </div>
       <div className="grid2 log-grid">
         <LogForm
-          key={`${selected?.id ?? "none"}-${date}`}
+          key={`${editing?.id ?? selected?.id ?? "none"}-${selected?.updated_at ?? ""}-${date}`}
           userId={userId}
           books={books}
           selected={selected}
@@ -85,6 +108,7 @@ export default async function LogPage({ searchParams }: PageProps<"/log">) {
           chapters={chapters}
           date={date}
           today={today}
+          editing={editing}
         />
         <section className="card">
           <h2 className="section-title">{formatDate(date)}</h2>
@@ -98,13 +122,20 @@ export default async function LogPage({ searchParams }: PageProps<"/log">) {
               <div className="kpi-label">Reading time</div>
             </div>
             <div className="kpi">
-              <div className="kpi-num">{physical + audio}</div>
-              <div className="kpi-label">Total pages progressed</div>
+              <div className="kpi-num">{hasExactPages ? physical + audio : "—"}</div>
+              <div className="kpi-label">Tracked pages progressed</div>
             </div>
           </div>
-          <p className="tiny">
-            {physical} physical pages · {audio} audiobook page-equivalents
-          </p>
+          {hasExactPages && (
+            <p className="tiny">
+              {physical} physical pages · {audio} audiobook page-equivalents
+            </p>
+          )}
+          {estimates.length > 0 && (
+            <p className="tiny">
+              ~{estimates.reduce((sum, s) => sum + (s.estimated_pages ?? 0), 0)} estimated pages
+            </p>
+          )}
           <nav className="toolbar log-filter" aria-label="Filter sessions by reading mode">
             <span className="tiny">
               {bookIds.length} books · {shown.length} sessions
@@ -135,7 +166,7 @@ export default async function LogPage({ searchParams }: PageProps<"/log">) {
                     <BookCover
                       title={book.title}
                       author={book.author}
-                      coverUrl={book.cover_url}
+                      coverUrl={book.cover_url} bookId={book.id}
                       size="small"
                     />
                     <div>
@@ -144,7 +175,9 @@ export default async function LogPage({ searchParams }: PageProps<"/log">) {
                       </Link>
                       <div className="tiny">
                         {fmtTime(records.reduce((n, s) => n + positive(s.duration_minutes), 0))} ·{" "}
-                        {records.reduce((n, s) => n + positive(s.pages_read), 0)} pages progressed
+                        {records.some((s) => s.pages_read != null)
+                          ? `${records.reduce((n, s) => n + positive(s.pages_read), 0)} tracked pages`
+                          : "Exact pages unavailable"}
                       </div>
                       {records.map((s) => (
                         <div key={s.id} className="inline session-line">
@@ -156,6 +189,13 @@ export default async function LogPage({ searchParams }: PageProps<"/log">) {
                             {s.read_number > 1 ? `Reread #${s.read_number - 1} · ` : ""}
                             {detail(s)}
                           </span>
+                          <Link
+                            href={`${showHref(show)}&edit=${s.id}`}
+                            className="btn text"
+                            aria-label={`Edit ${book.title} reading session`}
+                          >
+                            Edit
+                          </Link>
                           <DeleteSessionButton sessionId={s.id} />
                         </div>
                       ))}

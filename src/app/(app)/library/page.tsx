@@ -4,7 +4,6 @@ import { Suspense } from "react";
 
 import { getOwnLibrary } from "@/data/library";
 
-import { FillMetadataButton } from "./FillMetadataButton";
 import { LibraryView } from "./LibraryView";
 
 export const metadata: Metadata = { title: "My Library" };
@@ -25,12 +24,28 @@ async function Library() {
           + Add books
         </Link>
       </div>
-      <LibraryView books={books} />
+      {books.length === 0 && <section className="card soft">
+        <h2 className="small-title">New here?</h2>
+        <p>Follow the optional setup tour to choose goals, import Goodreads or add your first book.</p>
+        <Link href="/welcome" className="btn primary sm">Open setup tour</Link>
+      </section>}
+      <LibraryView books={books} defaultShelf="reading" />
       <div className="toolbar library-tools">
+        <Link className="btn" href="/reader-tools?view=goodreads">
+          Private Goodreads activity
+        </Link>
         <Link className="btn" href="/library/import">
           ⇧ Import Goodreads CSV / JSON
         </Link>
-        <FillMetadataButton />
+        <Link className="btn" href="/library/import#catalog-review">
+          Review catalog updates
+        </Link>
+        <Link className="btn" href="/library/shelves">
+          Personal shelves
+        </Link>
+        <Link className="btn" href="/library/changes">
+          Update history
+        </Link>
       </div>
     </>
   );

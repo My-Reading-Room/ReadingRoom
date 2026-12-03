@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
 import { BookCover } from "@/components/BookCover";
 import { useActionForm } from "@/hooks/useActionForm";
@@ -15,9 +15,9 @@ import { addCatalogBook, addManualBook, type AddState } from "./actions";
 
 type Step = "search" | "editions" | "add";
 
-function ShelfSelect({ id }: { id: string }) {
+function ShelfSelect({ id, defaultShelf }: { id: string; defaultShelf: "reading" | "tbr" }) {
   return (
-    <select className="select" id={id} name="status" defaultValue="tbr">
+    <select className="select" id={id} name="status" defaultValue={defaultShelf}>
       {Object.entries(STATUS_TEXT).map(([value, label]) => (
         <option key={value} value={value}>
           {label}
@@ -27,13 +27,22 @@ function ShelfSelect({ id }: { id: string }) {
   );
 }
 
-export function AddBooks() {
+export function AddBooks({ initialQuery = "", returnTo = "", logDate = "" }: {
+  initialQuery?: string; returnTo?: "log" | ""; logDate?: string;
+}) {
   const today = useLocalToday();
   const [tab, setTab] = useState<"search" | "manual">("search");
   const [step, setStep] = useState<Step>("search");
   const [query, setQuery] = useState("");
   const [chosen, setChosen] = useState<CatalogBook | null>(null);
   const catalog = useCatalogSearch();
+  const initialSearchDone = useRef(false);
+  useEffect(() => {
+    if (!initialQuery || initialSearchDone.current) return;
+    initialSearchDone.current = true;
+    setQuery(initialQuery);
+    void catalog.search(initialQuery);
+  }, [initialQuery, catalog]);
   const addCatalog = useActionForm<AddState>(addCatalogBook, {});
   const addManual = useActionForm<AddState>(addManualBook, {});
   const { videoRef, ...scanner } = useIsbnScanner((isbn) => {
@@ -203,6 +212,8 @@ export function AddBooks() {
         <form className="card" onSubmit={addCatalog.onSubmit}>
           <input type="hidden" name="edition" value={JSON.stringify(chosen)} />
           <input type="hidden" name="today" value={today} />
+          <input type="hidden" name="returnTo" value={returnTo} />
+          <input type="hidden" name="returnDate" value={logDate} />
           <div className="detail-top">
             <BookCover
               title={chosen.title}
@@ -228,7 +239,7 @@ export function AddBooks() {
           <div className="formgrid">
             <div className="formfield">
               <label htmlFor="new-book-status">Initial shelf</label>
-              <ShelfSelect id="new-book-status" />
+              <ShelfSelect id="new-book-status" defaultShelf={returnTo === "log" ? "reading" : "tbr"} />
             </div>
             <div className="formfield">
               <label htmlFor="new-book-pages">Edition page count</label>
@@ -243,9 +254,9 @@ export function AddBooks() {
               />
             </div>
           </div>
-          <p className="notice warn">
-            To track chapters you&apos;ll need exact chapter page boundaries for this particular
-            edition. Chapter lengths are never inferred.
+          <p className="tiny">
+            {returnTo === "log" ? "Adding from Log Reading defaults to Currently Reading. You can change the shelf." : "Library additions default to Want to Read (TBR). You can change the shelf."}
+            {" "}Exact pages, percentage, audio position and time-only logging are supported.
           </p>
           {addCatalog.state.error && (
             <div className="notice error" role="alert">
@@ -274,6 +285,8 @@ export function AddBooks() {
       {tab === "manual" && (
         <form className="card" onSubmit={addManual.onSubmit}>
           <input type="hidden" name="today" value={today} />
+          <input type="hidden" name="returnTo" value={returnTo} />
+          <input type="hidden" name="returnDate" value={logDate} />
           <p className="section-sub">For books missing from the catalog or custom editions.</p>
           <div className="formgrid">
             <div className="formfield">
@@ -329,12 +342,13 @@ export function AddBooks() {
             </div>
             <div className="formfield">
               <label htmlFor="manual-status">Shelf</label>
-              <ShelfSelect id="manual-status" />
+              <ShelfSelect id="manual-status" defaultShelf={returnTo === "log" ? "reading" : "tbr"} />
             </div>
           </div>
           <p className="tiny">
-            Saving an identifier does not contact a catalog. Open the book later and choose Look up
-            metadata &amp; cover.
+            After saving, a verified ISBN may fill missing genres automatically, and a reliable
+            series match may fill blank series fields. Your selections are never replaced.
+            Without a confirmed match, use the book's metadata lookup to review suggestions.
           </p>
           {addManual.state.error && (
             <div className="notice error" role="alert">

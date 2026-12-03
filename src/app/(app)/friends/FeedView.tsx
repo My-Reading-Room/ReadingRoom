@@ -2,7 +2,10 @@ import Link from "next/link";
 
 import { BookCover } from "@/components/BookCover";
 import { formatDate } from "@/lib/book-display";
+import { ReviewPostCard, type ReviewPost } from "./ReviewFeed";
 import type { friendActivityFeed } from "@/lib/friend-feed";
+import type { FeedEventRef } from "@/lib/feed-interactions";
+import { FeedInteractions, type Reaction, type Comment } from "./FeedInteractions";
 
 type Feed = ReturnType<typeof friendActivityFeed>;
 type Book = { id: string; title: string; author: string | null; cover_url: string | null };
@@ -29,31 +32,56 @@ const clock = (hhmm?: string | null) =>
       })
     : null;
 
-/** Newest-first activity from you and Full-share friends (legacy renderFriendsFeed). */
+/** Newest-first activity from you and accepted friends (legacy renderFriendsFeed). */
 export function FeedView({
   feed,
   books,
   type,
   limit,
+  reviews,
+  interactions,
+  viewerId,
+  allowedOwners = [],
 }: {
   feed: Feed;
   books: Map<string, Book>;
   type: string;
   limit: number;
+  reviews?: { error: boolean; total: number; posts: ReviewPost[] } | null;
+  interactions?: { reactions: Reaction[]; comments: Comment[]; error: boolean };
+  viewerId?: string;
+  allowedOwners?: string[];
 }) {
+  const total = (type === "reviews" ? 0 : feed.total) + (reviews?.total ?? 0);
+  const stream = [
+    ...(type === "reviews" ? [] : feed.events).map((event) => ({
+      type: "activity" as const,
+      date: event.date,
+      time: event.localTime ?? "",
+      event,
+    })),
+    ...(reviews?.posts ?? []).map((post) => ({
+      type: "review" as const,
+      date: post.date,
+      time: post.time,
+      post,
+    })),
+  ]
+    .sort((a, b) => b.date.localeCompare(a.date) || b.time.localeCompare(a.time))
+    .slice(0, limit);
   return (
     <>
       <div className="eyebrow">Your reading community</div>
       <h1 className="heading">Reading Activity</h1>
       <p className="subtitle">
-        Your reading updates and those of friends sharing Full profiles, together in one feed.
+        Your reading updates and those of accepted friends, together in one feed.
       </p>
       <div className="friends-feed-wrap">
         <div className="feed-intro">
           <div>
             <h2 className="section-title">You &amp; your friends</h2>
             <p className="section-sub">
-              Newest activity first · Includes your own books and Full-shared friends
+              Newest activity first · Includes your own books and accepted friends
             </p>
           </div>
           <div className="feed-counts">
@@ -61,7 +89,7 @@ export function FeedView({
               <strong>{feed.fullShareCount}</strong> Friends
             </span>
             <span>
-              <strong>{feed.total}</strong> {type === "all" ? "Activities" : "Matches"}
+              <strong>{total}</strong> {type === "all" ? "Activities" : "Matches"}
             </span>
           </div>
         </div>
@@ -77,11 +105,41 @@ export function FeedView({
               {label}
             </Link>
           ))}
+          <Link
+            href="/friends?type=reviews"
+            className={`feed-filter ${type === "reviews" ? "active" : ""}`}
+            aria-current={type === "reviews" ? "true" : undefined}
+          >
+            Reviews
+          </Link>
         </div>
-        {feed.total ? (
+        {reviews?.error && <p role="alert">Could not load shared reviews.</p>}
+        {interactions?.error && <p className="notice" role="status">Reactions and comments are unavailable. Apply the Batch 06 feed-interactions migration locally, then verify permissions with two accepted friends.</p>}
+        {stream.length ? (
           <>
             <div className="feed-events">
-              {feed.events.map((e, i) => {
+              {stream.map((item, i) => {
+                const dayBreak = i === 0 || item.date !== stream[i - 1].date;
+                if (item.type === "review")
+                  return (
+                    <div key={`review:${item.post.book.id}`}>
+                      {dayBreak && (
+                        <h3 className="feed-day-heading">
+                          <span>{formatDate(item.date)}</span>
+                        </h3>
+                      )}
+                      <ReviewPostCard post={item.post} />
+                      {!interactions?.error && allowedOwners.includes(item.post.review.user_id) &&
+                        <FeedInteractions reference={{
+                          eventKey: `review:${item.post.book.id}:1`, ownerId: item.post.review.user_id,
+                          bookId: item.post.book.id, kind: "review", readNumber: 1, sessionId: null,
+                        }} me={viewerId ?? ""} allowed={true}
+                        reactions={interactions?.reactions.filter(r => r.event_key === `review:${item.post.book.id}:1`) ?? []}
+                        comments={interactions?.comments.filter(c => c.event_key === `review:${item.post.book.id}:1`) ?? []}/>
+                      }
+                    </div>
+                  );
+                const e = item.event;
                 const word =
                   e.kind === "started" ? "started" : e.kind === "finished" ? "finished" : "session";
                 const kindName =
@@ -115,11 +173,10 @@ export function FeedView({
                       for <strong>{minutes} minutes</strong>
                     </>
                   );
-                const dayBreak = i === 0 || e.date !== feed.events[i - 1].date;
                 const book = e.bookId ? books.get(e.bookId) : undefined;
                 const time = clock(e.localTime);
                 return (
-                  <div key={`${e.kind}-${e.bookId}-${e.date}-${i}`}>
+                  <div key={e.id || `${e.kind}-${e.bookId}-${e.date}-${i}`} >
                     {dayBreak && (
                       <h3 className="feed-day-heading">
                         <span>{formatDate(e.date)}</span>
@@ -153,7 +210,7 @@ export function FeedView({
                           <BookCover
                             title={book.title}
                             author={book.author}
-                            coverUrl={book.cover_url}
+                            coverUrl={book.cover_url} bookId={book.id}
                             size="small"
                           />
                         )}
@@ -177,18 +234,27 @@ export function FeedView({
                           </span>
                         )}
                       </footer>
+                      {!interactions?.error && e.id && e.ownerId && e.bookId && allowedOwners.includes(e.ownerId) &&
+                        (e.kind !== "session" || e.sessionId) &&
+                        <FeedInteractions reference={{
+                          eventKey: e.id, ownerId: e.ownerId, bookId: e.bookId, kind: e.kind,
+                          readNumber: e.readNumber ?? 1, sessionId: e.kind === "session" ? e.sessionId || null : null,
+                        } satisfies FeedEventRef} me={viewerId ?? ""} allowed={true}
+                          reactions={interactions?.reactions.filter(r => r.event_key === e.id) ?? []}
+                          comments={interactions?.comments.filter(c => c.event_key === e.id) ?? []}/>
+                      }
                     </article>
                   </div>
                 );
               })}
             </div>
-            {feed.hasMore && (
+            {total > stream.length && limit < 600 && (
               <Link
                 className="btn block feed-more"
                 href={`/friends?type=${type}&limit=${limit + 30}`}
                 scroll={false}
               >
-                Show older activity ({feed.total - feed.events.length} more)
+                Show older activity ({total - stream.length} more)
               </Link>
             )}
           </>
@@ -200,7 +266,7 @@ export function FeedView({
             <p>
               {feed.fullShareCount
                 ? "Try a different filter, or log a new reading session."
-                : "Log a reading session or invite a friend to share a Full profile in Settings."}
+                : "Log a reading session or exchange a friend code in Settings; requests must be accepted."}
             </p>
           </div>
         )}

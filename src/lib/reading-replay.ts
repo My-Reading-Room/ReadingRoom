@@ -190,6 +190,7 @@ function makeSummary(
   const rows = sessions.filter((s) => inBounds(s.session_date, first, p.visibleEnd));
   const timed = rows.filter((s) => validPositive(s.duration_minutes) > 0);
   const minutes = timed.reduce((n, s) => n + validPositive(s.duration_minutes), 0);
+  const estimates = rows.filter((s) => s.log_type === "percent" && s.estimated_pages != null);
   const pages = rows.reduce((n, s) => n + pageValue(s), 0);
   const physicalPages = rows
     .filter((s) => (s.activity_mode || "reading") !== "audiobook")
@@ -292,6 +293,10 @@ function makeSummary(
   return {
     minutes,
     pages,
+    hasExactPages: rows.some((s) => s.pages_read != null),
+    estimatedPages: estimates.length
+      ? estimates.reduce((sum, s) => sum + Number(s.estimated_pages), 0)
+      : null,
     physicalPages,
     audioPages,
     activeDays: days.length,

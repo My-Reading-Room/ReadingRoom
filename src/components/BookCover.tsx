@@ -9,17 +9,17 @@ type Props = {
   title: string;
   author?: string | null;
   coverUrl?: string | null;
+  /** RLS-authorized book id for proxying custom HTTPS and failed catalog covers. */
+  bookId?: string | null;
   size?: "small" | "large";
 };
 
 /**
- * A typographic placeholder cover, with the real image layered on top when it
- * comes from an allowed host (the CSP would block any other). If the image
- * fails to load, the placeholder stays visible.
+ * A typographic placeholder cover, with approved catalog images loaded directly
+ * and owner-authorized custom HTTPS images fetched through a private proxy.
+ * If the source fails to load, the placeholder stays visible.
  */
-export function BookCover({ title, author, coverUrl, size }: Props) {
-  const [failed, setFailed] = useState(false);
-  const src = allowedCoverUrl(coverUrl);
+export function BookCover({ title, author, coverUrl, bookId, size }: Props) {
   return (
     <div
       className={size ? `cover ${size}` : "cover"}
@@ -29,19 +29,27 @@ export function BookCover({ title, author, coverUrl, size }: Props) {
       <span className="cover-title">{title}</span>
       <span className="cover-mark">✦</span>
       <span className="cover-author">{author}</span>
-      {src && !failed && (
-        // A plain <img>: covers come straight from the allowed hosts, which
-        // avoids running every cover through the image optimizer.
-        // eslint-disable-next-line @next/next/no-img-element
-        <img
-          src={src}
-          alt=""
-          loading="lazy"
-          decoding="async"
-          referrerPolicy="no-referrer"
-          onError={() => setFailed(true)}
-        />
-      )}
+      <CoverImage coverUrl={coverUrl} bookId={bookId} />
     </div>
+  );
+}
+
+/** A catalog request may fail after a redirect; retry via our RLS-checked proxy. */
+export function CoverImage({ coverUrl, bookId }: { coverUrl: string | null | undefined; bookId?: string | null }) {
+  const direct = allowedCoverUrl(coverUrl);
+  const proxy = bookId && /^[0-9a-f]{8}-[0-9a-f-]{27,}$/i.test(bookId) &&
+    coverUrl && /^https:\/\//i.test(coverUrl) ? `/api/covers/${encodeURIComponent(bookId)}` : null;
+  const src = direct || proxy;
+  return src ? <CatalogImage key={`${src}:${proxy ?? ""}:${coverUrl ?? ""}`} src={src} fallback={direct ? proxy : null} /> : null;
+}
+
+function CatalogImage({ src, fallback }: { src: string; fallback: string | null }) {
+  const [current, setCurrent] = useState(src);
+  const [failed, setFailed] = useState(false);
+  if (failed) return null;
+  return (
+    // eslint-disable-next-line @next/next/no-img-element -- catalog hosts or RLS-protected same-origin cover
+    <img src={current} alt="" loading="lazy" decoding="async" referrerPolicy="no-referrer"
+      onError={() => current !== fallback && fallback ? setCurrent(fallback) : setFailed(true)} />
   );
 }

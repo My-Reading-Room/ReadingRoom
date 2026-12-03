@@ -2,7 +2,7 @@
 -- Two throwaway readers are created inside this transaction and rolled back.
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(23);
+select plan(25);
 
 -- Act as a signed-in reader, the way PostgREST does for a request. Call it
 -- after `reset role` (as a new request would): new functions aren't
@@ -51,11 +51,12 @@ select throws_ok($$ insert into public.shelf_settings (user_id) values ('aaaaaaa
 -- Rows owned by B that point at A's book are refused by the session/chapter triggers.
 select throws_ok($$ insert into public.reading_sessions (user_id, user_book_id, duration_minutes, log_type) values ('bbbbbbbb-0000-4000-8000-000000000002', 'aaaaaaaa-1111-4000-8000-000000000001', 10, 'pages') $$, null, null, 'B cannot attach their own session to A''s book');
 
--- Updates and deletes silently match nothing.
+-- Books retain owner-only row policies; raw session UPDATE/DELETE is now
+-- blocked for every authenticated user, including the session owner.
 update public.user_books set title = 'hijacked', notes = 'hijacked' where id = 'aaaaaaaa-1111-4000-8000-000000000001';
 update public.profiles set display_name = 'hijacked' where id = 'aaaaaaaa-0000-4000-8000-000000000001';
-update public.reading_sessions set duration_minutes = 999 where user_id = 'aaaaaaaa-0000-4000-8000-000000000001';
-delete from public.reading_sessions where user_id = 'aaaaaaaa-0000-4000-8000-000000000001';
+select throws_ok($$ update public.reading_sessions set duration_minutes = 999 where user_id = 'aaaaaaaa-0000-4000-8000-000000000001' $$, '42501', null, 'Session updates must use the owned RPC');
+select throws_ok($$ delete from public.reading_sessions where user_id = 'aaaaaaaa-0000-4000-8000-000000000001' $$, '42501', null, 'Session deletion must use the owned RPC');
 delete from public.chapter_boundaries where user_id = 'aaaaaaaa-0000-4000-8000-000000000001';
 delete from public.user_books where id = 'aaaaaaaa-1111-4000-8000-000000000001';
 -- Moving their own row to A is refused by the update policy's check.
@@ -65,7 +66,7 @@ select throws_ok($$ update public.user_books set user_id = 'aaaaaaaa-0000-4000-8
 -- Check what survived, as the owner.
 reset role;
 select is((select title from public.user_books where id = 'aaaaaaaa-1111-4000-8000-000000000001'), 'A private book', 'A''s book title unchanged');
-select is((select notes from public.user_books where id = 'aaaaaaaa-1111-4000-8000-000000000001'), 'private note', 'A''s notes unchanged');
+select is((select note from public.book_private_notes where book_id = 'aaaaaaaa-1111-4000-8000-000000000001'), 'private note', 'A''s notes unchanged');
 select is((select display_name from public.profiles where id = 'aaaaaaaa-0000-4000-8000-000000000001'), 'Reader A', 'A''s display name unchanged');
 select is((select duration_minutes from public.reading_sessions where user_id = 'aaaaaaaa-0000-4000-8000-000000000001'), 30, 'A''s session unchanged and not deleted');
 select is((select count(*) from public.chapter_boundaries where user_id = 'aaaaaaaa-0000-4000-8000-000000000001'), 1::bigint, 'A''s chapter map not deleted');

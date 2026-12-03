@@ -1,227 +1,274 @@
 "use client";
 
+import { useState } from "react";
 import Link from "next/link";
-import { useMemo, useState } from "react";
 
-import { BookCover } from "@/components/BookCover";
-import { MetadataFillStatus } from "@/components/MetadataFillStatus";
-import type { LibraryBook } from "@/data/library";
-import { useMetadataFill } from "@/hooks/useMetadataFill";
 import {
   parseGoodreads,
-  parseGoodreadsGenreRecommendations,
-  parseGoodreadsReadingSessions,
-  prepareGoodreadsImport,
 } from "@/lib/goodreads-import";
-
+import { parseGoodreadsDateEvidence } from "@/lib/goodreads-review";
+import type { ChangeItem, ReviewIssue } from "@/lib/library-changes";
 import { IMPORT_BATCH } from "@/lib/import-limits";
+import { discardPendingBatch } from "../changes/actions";
+import { ChangeReview } from "../changes/ChangeReview";
+import { previewGoodreadsCsv, previewGoodreadsDates } from "./actions";
 
-import { booksNeedingMetadata, importGoodreadsBatch } from "./actions";
-
-const MB = 1_000_000;
-
-async function readFile(file: File | undefined, maxBytes: number): Promise<string | null> {
-  if (!file) return null;
-  if (file.size > maxBytes)
-    throw new Error(`That file is too large (maximum ${maxBytes / MB} MB).`);
+type Files = Record<"csv" | "passes" | "activity", File | null>;
+async function load(file: File | null) {
+  if (!file) return "";
+  if (file.size > 15_000_000) throw new Error("The maximum file size is 15 MB.");
   return file.text();
 }
 
-/**
- * Goodreads import (legacy renderImportModal). Files are read and previewed
- * in this browser; only parsed rows go to the server, in batches, where they
- * are validated again and matched against your library.
- */
-export function ImportView({ existing, userId }: { existing: LibraryBook[]; userId: string }) {
-  const [csv, setCsv] = useState<string | null>(null);
-  const [sessions, setSessions] = useState<Record<string, never[]>>({});
-  const [genres, setGenres] = useState<Record<string, string[]>>({});
-  const [fileError, setFileError] = useState("");
-  const [saving, setSaving] = useState(false);
-  const [report, setReport] = useState("");
-  const fill = useMetadataFill();
+export function ImportView({ userId }: { userId: string }) {
+  const [files, setFiles] = useState<Files>({
+    csv: null,
+    passes: null,
+    activity: null,
+  });
+  const [custom, setCustom] = useState(true);
+  const [shelvesOnly, setShelvesOnly] = useState(false);
+  const [mode, setMode] = useState<"csv" | "dates">("csv");
+  const [issues, setIssues] = useState<ReviewIssue[]>([]);
+  const [count, setCount] = useState("");
+  const [resolution, setResolution] = useState<Record<string, string>>({});
+  const [items, setItems] = useState<ChangeItem[]>([]);
+  const [batch, setBatch] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const [issueLimit, setIssueLimit] = useState(12);
+  const field = (key: keyof Files, label: string) => (
+    <label className="formfield">
+      {label}
+      <input
+        type="file"
+        className="input"
+        disabled={busy}
+        accept={key === "csv" ? ".csv,text/csv" : ".json,application/json"}
+        onChange={(e) => {
+          const file = e.target.files?.[0] ?? null;
+          setFiles((current) => ({ ...current, [key]: file }));
+          setItems([]);
+          setIssues([]);
+          setCount("");
+          setError("");
+          setResolution({});
+        }}
+      />
+    </label>
+  );
 
-  const parsed = useMemo(() => {
-    if (!csv) return { rows: [], error: "" };
+  async function preview(kind: "csv" | "dates") {
+    const batchId = crypto.randomUUID();
+    setBatch(batchId);
+    setMode(kind);
+    setBusy(true);
+    setError("");
+    setCount("");
+    setIssues([]);
+    setItems([]);
+    setIssueLimit(12);
     try {
-      return {
-        rows: parseGoodreads(csv, {
-          // Only for the preview: the server always saves rows as the signed-in reader.
-          userId,
-          existingCount: existing.length,
-          sessionsMap: sessions,
-          genresMap: genres,
-        }),
-        error: "",
-      };
-    } catch (error) {
-      return { rows: [], error: `Import error: ${(error as Error).message}` };
-    }
-  }, [csv, sessions, genres, existing.length, userId]);
-  const rows = parsed.rows;
-  const plan = useMemo(() => prepareGoodreadsImport(rows, existing), [rows, existing]);
-  const rereads = rows.filter(
-    (b) => (b.read_history?.length || 0) > 1 || b._grReadCount > 1,
-  ).length;
-
-  const pick =
-    (kind: "csv" | "sessions" | "genres") => async (e: React.ChangeEvent<HTMLInputElement>) => {
-      setFileError("");
-      setReport("");
-      try {
-        const text = await readFile(e.target.files?.[0], kind === "csv" ? 8 * MB : 15 * MB);
-        if (kind === "csv") setCsv(text);
-        else if (kind === "sessions")
-          setSessions(text ? (parseGoodreadsReadingSessions(text) as Record<string, never[]>) : {});
-        else setGenres(text ? parseGoodreadsGenreRecommendations(text) : {});
-      } catch (error) {
-        setFileError(`${kind === "csv" ? "CSV" : "JSON"} error: ${(error as Error).message}`);
-      }
-    };
-
-  const runImport = async () => {
-    setSaving(true);
-    setReport("");
-    let added = 0,
-      updated = 0,
-      skipped = 0;
-    const ids: string[] = [];
-    try {
-      for (let i = 0; i < rows.length; i += IMPORT_BATCH) {
-        const result = await importGoodreadsBatch(rows.slice(i, i + IMPORT_BATCH));
-        if (result.error) {
-          setReport(
-            `Import stopped after ${added} new books: ${result.error} You can safely retry; saved books are kept.`,
-          );
+      if (batch) await discardPendingBatch(batch);
+      if (kind === "dates") {
+        const [passes, activity] = await Promise.all([load(files.passes), load(files.activity)]);
+        const records = [
+          ...(passes ? parseGoodreadsDateEvidence(passes, "passes") : []),
+          ...(activity ? parseGoodreadsDateEvidence(activity, "activity") : []),
+        ];
+        if (!records.length) {
+          setCount("No supported reading passes or Want to Read events found.");
           return;
         }
-        added += result.added ?? 0;
-        updated += result.updated ?? 0;
-        skipped += result.skipped ?? 0;
-        ids.push(...(result.ids ?? []));
+        const result = await previewGoodreadsDates(
+          batchId,
+          records,
+          [files.passes?.name, files.activity?.name].filter(Boolean).join(" + "),
+        );
+        if (result.error) throw new Error(result.error);
+        setItems(result.items ?? []);
+        setIssues(result.issues ?? []);
+        const c = result.counts;
+        if (c)
+          setCount(
+            `${c.scanned} scanned · ${c.matched} matching records · ${c.fillable} books with missing dates · ${c.populated} dates already populated · ${c.ambiguous} ambiguous · ${c.invalid} invalid · ${c.unmatched} unmatched`,
+          );
+        return;
       }
-    } catch {
-      setReport(
-        `Import interrupted after ${added} new books. You can safely retry; saved books are kept.`,
-      );
-      return;
+      const csv = await load(files.csv);
+      const rows = parseGoodreads(csv, { userId });
+      for (let i = 0; i < rows.length; i += IMPORT_BATCH) {
+        const subset = rows.slice(i, i + IMPORT_BATCH).map((book, index) => {
+          // Reviews and notes are kept out of bulk row proposals and reports.
+          const { notes: _notes, ...data } = book;
+          void _notes;
+          const inputKey = String(i + index);
+          return {
+            ...data,
+            inputKey,
+            resolution: resolution[inputKey],
+            custom_shelves: custom ? data.custom_shelves : [],
+          };
+        });
+        const result = await previewGoodreadsCsv(
+          batchId,
+          files.csv?.name ?? "Goodreads CSV",
+          subset,
+          custom && shelvesOnly,
+        );
+        if (result.error) throw new Error(result.error);
+        setItems((current) => [...current, ...(result.items ?? [])]);
+        setIssues((current) => [...current, ...(result.issues ?? [])]);
+        setCount(`Reviewed ${Math.min(i + IMPORT_BATCH, rows.length)} of ${rows.length} CSV rows.`);
+      }
+      if (!rows.length) setCount("The CSV contains no books.");
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Could not finish building the preview.");
     } finally {
-      setSaving(false);
+      setBusy(false);
     }
-    setReport(
-      `Saved ${added} new book${added === 1 ? "" : "s"}; filled missing CSV fields on ${updated} existing books${skipped ? `; skipped ${skipped} duplicate rows` : ""}. Now looking up missing covers, genres and editions…`,
-    );
-    setCsv(null);
-    const imported = new Set(ids);
-    const needing = (await booksNeedingMetadata()).filter((id) => imported.has(id));
-    await fill.start(needing);
-  };
+  }
 
   return (
     <>
-      <section className="card">
+      <section className="card settings-row">
+        <h2 className="section-title">Goodreads library import</h2>
         <p className="text-sm muted">
-          Upload <code>goodreads_library_export.csv</code>. Publisher, binding, edition year,
-          original year and other available fields come across, then missing genres, covers and
-          editions are looked up. Existing books are only updated where fields are blank.
+          Step 1: Establish your library from the Goodreads CSV. Import books, shelf placement,
+          ratings and existing history through a review. JSON recovery is a separate, fill-only step.
+          Written reviews and private notes are omitted.
         </p>
-        <div className="formgrid three form-footer">
-          <div className="formfield">
-            <label htmlFor="goodreads-file">1. Library CSV</label>
-            <input
-              id="goodreads-file"
-              type="file"
-              accept=".csv,text/csv"
-              className="input"
-              onChange={pick("csv")}
-              disabled={saving || fill.progress.running}
-            />
-          </div>
-          <div className="formfield">
-            <label htmlFor="goodreads-sessions-file">2. reading_sessions.json (optional)</label>
-            <input
-              id="goodreads-sessions-file"
-              type="file"
-              accept=".json,application/json"
-              className="input"
-              onChange={pick("sessions")}
-            />
-          </div>
-          <div className="formfield">
-            <label htmlFor="goodreads-genres-file">3. genre_recommendation.json (optional)</label>
-            <input
-              id="goodreads-genres-file"
-              type="file"
-              accept=".json,application/json"
-              className="input"
-              onChange={pick("genres")}
-            />
-          </div>
+        <div className="formgrid">
+          {field("csv", "Goodreads library CSV")}
         </div>
-        {(fileError || parsed.error) && (
-          <div className="notice error" role="alert">
-            {fileError || parsed.error}
-          </div>
-        )}
-        {(Object.keys(sessions).length > 0 || Object.keys(genres).length > 0) && (
-          <div className="notice">
-            {Object.keys(sessions).length
-              ? `Loaded ${Object.keys(sessions).length} book pass histories. `
-              : ""}
-            {Object.keys(genres).length
-              ? `Loaded optional genre tags for ${Object.keys(genres).length} books.`
-              : ""}
-          </div>
-        )}
-        {rows.length > 0 && (
-          <>
-            <div className="notice">
-              {rows.length} rows · {plan.additions.length} new · {plan.existing} already in library
-              · {plan.updates.length} with missing CSV fields · {plan.skipped.length} duplicate rows
-              in export{rereads ? ` · ${rereads} books with rereads detected` : ""}
-            </div>
-            <div className="import-preview">
-              {rows.slice(0, 10).map((b, i) => (
-                <div key={i} className="session-row">
-                  <div>
-                    <BookCover title={b.title} author={b.author} size="small" />
-                  </div>
-                  <div className="session-info">
-                    <div className="session-title">{b.title}</div>
-                    <div className="session-meta">
-                      {b.author} · {b.isbn ? "ISBN" : "No ISBN: match by book details"} ·{" "}
-                      {b.edition_year || "Edition year unknown"}
-                      {b.genres?.length ? ` · ${b.genres.join(", ")}` : ""}
-                    </div>
-                  </div>
-                </div>
-              ))}
-            </div>
-            <p className="tiny">
-              Showing the first 10 rows. All rows are saved before any catalog lookup.
-            </p>
-          </>
+        <label className="inline">
+          <input
+            type="checkbox"
+            checked={custom}
+            disabled={busy}
+            onChange={(e) => setCustom(e.target.checked)}
+          />{" "}
+          Import custom shelves with Goodreads order
+        </label>
+        {custom && (
+          <label className="inline">
+            <input
+              type="checkbox"
+              checked={shelvesOnly}
+              disabled={busy}
+              onChange={(e) => setShelvesOnly(e.target.checked)}
+            />{" "}
+            Update shelves on existing books only
+          </label>
         )}
         <div className="toolbar form-footer">
-          <Link className="btn" href="/library">
-            Back to library
-          </Link>
           <button
-            className="btn primary"
             type="button"
-            disabled={!rows.length || saving || fill.progress.running}
-            onClick={runImport}
+            className="btn primary"
+            disabled={!files.csv || busy}
+            onClick={() => preview("csv")}
           >
-            {saving ? "Saving…" : `⇧ Import & fill metadata (${rows.length})`}
+            Preview CSV import
           </button>
+          <Link className="btn" href="/library/changes">
+            Library update history
+          </Link>
         </div>
-        {report && (
-          <div className="notice" role="status">
-            {report}
-          </div>
-        )}
       </section>
-      <MetadataFillStatus progress={fill.progress} onPause={fill.pause} />
+      <section className="card settings-row" id="goodreads-dates">
+        <h2 className="section-title">Step 2 · Recover missing reading dates</h2>
+        <p className="text-sm muted">
+          Upload reading_sessions.json for missing start/finish dates and activity.json for
+          historical Want to Read dates, including books already finished. Review every proposal.
+          Existing dates, reading logs, ratings, shelves and all other data are never replaced.
+        </p>
+        <div className="formgrid">
+          {field("passes", "reading_sessions.json")}
+          {field("activity", "activity.json (Want to Read actions)")}
+        </div>
+        <button
+          type="button"
+          className="btn primary"
+          disabled={busy || (!files.passes && !files.activity)}
+          onClick={() => preview("dates")}
+        >
+          Preview missing dates
+        </button>
+      </section>
+      {(busy || count || error || items.length > 0 || issues.length > 0) && (
+        <section className="card settings-row">
+          <h2 className="section-title">{mode === "csv" ? "CSV review" : "Dates review"}</h2>
+          {count && (
+            <p className="tiny" role="status">
+              {count}
+            </p>
+          )}
+          {busy && (
+            <p className="tiny" role="status">
+              Preparing review…
+            </p>
+          )}
+          {error && (
+            <p className="notice warn" role="alert">
+              {error}
+            </p>
+          )}
+          {issues.length > 0 && (
+            <details open>
+              <summary>Skipped or needs review ({issues.length})</summary>
+              <ul>
+                {issues.slice(0, issueLimit).map((row, i) => (
+                  <li key={i}>
+                    <strong>{row.label}</strong> · {row.reason}
+                    {row.inputKey && (
+                      <label className="formfield">
+                        Resolve edition for {row.label}
+                        <select
+                          className="select"
+                          value={resolution[row.inputKey] ?? ""}
+                          onChange={(e) => {
+                            const value = e.target.value,
+                              key = row.inputKey!;
+                            setResolution((current) => ({ ...current, [key]: value }));
+                          }}
+                        >
+                          <option value="">Skip this record</option>
+                          <option value="new">Review as separate edition</option>
+                          {row.candidates?.map((c) => (
+                            <option key={c.id} value={c.id}>
+                              {c.label}
+                            </option>
+                          ))}
+                        </select>
+                      </label>
+                    )}
+                  </li>
+                ))}
+              </ul>
+              {issues.length > issueLimit && (
+                <button
+                  type="button"
+                  className="btn sm"
+                  onClick={() => setIssueLimit(issueLimit + 12)}
+                >
+                  Show more
+                </button>
+              )}
+              {mode === "csv" && Object.values(resolution).some(Boolean) && (
+                <button
+                  type="button"
+                  className="btn sm"
+                  disabled={busy}
+                  onClick={() => preview("csv")}
+                >
+                  Preview with reviewed matches
+                </button>
+              )}
+            </details>
+          )}
+          {!busy && <ChangeReview key={batch} items={items} />}
+        </section>
+      )}
     </>
   );
 }

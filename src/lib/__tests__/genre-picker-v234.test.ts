@@ -11,7 +11,7 @@ import {
 } from "@/lib/book-detail-metadata";
 
 test("manual and edit pickers share one canonical genre taxonomy with catalog enrichment", () => {
-  assert.equal(STANDARD_GENRES.length, 26);
+  assert.equal(STANDARD_GENRES.length, 37);
   assert.equal(new Set(STANDARD_GENRES).size, STANDARD_GENRES.length);
   assert.deepEqual(
     STANDARD_GENRES,

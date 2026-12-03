@@ -7,9 +7,9 @@ import { allowedCoverUrl } from "@/lib/cover-hosts";
 type Preview = { kind: "empty" | "blocked" | "checking" | "failed" } | { kind: "ok"; src: string };
 
 /**
- * "Preview cover" for the cover URL field (legacy preview-cover-url). Only
- * allow-listed cover hosts can display at all (CSP img-src), so other hosts
- * are explained instead of showing a broken image.
+ * "Preview cover" for the cover URL field (legacy preview-cover-url).
+ * Catalog covers can be checked immediately. Custom HTTPS covers are checked
+ * through the authenticated same-origin proxy only after saving the book.
  */
 export function CoverPreview({ field = "cover_url" }: { field?: string }) {
   const [preview, setPreview] = useState<Preview | null>(null);
@@ -43,7 +43,7 @@ export function CoverPreview({ field = "cover_url" }: { field?: string }) {
             {
               empty: "No cover URL entered.",
               blocked:
-                "Covers can come from Open Library or Google Books (HTTPS). Other hosts can't be shown.",
+                "Custom HTTPS links display after saving the book, through a private image proxy.",
               checking: "Checking cover image…",
               failed: "Unable to load this image. Check the URL.",
             }[preview.kind]

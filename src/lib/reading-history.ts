@@ -7,6 +7,14 @@ import type { ActivityMode, BookInput, IsoDate, PassStatus, ReadPass, SessionInp
 
 const VALID = /^\d{4}-\d{2}-\d{2}$/;
 const date = (d: unknown): IsoDate | null => (typeof d === "string" && VALID.test(d) ? d : null);
+/** We never infer midnight from a date-only completion. */
+export const localFinishTime = (value: unknown): string | null =>
+  typeof value === "string" && /^([01]\d|2[0-3]):[0-5]\d$/.test(value) ? value : null;
+export function finishTimeZone(value: unknown): string | null {
+  if (typeof value !== "string" || !value || value.length > 100) return null;
+  try { new Intl.DateTimeFormat("en-US", { timeZone: value }); return value; }
+  catch { return null; }
+}
 const isFinished = (p: ReadPass) =>
   p.status === "finished" && (!!date(p.finished_on) || Number.isInteger(p.finished_year));
 
@@ -24,6 +32,14 @@ export function readingPasses(book: BookInput | null | undefined): ReadPass[] {
         status: (p.status || "reading") as PassStatus,
         started_on: date(p.started_on),
         finished_on: date(p.finished_on),
+        finished_local_time:
+          p.status === "finished" && date(p.finished_on)
+            ? localFinishTime(p.finished_local_time)
+            : null,
+        finished_time_zone: p.status === "finished" && date(p.finished_on) && localFinishTime(p.finished_local_time)
+          ? finishTimeZone(p.finished_time_zone) : null,
+        finished_time_source: p.status === "finished" && date(p.finished_on) && localFinishTime(p.finished_local_time)
+          ? (p.finished_time_source === "entered" || p.finished_time_source === "calculated" ? p.finished_time_source : null) : null,
         finished_year:
           p.status === "finished"
             ? date(p.finished_on)
@@ -49,6 +65,9 @@ export function readingPasses(book: BookInput | null | undefined): ReadPass[] {
       status: book.status === "finished" ? "finished" : book.status === "dnf" ? "dnf" : "reading",
       started_on: date(book.started_on),
       finished_on: book.status === "finished" ? date(book.finished_on) : null,
+      finished_local_time: null, // Legacy date-only records have no known time.
+      finished_time_zone: null,
+      finished_time_source: null,
       finished_year:
         book.status === "finished" && date(book.finished_on)
           ? Number((book.finished_on as string).slice(0, 4))
@@ -107,22 +126,40 @@ export function beginReread<B extends BookInput>(book: B, localDate: unknown): W
 export function updateLatestPass<B extends BookInput>(
   previous: BookInput | null | undefined,
   updated: B,
+  finishedLocalTime?: string | null,
+  finishedTimeZone?: string | null,
 ): B | WithPasses<B> {
-  if (!Array.isArray(previous?.read_history) || !previous.read_history.length) return updated;
+  const hasHistory = Array.isArray(previous?.read_history) && !!previous.read_history.length;
+  // Date-only legacy metadata stays date-only. Create an explicit pass when a
+  // real finish time is saved so it survives a refresh without a new DB column.
+  if (!hasHistory && !finishedLocalTime) return updated;
   const history = readingPasses(previous);
-  const last = history.at(-1)!;
-  history[history.length - 1] = {
-    ...last,
-    status: updated.status as PassStatus,
-    started_on: date(updated.started_on) || last.started_on,
-    finished_on: updated.status === "finished" ? date(updated.finished_on) : null,
-    finished_year:
-      updated.status === "finished"
-        ? date(updated.finished_on)
-          ? Number((updated.finished_on as string).slice(0, 4))
-          : last.finished_year
+  const last = history.at(-1);
+  if (!last) {
+    if (updated.status !== "finished" || !date(updated.finished_on)) return updated;
+    history.push({ number: 1, status: "finished", started_on: date(updated.started_on),
+      finished_on: date(updated.finished_on), finished_year: Number(updated.finished_on!.slice(0, 4)),
+      finished_local_time: finishedLocalTime || null,
+      finished_time_zone: finishedLocalTime ? (finishTimeZone(finishedTimeZone) || null) : null,
+      finished_time_source: finishedLocalTime ? "entered" : null });
+  } else {
+    const finish = updated.status === "finished" ? date(updated.finished_on) : null;
+    const preservedTime = last.finished_on === finish ? last.finished_local_time : null;
+    history[history.length - 1] = {
+      ...last,
+      status: updated.status as PassStatus,
+      started_on: date(updated.started_on) || last.started_on,
+      finished_on: finish,
+      finished_year: updated.status === "finished"
+        ? finish ? Number(finish.slice(0, 4)) : last.finished_year
         : null,
-  };
+      finished_local_time: finish ? (finishedLocalTime === undefined ? preservedTime : finishedLocalTime) : null,
+      finished_time_zone: finish && (finishedLocalTime === undefined ? preservedTime : finishedLocalTime)
+        ? (finishedTimeZone === undefined ? last.finished_time_zone : finishTimeZone(finishedTimeZone)) : null,
+      finished_time_source: finish && (finishedLocalTime === undefined ? preservedTime : finishedLocalTime)
+        ? (finishedLocalTime === undefined ? last.finished_time_source : "entered") : null,
+    };
+  }
   return { ...updated, read_history: history };
 }
 
@@ -131,6 +168,8 @@ export type ReadPassInput = {
   started_on?: string | null;
   finished_on?: string | null;
   finished_year?: number | string | null;
+  finished_local_time?: string | null;
+  finished_time_zone?: string | null;
 };
 
 function isCalendarDate(value: unknown): value is IsoDate {
@@ -165,6 +204,11 @@ export function editReadingHistory<B extends BookInput>(
       throw new RangeError("Enter a valid finish date for read #" + (index + 1) + ".");
     if (status !== "finished" && finish)
       throw new RangeError("Only finished read-throughs can have a finish date.");
+    const rawTime = input.finished_local_time || "";
+    if (rawTime && (!localFinishTime(rawTime) || status !== "finished" || !finish))
+      throw new RangeError("Completion time requires a valid exact finish date and HH:MM local time.");
+    if (rawTime && input.finished_time_zone && !finishTimeZone(input.finished_time_zone))
+      throw new RangeError("Choose a valid local completion time zone.");
     let finishedYear: number | null = null;
     if (status === "finished") {
       if (finish) finishedYear = Number(finish.slice(0, 4));
@@ -198,6 +242,9 @@ export function editReadingHistory<B extends BookInput>(
       started_on: start,
       finished_on: status === "finished" ? finish : null,
       finished_year: finishedYear,
+      finished_local_time: status === "finished" && finish ? localFinishTime(rawTime) : null,
+      finished_time_zone: status === "finished" && finish && rawTime ? finishTimeZone(input.finished_time_zone) : null,
+      finished_time_source: status === "finished" && finish && rawTime ? "entered" : null,
     };
   });
   for (let i = 1; i < normalized.length; i++) {

@@ -1,5 +1,6 @@
 // Goodreads series titles are a useful source of *order*, not of full series size.
 // This module never assumes that the highest imported installment is the final one.
+import { seriesKey } from "./series-preferences";
 import { readingSpeedByMode } from "./reading-metrics";
 import type { BookInput, ReadPass, SessionInput } from "./types";
 
@@ -49,7 +50,7 @@ export function seriesStatistics(books: BookInput[] = [], sessions: SessionInput
   for (const book of books) {
     const meta = seriesMetadata(book);
     if (!meta.series_name || meta.series_number === null) continue;
-    const key = meta.series_name.toLocaleLowerCase();
+    const key = seriesKey(meta.series_name);
     if (!groups.has(key))
       groups.set(key, {
         name: meta.series_name,
