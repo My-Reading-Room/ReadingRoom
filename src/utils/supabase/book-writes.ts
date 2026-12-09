@@ -31,6 +31,20 @@ export type BookWriteResult = { error?: string };
 
 const ALREADY_OWNED = "That edition is already in your library.";
 
+/**
+ * A book's note lives in book_private_notes, which only its owner can read
+ * (friends can read user_books rows). Blank removes it.
+ */
+async function saveNote(supabase: ReaderClient, userId: string, bookId: string, note: unknown) {
+  const text = typeof note === "string" ? note.trim() : "";
+  const { error } = text
+    ? await supabase
+        .from("book_private_notes")
+        .upsert({ book_id: bookId, user_id: userId, note: text }, { onConflict: "book_id" })
+    : await supabase.from("book_private_notes").delete().eq("book_id", bookId).eq("user_id", userId);
+  return error;
+}
+
 /** The edition a desired record belongs on, plus that edition's catalog values. */
 async function editionFor(
   desired: Partial<UserBook>,
@@ -73,7 +87,12 @@ export async function saveBook(
     .eq("id", book.id)
     .eq("user_id", userId);
   if (error?.code === "23505") return { error: ALREADY_OWNED };
-  return error ? { error: "Could not save the book." } : {};
+  if (error) return { error: "Could not save the book." };
+  if ("notes" in changes && changes.notes !== book.notes) {
+    if (await saveNote(supabase, userId, book.id, changes.notes))
+      return { error: "The book was saved, but its note could not be." };
+  }
+  return {};
 }
 
 /** Metadata this server fetched from a provider, and the identifiers it fetched it by. */
@@ -108,5 +127,8 @@ export async function addBook(
     edition_id: editionId,
   });
   if (error?.code === "23505") return { error: ALREADY_OWNED };
-  return error ? { error: "Could not add the book. Try again." } : {};
+  if (error) return { error: "Could not add the book. Try again." };
+  if (book.notes?.trim() && (await saveNote(supabase, userId, book.id, book.notes)))
+    return { error: "The book was added, but its note could not be saved." };
+  return {};
 }

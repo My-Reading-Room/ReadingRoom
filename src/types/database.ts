@@ -3,6 +3,40 @@ export type Json = string | number | boolean | null | { [key: string]: Json | un
 export type Database = {
   public: {
     Tables: {
+      book_private_notes: {
+        Row: {
+          book_id: string;
+          note: string;
+          user_id: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          book_id: string;
+          note: string;
+          user_id: string;
+        };
+        Update: {
+          book_id?: string;
+          note?: string;
+          user_id?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "book_private_notes_book_id_fkey";
+            columns: ["book_id"];
+            isOneToOne: true;
+            referencedRelation: "library_books";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "book_private_notes_book_id_fkey";
+            columns: ["book_id"];
+            isOneToOne: true;
+            referencedRelation: "user_books";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
       circle_members: {
         Row: {
           circle_id: string;
@@ -342,6 +376,84 @@ export type Database = {
         };
         Relationships: [];
       };
+      reading_progress_checkpoints: {
+        Row: {
+          previous_page: number;
+          previous_session_id: string | null;
+          session_id: string;
+          user_book_id: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          previous_page: number;
+          previous_session_id?: string | null;
+          session_id: string;
+          user_book_id: string;
+        };
+        Update: {
+          previous_page?: number;
+          previous_session_id?: string | null;
+          session_id?: string;
+          user_book_id?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "reading_progress_checkpoints_previous_session_id_fkey";
+            columns: ["previous_session_id"];
+            isOneToOne: false;
+            referencedRelation: "reading_sessions";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "reading_progress_checkpoints_session_id_fkey";
+            columns: ["session_id"];
+            isOneToOne: true;
+            referencedRelation: "reading_sessions";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "reading_progress_checkpoints_user_book_id_fkey";
+            columns: ["user_book_id"];
+            isOneToOne: false;
+            referencedRelation: "library_books";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "reading_progress_checkpoints_user_book_id_fkey";
+            columns: ["user_book_id"];
+            isOneToOne: false;
+            referencedRelation: "user_books";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
+      reading_session_private_notes: {
+        Row: {
+          note: string;
+          session_id: string;
+          user_id: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          note: string;
+          session_id: string;
+          user_id: string;
+        };
+        Update: {
+          note?: string;
+          session_id?: string;
+          user_id?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "reading_session_private_notes_session_id_fkey";
+            columns: ["session_id"];
+            isOneToOne: true;
+            referencedRelation: "reading_sessions";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
       reading_sessions: {
         Row: {
           activity_mode: string;
@@ -353,7 +465,6 @@ export type Database = {
           end_page: number | null;
           id: string;
           log_type: string;
-          notes: string;
           pages_read: number | null;
           read_number: number;
           session_date: string;
@@ -373,7 +484,6 @@ export type Database = {
           end_page?: number | null;
           id?: string;
           log_type: string;
-          notes?: string;
           pages_read?: number | null;
           read_number?: number;
           session_date?: string;
@@ -392,7 +502,6 @@ export type Database = {
           end_page?: number | null;
           id?: string;
           log_type?: string;
-          notes?: string;
           pages_read?: number | null;
           read_number?: number;
           session_date?: string;
@@ -467,9 +576,9 @@ export type Database = {
           goodreads_added_on: string | null;
           height_mm_override: number | null;
           id: string;
-          notes: string;
           original_published_year_override: number | null;
           page_count_override: number | null;
+          progress_session_id: string | null;
           published_year_override: number | null;
           publisher_override: string | null;
           rating: number | null;
@@ -505,9 +614,9 @@ export type Database = {
           goodreads_added_on?: string | null;
           height_mm_override?: number | null;
           id?: string;
-          notes?: string;
           original_published_year_override?: number | null;
           page_count_override?: number | null;
+          progress_session_id?: string | null;
           published_year_override?: number | null;
           publisher_override?: string | null;
           rating?: number | null;
@@ -542,9 +651,9 @@ export type Database = {
           goodreads_added_on?: string | null;
           height_mm_override?: number | null;
           id?: string;
-          notes?: string;
           original_published_year_override?: number | null;
           page_count_override?: number | null;
+          progress_session_id?: string | null;
           published_year_override?: number | null;
           publisher_override?: string | null;
           rating?: number | null;
@@ -569,6 +678,13 @@ export type Database = {
             columns: ["edition_id"];
             isOneToOne: false;
             referencedRelation: "editions";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "user_books_progress_session_id_fkey";
+            columns: ["progress_session_id"];
+            isOneToOne: false;
+            referencedRelation: "reading_sessions";
             referencedColumns: ["id"];
           },
         ];
@@ -632,7 +748,7 @@ export type Database = {
           height_mm: number | null;
           id: string;
           isbn: string | null;
-          notes: string;
+          notes: string | null;
           original_published_year: number | null;
           page_count: number | null;
           published_year: number | null;
@@ -683,6 +799,7 @@ export type Database = {
       catalog_resolve_edition: { Args: { p_ids: Json; p_meta: Json }; Returns: string };
       create_friend_invite: { Args: Record<PropertyKey, never>; Returns: string };
       create_reading_circle: { Args: Record<PropertyKey, never>; Returns: string };
+      delete_reading_session: { Args: { p_session_id: string }; Returns: string };
       friendship_action: { Args: { p_action: string; p_other: string }; Returns: string };
       get_viewable_profile_summaries: {
         Args: { p_year?: number };
@@ -716,6 +833,21 @@ export type Database = {
       };
       normalize_isbn13: { Args: { p_input: string }; Returns: string };
       request_friendship: { Args: { p_code: string }; Returns: string };
+      save_read_history_atomic: {
+        Args: { p_book_id: string; p_expected_updated_at: string; p_moves: Json; p_updates: Json };
+        Returns: number;
+      };
+      save_reading_session: {
+        Args: {
+          p_book_id: string;
+          p_current_page: number;
+          p_expected_updated_at: string;
+          p_session: Json;
+          p_started_on: string;
+          p_status: string;
+        };
+        Returns: string;
+      };
       shares_reading_circle: { Args: { p_other_user_id: string }; Returns: boolean };
     };
     Enums: {

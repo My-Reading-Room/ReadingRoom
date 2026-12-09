@@ -46,7 +46,6 @@ export const PERSONAL_FIELDS = [
   "finished_on",
   "current_page",
   "shelf_order",
-  "notes",
   "tbr_added_on",
   "read_history",
   "goodreads_added_on",

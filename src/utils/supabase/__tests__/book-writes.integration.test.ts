@@ -112,11 +112,18 @@ describe.skipIf(!enabled)("book writes on the local stack", () => {
   test("changing the ISBN moves the copy to another edition and keeps its values and sessions", async () => {
     const id = crypto.randomUUID();
     await writes.addBook(readerA.client as never, readerA.id, { id, title: "Moving book", page_count: 200, status: "reading" });
-    const before = (await view(readerA, id))!;
-    await readerA.client.from("reading_sessions").insert({
-      user_id: readerA.id, user_book_id: id, edition_id: before.edition_id,
-      duration_minutes: 10, log_type: "pages", pages_read: 10, start_page: 0, end_page: 10,
+    const logged = (await view(readerA, id))!;
+    const { error: logError } = await readerA.client.rpc("save_reading_session", {
+      p_book_id: id,
+      p_expected_updated_at: logged.updated_at,
+      p_session: { session_date: "2026-12-01", duration_minutes: 10, log_type: "pages",
+        activity_mode: "reading", pages_read: 10, start_page: 0, end_page: 10, read_number: 1 },
+      p_current_page: 10,
+      p_status: "reading",
+      p_started_on: "2026-12-01",
     });
+    expect(logError).toBeNull();
+    const before = (await view(readerA, id))!;
     const target = valid13(isbn().slice(0, 12));
     expect(await writes.saveBook(readerA.client as never, readerA.id, before, { isbn: target })).toEqual({});
     const after = (await view(readerA, id))!;
@@ -140,6 +147,22 @@ describe.skipIf(!enabled)("book writes on the local stack", () => {
     const book = (await view(readerA, id))!;
     await writes.saveBook(readerB.client as never, readerB.id, book, { title: "Hijacked", status: "dnf" });
     expect(await view(readerA, id)).toMatchObject({ title: "Mine", status: "tbr" });
+  });
+
+  test("a book's note is saved privately: a friend sees the book, not the note", async () => {
+    const id = crypto.randomUUID();
+    await writes.addBook(readerA.client as never, readerA.id, { id, title: "Noted", notes: "Only mine" });
+    expect((await view(readerA, id))!.notes).toBe("Only mine");
+    const book = (await view(readerA, id))!;
+    expect(await writes.saveBook(readerA.client as never, readerA.id, book, { notes: "Edited" })).toEqual({});
+    expect((await view(readerA, id))!.notes).toBe("Edited");
+    const [low, high] = [readerA.id, readerB.id].sort();
+    await admin().from("friendships").insert({ user_low: low, user_high: high, requested_by: readerB.id, state: "accepted" });
+    const seen = await view(readerB, id);
+    expect(seen?.title).toBe("Noted");
+    expect(seen?.notes).toBe("");
+    expect((await readerB.client.from("book_private_notes").select("note")).data).toEqual([]);
+    await admin().from("friendships").delete().eq("user_low", low).eq("user_high", high);
   });
 
   test("signed-in readers cannot call the catalog writer", async () => {

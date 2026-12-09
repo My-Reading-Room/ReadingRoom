@@ -2,7 +2,7 @@
 -- editions, per-reader overrides, session editions and the service-role writer.
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(34);
+select plan(33);
 
 -- See 01_cross_user.test.sql; always called after `reset role`.
 create function pg_temp.sign_in(uid uuid) returns void language sql as $$
@@ -77,19 +77,24 @@ update public.user_books set title_override = 'My Title', page_count_override = 
 select is((select title from public.library_books where id = 'dddddddd-1111-4000-8000-000000000004'), 'My Title', 'an override wins in the reader''s view');
 select is((select page_count from public.library_books where id = 'dddddddd-1111-4000-8000-000000000004'), 410, 'a page count override wins');
 select throws_ok($$ insert into public.user_books (user_id, edition_id) values ('dddddddd-0000-4000-8000-000000000004', 'eeeeeeee-1111-4000-8000-000000000001') $$, '23505', null, 'a reader holds one copy per edition');
-insert into public.reading_sessions (id, user_id, user_book_id, duration_minutes, log_type, pages_read, start_page, end_page, session_date)
-values ('dddddddd-2222-4000-8000-000000000004', 'dddddddd-0000-4000-8000-000000000004', 'dddddddd-1111-4000-8000-000000000004', 20, 'pages', 405, 0, 405, current_date);
-select is((select edition_id from public.reading_sessions where id = 'dddddddd-2222-4000-8000-000000000004'), 'eeeeeeee-1111-4000-8000-000000000001'::uuid, 'a session records the book''s edition');
-select lives_ok($$ update public.reading_sessions set edition_id = gen_random_uuid() where id = 'dddddddd-2222-4000-8000-000000000004' $$, 'a reader may send an edition_id');
-select is((select edition_id from public.reading_sessions where id = 'dddddddd-2222-4000-8000-000000000004'), 'eeeeeeee-1111-4000-8000-000000000001'::uuid, '...but a session keeps its recorded edition');
+select set_config('t.session', public.save_reading_session('dddddddd-1111-4000-8000-000000000004',
+  (select updated_at from public.user_books where id = 'dddddddd-1111-4000-8000-000000000004'),
+  '{"session_date":"2026-12-01","duration_minutes":20,"log_type":"pages","pages_read":405,"start_page":0,"end_page":405,"activity_mode":"reading","read_number":1}',
+  405, 'reading', '2026-12-01')::text, true);
+select is((select edition_id from public.reading_sessions where id = current_setting('t.session')::uuid), 'eeeeeeee-1111-4000-8000-000000000001'::uuid, 'a session records the book''s edition');
+-- Even a direct write (database owner) can't move a session to another edition.
 reset role;
+update public.reading_sessions set edition_id = gen_random_uuid() where id = current_setting('t.session')::uuid;
+select is((select edition_id from public.reading_sessions where id = current_setting('t.session')::uuid), 'eeeeeeee-1111-4000-8000-000000000001'::uuid, 'a session keeps its recorded edition');
 
 select pg_temp.sign_in('aaaaaaaa-0000-4000-8000-000000000001');
 select is((select title from public.library_books where id = 'aaaaaaaa-1111-4000-8000-000000000001'), 'Private Edition', 'another reader''s override does not leak');
 select throws_ok(
-  $$ insert into public.reading_sessions (user_id, user_book_id, duration_minutes, log_type, pages_read, start_page, end_page, session_date)
-     values ('aaaaaaaa-0000-4000-8000-000000000001', 'aaaaaaaa-1111-4000-8000-000000000001', 20, 'pages', 405, 0, 405, current_date) $$,
-  'P0001', 'Ending page exceeds the selected book edition page count.', 'the session check uses the catalog page count when there is no override'
+  $$ select public.save_reading_session('aaaaaaaa-1111-4000-8000-000000000001',
+       (select updated_at from public.user_books where id = 'aaaaaaaa-1111-4000-8000-000000000001'),
+       '{"session_date":"2026-12-01","duration_minutes":20,"log_type":"pages","pages_read":405,"start_page":0,"end_page":405,"activity_mode":"reading","read_number":1}',
+       405, 'reading', '2026-12-01') $$,
+  '22023', 'The current page is outside this edition.', 'the session check uses the catalog page count when there is no override'
 );
 reset role;
 
