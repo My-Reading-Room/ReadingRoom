@@ -14,4 +14,10 @@ export const serverEnv = {
   listOfBooksApiKey: () => optional(process.env.LOB_API_KEY),
   /** Optional contact email sent to Open Library, which triples its rate limit. */
   openLibraryContact: () => optional(process.env.OPEN_LIBRARY_CONTACT),
+  /**
+   * Required. Supabase secret key, used only by src/utils/supabase/catalog.ts to
+   * write the shared catalog (#19). It bypasses row-level security: never log it,
+   * never pass it anywhere else, never prefix it NEXT_PUBLIC_.
+   */
+  supabaseSecretKey: () => optional(process.env.SUPABASE_SECRET_KEY),
 };

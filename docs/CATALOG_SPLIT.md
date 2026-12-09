@@ -1,6 +1,6 @@
 # Catalog split: works and editions (#19)
 
-**Status:** design agreed 2026-12-08. Database layer implemented in `20261209000000_catalog_split.sql` and `20261209010000_catalog_writer.sql`; app changes in progress.
+**Status:** implemented on `feat/catalog-split`. Database: `20261209000000_catalog_split.sql`, `20261209010000_catalog_writer.sql`. App: reads use `library_books`; writes go through `src/utils/supabase/book-writes.ts`. The only code with the secret key is `src/utils/supabase/catalog.ts`.
 **Scope:** the incremental option agreed on 2026-12-08. Shared `works` and `editions`, `external_ids`, `user_books.edition_id`, and a compatibility view. Re-reads and goal counting are unchanged.
 **Order:**
 
@@ -72,6 +72,17 @@ A `SECURITY DEFINER` find-or-create function granted to `authenticated` (the dra
 - **Manual books with no identifier** get their own edition with no identifiers. Nothing can match against it, so it stays effectively private.
 - **Provider data fills blanks and never overwrites** values already on a shared row.
 - **An identifier without provider data** (for example a Goodreads CSV ISBN that neither provider knows) creates an edition that holds only the identifier, no text. Sharing a bare identifier gives an attacker nothing to plant.
+
+**The precise rule: a shared row only receives provider data fetched by that row's own identifier.**
+
+- **Add from search** follows the rule. The browser sends only the result's identifiers (`catalogRef` in `library/add/actions.ts`), and the server fetches the book again (`fetchCatalogBook`), following Open Library merge redirects so canonical keys are stored.
+- **Lookups found by search stay the reader's overrides:**
+  - List Of Books series lookups by series name or title;
+  - import enrichment that searches by title/author;
+  - metadata suggestions sent back by the browser.
+
+  Their search terms come from the reader's own overridable values, so a reader could steer them to the wrong book. Such a lookup may still pick an identifier for the reader's own copy (an edition switch), which affects nobody else.
+- **Picking a work** rather than an edition gives the copy its own unmatchable edition under the shared work, found by its Open Library work key. The search result's ISBN belongs to an arbitrary printing and is not used.
 
 The writer is `catalog_resolve_edition(p_ids, p_meta)`. It matches an external edition id first, then the ISBN-13, never on title. It serializes concurrent calls for one ISBN and validates identifier formats. It drops covers outside the allowlist.
 

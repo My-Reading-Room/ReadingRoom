@@ -213,6 +213,7 @@ alter table public.user_books rename column series_number to series_number_overr
 alter table public.user_books rename column series_total to series_total_override;
 alter table public.user_books rename column series_total_source to series_total_source_override;
 alter table public.user_books rename column series_source_url to series_source_url_override;
+alter table public.user_books rename column asin to asin_override;
 
 update public.user_books b set
   title_override = nullif(b.title_override, e.title),
@@ -231,12 +232,13 @@ update public.user_books b set
   series_number_override = case when b.series_number_override is distinct from w.series_number then b.series_number_override end,
   series_total_override = case when b.series_total_override is distinct from w.series_total then b.series_total_override end,
   series_total_source_override = case when b.series_total_source_override is distinct from w.series_total_source then b.series_total_source_override end,
-  series_source_url_override = case when b.series_source_url_override is distinct from w.series_source_url then b.series_source_url_override end
+  series_source_url_override = case when b.series_source_url_override is distinct from w.series_source_url then b.series_source_url_override end,
+  asin_override = case when nullif(b.asin_override, '') is distinct from e.asin then nullif(b.asin_override, '') end
 from public.editions e join public.works w on w.id = e.work_id
 where e.id = b.edition_id;
 
 -- Identifiers now live on the edition and in external_ids.
-alter table public.user_books drop column isbn, drop column asin, drop column work_key, drop column edition_key;
+alter table public.user_books drop column isbn, drop column work_key, drop column edition_key;
 
 comment on column public.user_books.title_override is
   'Per-reader override of the catalog value; NULL means use the edition/work value. Same for every *_override column.';
@@ -248,10 +250,10 @@ comment on column public.user_books.title_override is
 create view public.library_books with (security_invoker = true) as
 select
   b.id, b.user_id, b.edition_id, e.work_id,
-  coalesce(b.title_override, e.title, w.title) as title,
+  coalesce(b.title_override, e.title, w.title, '') as title,
   coalesce(b.author_override, e.author) as author,
   e.isbn13 as isbn,
-  e.asin,
+  coalesce(b.asin_override, e.asin) as asin,
   e.format,
   (select x.external_id from public.external_ids x
      where x.work_id = e.work_id and x.source = 'openlibrary_work' order by x.external_id limit 1) as work_key,

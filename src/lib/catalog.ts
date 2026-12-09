@@ -593,6 +593,117 @@ export async function lookupISBNMetadata(
   }
 }
 
+/** Display names of up to three Open Library authors (keys like "/authors/OL1A"). */
+async function openLibraryAuthors(refs: Raw[] | undefined): Promise<string> {
+  const keys = (refs || [])
+    .map((ref: Raw) => ref?.author?.key || ref?.key)
+    .filter(
+      (key: unknown): key is string => typeof key === "string" && /^\/authors\/OL\d+A$/.test(key),
+    )
+    .slice(0, 3);
+  const names = await Promise.all(
+    keys.map((key) =>
+      getJSON(`${OPEN_LIBRARY}${key}.json`)
+        .then((author) => String(author.name || "").trim())
+        .catch(() => ""),
+    ),
+  );
+  return names.filter(Boolean).join(", ");
+}
+
+/**
+ * An Open Library record, following up to two merge redirects. Merged works and
+ * editions keep their old key as a redirect, so the record's own `key` is the
+ * canonical one to store.
+ */
+async function openLibraryRecord(path: string): Promise<Raw> {
+  let record = await getJSON(`${OPEN_LIBRARY}${path}.json`);
+  for (let hop = 0; hop < 2 && record.type?.key === "/type/redirect"; hop++) {
+    const next = String(record.location || "");
+    if (!/^\/(works|books)\/OL\d+[WM]$/.test(next)) break;
+    record = await getJSON(`${OPEN_LIBRARY}${next}.json`);
+  }
+  return record;
+}
+
+/** A catalog result as the browser may name it: identifiers only. */
+export type CatalogRef = {
+  kind: "work" | "edition";
+  source?: "openlibrary" | "googlebooks";
+  key: string;
+  edition_key?: string;
+};
+
+/**
+ * Fetch a search result again, by its identifier only (#19). Adding a book
+ * never trusts metadata sent by the browser: whatever reaches the shared
+ * catalog comes from the provider, looked up by the same identifier.
+ */
+export async function fetchCatalogBook(
+  ref: CatalogRef,
+  googleKey = "",
+): Promise<CatalogBook | null> {
+  const editionKey = ref.edition_key || (ref.kind === "edition" ? ref.key : "");
+  try {
+    if (/^google:[\w-]{1,40}$/.test(editionKey)) {
+      const params = new URLSearchParams(googleKey ? { key: googleKey } : {});
+      const id = editionKey.slice("google:".length);
+      return googleVolume(
+        await getJSON(
+          `https://www.googleapis.com/books/v1/volumes/${encodeURIComponent(id)}?${params}`,
+        ),
+      );
+    }
+    if (/^\/books\/OL\d+M$/.test(editionKey)) {
+      const doc = await openLibraryRecord(editionKey);
+      const workKey = doc.works?.[0]?.key;
+      const work = /^\/works\/OL\d+W$/.test(workKey || "")
+        ? await openLibraryRecord(workKey).catch(() => ({}) as Raw)
+        : ({} as Raw);
+      if (work.key) doc.works = [{ key: work.key }];
+      const author = await openLibraryAuthors(doc.authors?.length ? doc.authors : work.authors);
+      const workDescription =
+        typeof work.description === "string" ? work.description : work.description?.value;
+      return OLedition(doc, {
+        title: work.title,
+        author: author || undefined,
+        original_published_year: yearFrom(work.first_publish_date),
+        description: workDescription,
+        genres: normalizeGenres(work.subjects || []),
+      });
+    }
+    if (ref.kind === "work" && /^\/works\/OL\d+W$/.test(ref.key)) {
+      const work = await openLibraryRecord(ref.key);
+      if (!/^\/works\/OL\d+W$/.test(work.key || "")) return null;
+      const description =
+        typeof work.description === "string" ? work.description : work.description?.value;
+      const year = yearFrom(work.first_publish_date);
+      return {
+        kind: "work",
+        source: "openlibrary",
+        key: work.key,
+        work_key: work.key,
+        title: work.title || "Untitled",
+        author: (await openLibraryAuthors(work.authors)) || "Unknown author",
+        published_year: year,
+        original_published_year: year,
+        edition_year: null,
+        binding: null,
+        cover_url: coverById(first(work.covers)),
+        page_count: null,
+        description: description || "",
+        // A work has many printings; an ISBN would pick one arbitrarily.
+        isbn: "",
+        genres: normalizeGenres(work.subjects || []),
+        edition_count: null,
+      };
+    }
+  } catch {
+    return null;
+  }
+  return null;
+}
+
 export async function searchCatalog(query: unknown, googleKey = ""): Promise<CatalogBook[]> {
   const q = String(query || "").trim();
   if (!q) return [];

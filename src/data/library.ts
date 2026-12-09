@@ -58,7 +58,7 @@ export async function getLibrary(
   const [books, sessions] = await Promise.all([
     fetchAllRows((from, to) =>
       supabase
-        .from("user_books")
+        .from("library_books")
         .select(BOOK_COLUMNS)
         .eq("user_id", userId)
         .order("shelf_order")

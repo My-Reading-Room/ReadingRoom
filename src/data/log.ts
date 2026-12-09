@@ -52,7 +52,7 @@ export async function getLogData(date: IsoDate, bookId: string | null) {
   const userId = claims.sub;
   const books = await fetchAllRows((from, to) =>
     supabase
-      .from("user_books")
+      .from("library_books")
       .select(LOG_BOOK_COLUMNS)
       .eq("user_id", userId)
       .order("id")

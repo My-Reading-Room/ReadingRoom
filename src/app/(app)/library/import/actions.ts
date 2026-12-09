@@ -19,6 +19,7 @@ import {
 import type { UserBook } from "@/lib/types";
 import { rateLimit } from "@/utils/api/rate-limit";
 import { catalogServer } from "@/utils/catalog-server";
+import { addBook, saveBook } from "@/utils/supabase/book-writes";
 import { requireUser } from "@/utils/supabase/server";
 
 const date = z
@@ -122,10 +123,25 @@ export type ImportBatchResult = {
   ids?: string[];
 };
 
+/** Run `task` over `items`, four at a time; returns how many failed. */
+async function inBatches<T>(items: T[], task: (item: T) => Promise<void>): Promise<number> {
+  let failed = 0;
+  for (let i = 0; i < items.length; i += 4) {
+    const results = await Promise.allSettled(items.slice(i, i + 4).map(task));
+    failed += results.filter((r) => r.status === "rejected").length;
+  }
+  return failed;
+}
+
 async function ownBooks() {
   const { supabase, claims } = await requireUser();
   const books = await fetchAllRows<UserBook>((from, to) =>
-    supabase.from("user_books").select("*").eq("user_id", claims.sub).order("id").range(from, to),
+    supabase
+      .from("library_books")
+      .select("*")
+      .eq("user_id", claims.sub)
+      .order("id")
+      .range(from, to),
   );
   return { supabase, userId: claims.sub, books };
 }
@@ -147,32 +163,31 @@ export async function importGoodreadsBatch(rows: unknown): Promise<ImportBatchRe
 
   const plan = prepareGoodreadsImport(parsed.data, books);
   let order = books.reduce((max, b) => Math.max(max, b.shelf_order || 0), 0);
+  // CSV values are the reader's own: the ISBN may pick a shared edition, and
+  // everything else is kept as their overrides (docs/CATALOG_SPLIT.md section 3).
   const inserts = plan.additions.map((row) => ({
-    ...Object.fromEntries(IMPORT_COLUMNS.map((k) => [k, (row as Record<string, unknown>)[k]])),
-    user_id: userId,
+    ...(Object.fromEntries(
+      IMPORT_COLUMNS.map((k) => [k, (row as Record<string, unknown>)[k]]),
+    ) as Partial<UserBook>),
+    id: crypto.randomUUID(),
     shelf_order: ++order,
   }));
   const ids: string[] = [];
-  if (inserts.length) {
-    const { data, error } = await supabase
-      .from("user_books")
-      .insert(inserts as never)
-      .select("id");
-    if (error) return { error: "Could not save the imported books." };
-    ids.push(...(data ?? []).map((r) => r.id));
-  }
+  const failed = await inBatches(inserts, async (book) => {
+    const { error } = await addBook(supabase, userId, book);
+    if (error) throw new Error(error);
+    ids.push(book.id);
+  });
+  if (failed === inserts.length && inserts.length)
+    return { error: "Could not save the imported books." };
   for (const merged of plan.updates) {
     const before = books.find((b) => b.id === merged.id)!;
     const changes = Object.fromEntries(
       IMPORT_COLUMNS.filter(
         (k) => JSON.stringify(merged[k] ?? null) !== JSON.stringify(before[k] ?? null),
       ).map((k) => [k, merged[k]]),
-    );
-    const { error } = await supabase
-      .from("user_books")
-      .update(changes as Partial<UserBook>)
-      .eq("id", before.id)
-      .eq("user_id", userId);
+    ) as Partial<UserBook>;
+    const { error } = await saveBook(supabase, userId, before, changes);
     if (error) return { error: "Could not update an existing book." };
   }
   ids.push(
@@ -182,7 +197,12 @@ export async function importGoodreadsBatch(rows: unknown): Promise<ImportBatchRe
   );
   revalidatePath("/library");
   return {
-    added: inserts.length,
+    ...(failed
+      ? {
+          error: `${failed} book${failed === 1 ? "" : "s"} could not be saved. Import the file again to retry them.`,
+        }
+      : {}),
+    added: inserts.length - failed,
     updated: plan.updates.length,
     skipped: plan.skipped.length,
     existing: plan.existing,
@@ -221,7 +241,7 @@ export async function enrichBooks(ids: unknown): Promise<EnrichResult> {
         "Metadata lookups are paused for a while to respect the catalogs’ limits. Try again later.",
     };
   const { data: books } = await supabase
-    .from("user_books")
+    .from("library_books")
     .select("*")
     .eq("user_id", claims.sub)
     .in("id", parsed.data);
@@ -236,12 +256,10 @@ export async function enrichBooks(ids: unknown): Promise<EnrichResult> {
     save: async (book) => {
       const changes = Object.fromEntries(ENRICH_FIELDS.map((k) => [k, book[k] ?? null]));
       changes.cover_url = allowedCoverUrl(changes.cover_url as string | null) ?? null;
-      const { error } = await supabase
-        .from("user_books")
-        .update(changes as Partial<UserBook>)
-        .eq("id", book.id)
-        .eq("user_id", claims.sub);
-      if (error) throw new Error(error.message);
+      // Found by search, so kept as this reader's overrides unless they match the catalog.
+      const before = books.find((b) => b.id === book.id)!;
+      const { error } = await saveBook(supabase, claims.sub, before, changes as Partial<UserBook>);
+      if (error) throw new Error(error);
     },
   });
   revalidatePath("/library");
@@ -279,7 +297,7 @@ export async function bulkCatalogUpdate(ids: unknown, mode: unknown): Promise<En
         "Metadata lookups are paused for a while to respect the catalogs’ limits. Try again later.",
     };
   const { data: books } = await supabase
-    .from("user_books")
+    .from("library_books")
     .select("*")
     .eq("user_id", claims.sub)
     .in("id", parsed.data);
@@ -316,12 +334,8 @@ export async function bulkCatalogUpdate(ids: unknown, mode: unknown): Promise<En
         } else if (!lookup.genres?.length) result.unresolved++;
       }
       if (changes) {
-        const { error } = await supabase
-          .from("user_books")
-          .update(changes)
-          .eq("id", book.id)
-          .eq("user_id", claims.sub);
-        if (error) throw error;
+        const { error } = await saveBook(supabase, claims.sub, book, changes);
+        if (error) throw new Error(error);
         result.saved++;
       }
     } catch {

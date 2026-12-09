@@ -42,7 +42,7 @@ export async function getBookDetail(id: string): Promise<BookDetail> {
   const { supabase, claims } = await requireUser();
 
   const { data: book, error } = await supabase
-    .from("user_books")
+    .from("library_books")
     .select("*")
     .eq("id", id)
     .maybeSingle();

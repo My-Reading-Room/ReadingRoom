@@ -16,10 +16,17 @@ export async function GET(request: NextRequest) {
   const supabase = await createClient();
   const me = guard.userId;
   // Every query is scoped to the reader's own rows: never other people's records.
-  const all = <T>(table: "user_books" | "reading_sessions") =>
+  const all = <T>(table: "library_books" | "reading_sessions") =>
     fetchAllRows<T>(
       (from, to) =>
-        supabase.from(table).select("*").eq("user_id", me).order("id").range(from, to) as never,
+        (table === "library_books"
+          ? supabase.from(table).select("*").eq("user_id", me).order("id").range(from, to)
+          : supabase
+              .from(table)
+              .select("*")
+              .eq("user_id", me)
+              .order("id")
+              .range(from, to)) as never,
     );
   const today = new Date().toISOString().slice(0, 10);
   const headers = (name: string, type: string) => ({
@@ -28,7 +35,8 @@ export async function GET(request: NextRequest) {
     "Cache-Control": "private, no-store",
   });
 
-  const books = await all<Record<string, unknown>>("user_books");
+  // What the reader sees: their overrides, else the shared catalog values (#19).
+  const books = await all<Record<string, unknown>>("library_books");
   if (format === "csv") {
     return new NextResponse(booksToCsv(books), {
       headers: headers(`reading-room-books-${today}.csv`, "text/csv; charset=utf-8"),
