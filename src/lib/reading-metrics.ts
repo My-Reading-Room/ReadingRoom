@@ -92,8 +92,8 @@ export type ReadingSpeedStats = {
 /** Weighted page-progress speed, independent of session-count averages.
  *
  * A reading session has a verified page quantity when pages_read was explicitly
- * entered or was calculated from an exact, edition-specific chapter map. Audio-
- * only pages are print-edition equivalents, not physically read pages.
+ * entered. Audio-only pages are print-edition equivalents, not physically read
+ * pages.
  * Time-only/audio-position-only sessions do not influence the denominator.
  * Read + Listen sessions count a single duration and a single page quantity.
  */

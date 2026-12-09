@@ -41,7 +41,7 @@ const form = (changes: Partial<BookEditForm> = {}): BookEditForm => ({
   notes: "",
   ...changes,
 });
-const ctx = { today, hasChapters: false };
+const ctx = { today };
 const ok = (r: ReturnType<typeof applyBookEdits>) => {
   if ("error" in r) throw new Error(r.error);
   return r.book;
@@ -76,17 +76,12 @@ describe("legacy saveBook rules", () => {
     ).toBeNull();
   });
 
-  test("changing the ISBN clears the matched edition, and is blocked while chapters exist", () => {
+  test("changing the ISBN clears the matched edition", () => {
     const changed = ok(applyBookEdits(book, form({ isbn: "0-441-17271-7" }), ctx));
     expect(changed.isbn).toBe("0441172717");
     expect(changed.edition_key).toBeNull();
     expect(changed.work_key).toBeNull();
-    expect(
-      error(applyBookEdits(book, form({ isbn: "0441172717" }), { ...ctx, hasChapters: true })),
-    ).toMatch(/chapter maps/);
-    expect(ok(applyBookEdits(book, form(), { ...ctx, hasChapters: true })).edition_key).toBe(
-      "/books/OL1M",
-    );
+    expect(ok(applyBookEdits(book, form(), ctx)).edition_key).toBe("/books/OL1M");
   });
 
   test("identifiers, cover URL, years, pages and dimensions are validated", () => {

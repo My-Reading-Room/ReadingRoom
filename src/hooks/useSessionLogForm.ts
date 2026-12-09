@@ -3,7 +3,7 @@
 import { useState } from "react";
 
 import { currentReadNumber, readNumberForDate, readingPasses } from "@/lib/reading-history";
-import { chapterRangePages, type ChapterBound, type SessionLogInput } from "@/lib/session-log";
+import type { SessionLogInput } from "@/lib/session-log";
 import { pagesFromEndingPage, sessionPageStart } from "@/lib/session-page-progress";
 import type { BookInput, SessionInput } from "@/lib/types";
 
@@ -24,8 +24,6 @@ const blank = (date: string): SessionLogInput => ({
   startTime: "",
   endingPage: "",
   startingPage: "",
-  chapterFrom: "",
-  chapterTo: "",
   audioStart: "",
   audioEnd: "",
 });
@@ -37,7 +35,6 @@ const blank = (date: string): SessionLogInput => ({
 export function useSessionLogForm(
   book: (BookInput & { id: string }) | null,
   sessions: SessionInput[],
-  chapters: ChapterBound[],
   date: string,
 ) {
   const [values, setValues] = useState<SessionLogInput>(() => blank(date));
@@ -73,11 +70,6 @@ export function useSessionLogForm(
           context?.nextStartPage ?? null,
         )
       : null;
-  const sorted = [...chapters].sort((a, b) => a.chapter_number - b.chapter_number);
-  const from = Number(values.chapterFrom || sorted[0]?.chapter_number);
-  const to = Number(values.chapterTo || sorted[0]?.chapter_number);
-  const chapterPages = chapterRangePages(chapters, from, to);
-
   return {
     values,
     set,
@@ -88,6 +80,5 @@ export function useSessionLogForm(
     startPage,
     startSource: manualStart ? "manual" : (context?.source ?? "unknown"),
     pagePreview,
-    chapterPages,
   };
 }

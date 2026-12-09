@@ -2,7 +2,6 @@ import "server-only";
 
 import { notFound } from "next/navigation";
 
-import type { ChapterRow } from "@/lib/chapter-edits";
 import type { ReadingSession, UserBook } from "@/lib/types";
 import { requireUser } from "@/utils/supabase/server";
 
@@ -28,7 +27,6 @@ export type BookDetail = {
   /** Only the owner edits; a partner with a full share sees it read-only. */
   editable: boolean;
   sessions: BookSession[];
-  chapters: ChapterRow[];
 };
 
 const isUuid = (value: string) =>
@@ -51,24 +49,16 @@ export async function getBookDetail(id: string): Promise<BookDetail> {
   if (error) throw new Error(error.message);
   if (!book) notFound();
 
-  const [sessions, chapters] = await Promise.all([
-    fetchAllRows((from, to) =>
-      supabase
-        .from("reading_sessions")
-        .select(
-          "id,user_book_id,session_date,duration_minutes,pages_read,activity_mode,read_number,log_type,start_page,end_page,created_at",
-        )
-        .eq("user_book_id", id)
-        .order("id")
-        .range(from, to),
-    ),
+  const sessions = await fetchAllRows((from, to) =>
     supabase
-      .from("chapter_boundaries")
-      .select("id,chapter_number,chapter_label,start_page,end_page")
+      .from("reading_sessions")
+      .select(
+        "id,user_book_id,session_date,duration_minutes,pages_read,activity_mode,read_number,log_type,start_page,end_page,created_at",
+      )
       .eq("user_book_id", id)
-      .order("chapter_number"),
-  ]);
-  if (chapters.error) throw new Error(chapters.error.message);
+      .order("id")
+      .range(from, to),
+  );
 
-  return { book, editable: book.user_id === claims.sub, sessions, chapters: chapters.data ?? [] };
+  return { book, editable: book.user_id === claims.sub, sessions };
 }

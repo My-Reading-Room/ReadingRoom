@@ -12,8 +12,6 @@ const eslintConfig = defineConfig([
     "out/**",
     "build/**",
     "next-env.d.ts",
-    // Self-hosted tesseract.js build output (scripts/copy-tesseract.mjs).
-    "public/tesseract/**",
   ]),
   {
     rules: {

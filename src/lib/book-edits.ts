@@ -51,8 +51,6 @@ export type SeriesProposal = {
 
 export type BookEditContext = {
   today: IsoDate;
-  /** Whether exact chapter boundaries exist for this book (they pin its ISBN). */
-  hasChapters: boolean;
   seriesProposal?: SeriesProposal | null;
 };
 
@@ -78,7 +76,7 @@ const trimmed = (value: string) => value.trim();
 export function applyBookEdits<B extends BookInput>(
   book: B,
   form: BookEditForm,
-  { today, hasChapters, seriesProposal = null }: BookEditContext,
+  { today, seriesProposal = null }: BookEditContext,
 ): BookEditResult<B> {
   const fail = (error: string): BookEditResult<B> => ({ ok: false, error });
 
@@ -121,11 +119,6 @@ export function applyBookEdits<B extends BookInput>(
   if (asin && !isValidASIN(asin))
     return fail("An Amazon ASIN must contain exactly 10 letters or digits.");
   const changedISBN = isbn !== normalizeISBN(book.isbn);
-  if (changedISBN && hasChapters) {
-    return fail(
-      "This book has exact chapter maps. Remove/reconcile those maps before changing its ISBN so chapter page counts stay accurate.",
-    );
-  }
   if (
     [editionYear, originalYear].some(
       (y) => y !== null && (!Number.isInteger(y) || y < 1500 || y > 2099),

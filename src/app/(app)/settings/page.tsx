@@ -111,8 +111,8 @@ export default async function SettingsPage() {
             </a>
           </div>
           <p className="tiny">
-            The backup contains your books (with reread history), sessions, exact chapters, goals,
-            goal history and shelf settings. It never includes other people&apos;s records.
+            The backup contains your books (with reread history), sessions, goals, goal history and
+            shelf settings. It never includes other people&apos;s records.
           </p>
         </section>
         <section className="card">

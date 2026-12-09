@@ -99,13 +99,8 @@ export async function saveBook(
     FORM_FIELDS.map((k) => [k, String(formData.get(k) ?? "")]),
   ) as BookEditForm;
 
-  const { count } = await owned.supabase
-    .from("chapter_boundaries")
-    .select("id", { count: "exact", head: true })
-    .eq("user_book_id", owned.book.id);
   const result = applyBookEdits(owned.book, form, {
     today: clientToday(formData.get("today")),
-    hasChapters: (count ?? 0) > 0,
   });
   if ("error" in result) return { error: result.error };
 
@@ -159,7 +154,7 @@ export async function startReread(
 export async function deleteBook(id: string): Promise<BookActionState> {
   const owned = await ownBook(id);
   if (!owned) return { error: "Only the owner can delete this book." };
-  // Sessions and chapter boundaries are removed by ON DELETE CASCADE.
+  // Sessions are removed by ON DELETE CASCADE.
   const { error } = await owned.supabase
     .from("user_books")
     .delete()

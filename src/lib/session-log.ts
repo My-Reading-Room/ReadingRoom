@@ -10,7 +10,7 @@ import { pagesFromEndingPage, sessionPageStart } from "./session-page-progress";
 import type { ActivityMode, BookInput, IsoDate, SessionInput } from "./types";
 
 export const ACTIVITY_MODES: ActivityMode[] = ["reading", "audiobook", "read_listen"];
-export type LogMethod = "pages" | "chapters" | "audio_position";
+export type LogMethod = "pages" | "audio_position";
 
 /** Form values as submitted (strings; blank = not given). */
 export type SessionLogInput = {
@@ -24,13 +24,9 @@ export type SessionLogInput = {
   endingPage: string;
   /** Manual correction of the starting page (blank = use the computed start). */
   startingPage: string;
-  chapterFrom: string;
-  chapterTo: string;
   audioStart: string;
   audioEnd: string;
 };
-
-export type ChapterBound = { chapter_number: number; start_page: number; end_page: number };
 
 export type NewSession = {
   user_book_id: string;
@@ -42,8 +38,6 @@ export type NewSession = {
   pages_read: number | null;
   start_page: number | null;
   end_page: number | null;
-  chapter_from: number | null;
-  chapter_to: number | null;
   audio_start_minute: number | null;
   audio_end_minute: number | null;
   read_number: number;
@@ -63,27 +57,9 @@ export type SessionLogPlan =
 const ISO = /^\d{4}-\d{2}-\d{2}$/;
 const num = (v: unknown) => (Number.isFinite(Number(v)) ? Number(v) : 0);
 
-/** Exact pages for a chapter range, or null if any chapter in it is unmapped. */
-export function chapterRangePages(
-  chapters: ChapterBound[],
-  from: number,
-  to: number,
-): number | null {
-  if (!Number.isInteger(from) || !Number.isInteger(to) || from < 1 || to < from) return null;
-  const byNumber = new Map(chapters.map((c) => [c.chapter_number, c]));
-  let pages = 0;
-  for (let i = from; i <= to; i++) {
-    const c = byNumber.get(i);
-    if (!c) return null;
-    pages += c.end_page - c.start_page + 1;
-  }
-  return pages;
-}
-
 export function planSessionLog(
   book: BookInput & { id: string },
   sessions: SessionInput[],
-  chapters: ChapterBound[],
   input: SessionLogInput,
   { today }: { today: IsoDate },
 ): SessionLogPlan {
@@ -120,8 +96,6 @@ export function planSessionLog(
     currentPass: currentReadNumber(started),
   });
   let pages: number | null = null,
-    from: number | null = null,
-    to: number | null = null,
     audioStart: number | null = null,
     audioEnd: number | null = null,
     startPage: number | null = null,
@@ -139,13 +113,6 @@ export function planSessionLog(
     if (progress.error) return fail(progress.error);
     pages = progress.pages;
     endPage = Number(input.endingPage);
-  } else if (method === "chapters") {
-    const sorted = [...chapters].sort((a, b) => a.chapter_number - b.chapter_number);
-    from = Number(input.chapterFrom || sorted[0]?.chapter_number);
-    to = Number(input.chapterTo || sorted[0]?.chapter_number);
-    pages = chapterRangePages(chapters, from, to);
-    if (pages === null)
-      return fail("Every selected chapter must have exact page boundaries for this edition.");
   } else if (method === "audio_position") {
     if (mode === "reading")
       return fail("Audio positions apply only to listening or read + listen.");
@@ -166,17 +133,7 @@ export function planSessionLog(
     return fail("Enter a valid local start time or leave it blank.");
   }
 
-  const newPage =
-    method === "chapters"
-      ? Math.max(
-          num(book.current_page),
-          ...chapters
-            .filter((c) => c.chapter_number >= from! && c.chapter_number <= to!)
-            .map((c) => c.end_page),
-        )
-      : method === "pages"
-        ? (endPage as number)
-        : num(book.current_page);
+  const newPage = method === "pages" ? (endPage as number) : num(book.current_page);
   // A backdated entry or an earlier reading pass must not move current progress.
   const isLatestPass = passNumber === currentReadNumber(started) && !context.hasLaterSessions;
   const label = {
@@ -201,8 +158,6 @@ export function planSessionLog(
       pages_read: pages,
       start_page: method === "pages" ? startPage : null,
       end_page: method === "pages" ? endPage : null,
-      chapter_from: from,
-      chapter_to: to,
       audio_start_minute: audioStart,
       audio_end_minute: audioEnd,
       read_number: passNumber,

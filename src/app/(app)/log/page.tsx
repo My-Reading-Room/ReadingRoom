@@ -19,11 +19,9 @@ const fmtTime = (m: number) => (m >= 60 ? `${Math.floor(m / 60)}h ${m % 60}m` : 
 
 function detail(s: LogSession) {
   const method =
-    s.log_type === "chapters"
-      ? `Chapters ${s.chapter_from}–${s.chapter_to}`
-      : s.log_type === "audio_position"
-        ? `Audio ${s.audio_start_minute}–${s.audio_end_minute} min`
-        : "Pages";
+    s.log_type === "audio_position"
+      ? `Audio ${s.audio_start_minute}–${s.audio_end_minute} min`
+      : "Pages";
   const pages =
     s.pages_read == null
       ? s.log_type === "audio_position"
@@ -43,7 +41,7 @@ export default async function LogPage({ searchParams }: PageProps<"/log">) {
   const show =
     typeof params.show === "string" && params.show in ACTIVITY_LABELS ? params.show : "all";
 
-  const { userId, books, selected, daySessions, bookSessions, chapters } = await getLogData(
+  const { userId, books, selected, daySessions, bookSessions } = await getLogData(
     date,
     typeof params.book === "string" ? params.book : null,
   );
@@ -73,7 +71,7 @@ export default async function LogPage({ searchParams }: PageProps<"/log">) {
       <h1 className="heading">Log Reading</h1>
       <p className="subtitle">
         Label each session as Reading Only, Audiobook Only, or Read + Listen. Enter the page you
-        stopped on, or use exact mapped chapters. Pages are never estimated.
+        stopped on. Pages are never estimated.
       </p>
       <div className="grid2 log-grid">
         <LogForm
@@ -82,7 +80,6 @@ export default async function LogPage({ searchParams }: PageProps<"/log">) {
           books={books}
           selected={selected}
           bookSessions={bookSessions}
-          chapters={chapters}
           date={date}
           today={today}
         />

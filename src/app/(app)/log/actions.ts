@@ -20,8 +20,6 @@ const FIELDS: (keyof SessionLogInput)[] = [
   "startTime",
   "endingPage",
   "startingPage",
-  "chapterFrom",
-  "chapterTo",
   "audioStart",
   "audioEnd",
 ];
@@ -44,28 +42,20 @@ export async function saveSession(
     .maybeSingle();
   if (!book) return { error: "Choose one of your own books." };
 
-  const [sessions, chapters] = await Promise.all([
-    fetchAllRows((from, to) =>
-      supabase
-        .from("reading_sessions")
-        .select(LOG_SESSION_COLUMNS)
-        .eq("user_book_id", book.id)
-        .eq("user_id", userId)
-        .order("id")
-        .range(from, to),
-    ),
+  const sessions = await fetchAllRows((from, to) =>
     supabase
-      .from("chapter_boundaries")
-      .select("chapter_number,start_page,end_page")
+      .from("reading_sessions")
+      .select(LOG_SESSION_COLUMNS)
       .eq("user_book_id", book.id)
       .eq("user_id", userId)
-      .then((r) => r.data ?? []),
-  ]);
+      .order("id")
+      .range(from, to),
+  );
 
   const input = Object.fromEntries(
     FIELDS.map((k) => [k, String(formData.get(k) ?? "").trim()]),
   ) as SessionLogInput;
-  const plan = planSessionLog(book, sessions, chapters, input, {
+  const plan = planSessionLog(book, sessions, input, {
     today: clientToday(formData.get("today")),
   });
   if ("error" in plan) return { error: plan.error };
@@ -73,7 +63,7 @@ export async function saveSession(
   const { error } = await supabase
     .from("reading_sessions")
     .insert({ ...plan.session, user_id: userId });
-  // The database also validates chapter ranges and page positions (validate_reading_session).
+  // The database also validates page positions (validate_reading_session).
   if (error) return { error: error.message || "Could not save the session." };
 
   const { error: bookError } = await supabase
