@@ -6,6 +6,9 @@
 --
 -- Refuses to run if any chapter data has appeared since, so nothing is lost.
 
+-- The CLI runs a file without a transaction; this one must apply all or nothing.
+begin;
+
 do $$
 begin
   if exists (select 1 from public.chapter_boundaries)
@@ -69,3 +72,5 @@ begin
   return new;
 end;
 $$;
+
+commit;
