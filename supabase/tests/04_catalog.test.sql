@@ -10,7 +10,7 @@ create function pg_temp.sign_in(uid uuid) returns void language sql as $$
   select set_config('role', 'authenticated', true);
 $$;
 
--- A owns a book; B has A's full share; C has A's summary share; D is a stranger.
+-- A owns a book; B is A's accepted friend; C has only a pending request; D is a stranger.
 insert into auth.users (instance_id, id, aud, role, email, raw_user_meta_data, created_at, updated_at)
 select '00000000-0000-0000-0000-000000000000', u.id, 'authenticated', 'authenticated', u.email,
        json_build_object('display_name', u.name), now(), now()
@@ -19,9 +19,9 @@ from (values
   ('bbbbbbbb-0000-4000-8000-000000000002'::uuid, 'b@catalog.test', 'Full viewer B'),
   ('cccccccc-0000-4000-8000-000000000003'::uuid, 'c@catalog.test', 'Summary viewer C'),
   ('dddddddd-0000-4000-8000-000000000004'::uuid, 'd@catalog.test', 'Stranger D')) u(id, email, name);
-insert into public.profile_shares (owner_id, viewer_id, access_level) values
-  ('aaaaaaaa-0000-4000-8000-000000000001', 'bbbbbbbb-0000-4000-8000-000000000002', 'full'),
-  ('aaaaaaaa-0000-4000-8000-000000000001', 'cccccccc-0000-4000-8000-000000000003', 'summary');
+insert into public.friendships (user_low, user_high, requested_by, state) values
+  ('aaaaaaaa-0000-4000-8000-000000000001', 'bbbbbbbb-0000-4000-8000-000000000002', 'bbbbbbbb-0000-4000-8000-000000000002', 'accepted'),
+  ('aaaaaaaa-0000-4000-8000-000000000001', 'cccccccc-0000-4000-8000-000000000003', 'cccccccc-0000-4000-8000-000000000003', 'pending');
 
 insert into public.works (id, title, series_name) values ('eeeeeeee-0000-4000-8000-000000000001', 'Private Work', 'A Series');
 insert into public.editions (id, work_id, title, author, isbn13, page_count)
@@ -40,14 +40,14 @@ select is((select series_name from public.library_books where id = 'aaaaaaaa-111
 reset role;
 
 select pg_temp.sign_in('bbbbbbbb-0000-4000-8000-000000000002');
-select isnt_empty($$ select 1 from public.editions where id = 'eeeeeeee-1111-4000-8000-000000000001' $$, 'a full-share viewer sees the edition of a shared book');
-select isnt_empty($$ select 1 from public.library_books where id = 'aaaaaaaa-1111-4000-8000-000000000001' $$, 'a full-share viewer sees the shared book in library_books');
+select isnt_empty($$ select 1 from public.editions where id = 'eeeeeeee-1111-4000-8000-000000000001' $$, 'an accepted friend sees the edition of the friend''s book');
+select isnt_empty($$ select 1 from public.library_books where id = 'aaaaaaaa-1111-4000-8000-000000000001' $$, 'an accepted friend sees the friend''s book in library_books');
 reset role;
 
 select pg_temp.sign_in('cccccccc-0000-4000-8000-000000000003');
-select is_empty($$ select 1 from public.editions $$, 'a summary viewer sees no editions');
-select is_empty($$ select 1 from public.works $$, 'a summary viewer sees no works');
-select is_empty($$ select 1 from public.library_books $$, 'a summary viewer sees no books');
+select is_empty($$ select 1 from public.editions $$, 'a pending requester sees no editions');
+select is_empty($$ select 1 from public.works $$, 'a pending requester sees no works');
+select is_empty($$ select 1 from public.library_books $$, 'a pending requester sees no books');
 reset role;
 
 select pg_temp.sign_in('dddddddd-0000-4000-8000-000000000004');

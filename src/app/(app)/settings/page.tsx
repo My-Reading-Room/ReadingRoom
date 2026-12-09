@@ -6,21 +6,21 @@ import { getSettingsData } from "@/data/settings";
 import { profileTrackingStart } from "@/lib/tracking-start";
 import { localToday } from "@/utils/local-today";
 
-import { InviteForms, ProfileForm, ShareLevel, TrackingForm } from "./SettingsForms";
+import { FriendCodeForms, FriendRelationship, ProfileForm, TrackingForm } from "./SettingsForms";
 
 export const metadata: Metadata = { title: "Settings" };
 
 export default async function SettingsPage() {
-  const [{ email, profile, outgoing, incoming }, today] = await Promise.all([
+  const [{ me, email, profile, friendships, friendshipsError }, today] = await Promise.all([
     getSettingsData(),
     localToday(),
   ]);
   return (
     <>
-      <div className="eyebrow">Personalization &amp; sharing</div>
+      <div className="eyebrow">Personalization &amp; friends</div>
       <h1 className="heading">Settings</h1>
       <p className="subtitle">
-        Your personal library stays yours. Grant Full or Summary-only access to individual people.
+        Your library is private. Only friends who accepted a request can see it, and only to read.
       </p>
 
       <div className="grid2">
@@ -42,55 +42,33 @@ export default async function SettingsPage() {
           </div>
         </section>
         <section className="card">
-          <h2 className="section-title">Invite another reader</h2>
+          <h2 className="section-title">Add a friend</h2>
           <p className="section-sub">
-            Each person signs up for their own account. Share your profile at the access level you
-            choose.
+            Each person signs up for their own account. Friends see each other&apos;s full profile,
+            read-only, once a request is accepted.
           </p>
-          <InviteForms />
+          <FriendCodeForms />
         </section>
       </div>
 
       <div className="grid2 settings-row">
         <section className="card">
-          <h2 className="section-title">People who can see you</h2>
-          <p className="section-sub">Change or revoke each person&apos;s access at any time.</p>
-          {outgoing.length === 0 ? (
-            <p className="notice">You have not shared your profile yet.</p>
-          ) : (
-            outgoing.map((s) => (
-              <ShareLevel
-                key={s.viewer_id}
-                viewerId={s.viewer_id}
-                name={s.name}
-                level={s.access_level}
-              />
-            ))
-          )}
-          <p className="tiny">
-            Revoking removes their future access; it cannot erase screenshots or exports they saved.
-          </p>
-        </section>
-        <section className="card">
-          <h2 className="section-title">Profiles shared with you</h2>
+          <h2 className="section-title">Friends and requests</h2>
           <p className="section-sub">
-            Read-only access; you can never edit someone else&apos;s data.
+            Accept or decline requests, and unfriend or block anyone at any time.
           </p>
-          {incoming.length === 0 ? (
-            <p className="notice">No one has shared a profile with you yet.</p>
+          {friendshipsError ? (
+            <p className="notice error">
+              Your friends couldn&apos;t be loaded. Refresh to try again.
+            </p>
+          ) : friendships.length === 0 ? (
+            <p className="notice">No friends or requests yet.</p>
           ) : (
-            incoming.map((s) => (
-              <div key={s.owner_id} className="session-breakdown">
-                <strong>{s.name}</strong>{" "}
-                <span className="status-pill">
-                  {s.access_level === "full" ? "Full library" : "Summary only"}
-                </span>
-              </div>
-            ))
+            friendships.map((row) => <FriendRelationship key={row.other_id} row={row} me={me} />)
           )}
           <p className="tiny">
-            Only Full access includes book titles, ratings, activity logs and bookshelf
-            arrangements. Summary-only shows aggregate totals without raw records.
+            Unfriending or blocking ends access immediately, but can&apos;t erase screenshots or
+            exports already saved.
           </p>
         </section>
       </div>

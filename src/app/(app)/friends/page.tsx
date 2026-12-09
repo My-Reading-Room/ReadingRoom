@@ -27,7 +27,7 @@ export default async function FriendsPage({ searchParams }: PageProps<"/friends"
   const today = await localToday();
   const thisYear = Number(today.slice(0, 4));
   const view = one(params.view) === "compare" ? "compare" : "activity";
-  const data = await getFriendsData(thisYear);
+  const data = await getFriendsData();
 
   const toggle = (
     <div className="segmented friends-view-toggle" role="group" aria-label="Friends sections">
@@ -53,7 +53,7 @@ export default async function FriendsPage({ searchParams }: PageProps<"/friends"
     const limit = Math.min(600, Math.max(30, Math.floor(Number(one(params.limit)) || 30)));
     const feed = friendActivityFeed({
       viewerId: data.me,
-      shares: data.shares,
+      acceptedFriendIds: data.friendIds,
       profiles: data.profiles,
       books: data.books,
       sessions: data.sessions,
@@ -76,14 +76,8 @@ export default async function FriendsPage({ searchParams }: PageProps<"/friends"
     );
   }
 
-  const friends = [
-    ...new Map(
-      data.incoming
-        .filter((s) => ["full", "summary"].includes(s.access_level))
-        .map((s) => [s.owner_id, s]),
-    ).values(),
-  ];
-  const nameOf = (id: string) => data.profiles.find((p) => p.id === id)?.display_name || "Reader";
+  const friends = data.friends;
+  const nameOf = (id: string) => friends.find((f) => f.other_id === id)?.display_name || "Reader";
   if (!friends.length) {
     return (
       <>
@@ -92,18 +86,17 @@ export default async function FriendsPage({ searchParams }: PageProps<"/friends"
         <h1 className="heading">Compare friends</h1>
         <p className="subtitle">Compare what you read, how you read, and your reading habits.</p>
         <div className="card feed-empty">
-          <strong>No shared profiles yet</strong>
+          <strong>No friends yet</strong>
           <p>
-            Ask a friend to share their profile with you in Settings, then compare your reading
-            here.
+            Exchange friend codes in <Link href="/settings">Settings</Link>. Once a request is
+            accepted, you can compare your reading here.
           </p>
         </div>
       </>
     );
   }
   const friendId =
-    friends.find((s) => s.owner_id === one(params.friend))?.owner_id ?? friends[0].owner_id;
-  const access = friends.find((s) => s.owner_id === friendId)?.access_level;
+    friends.find((f) => f.other_id === one(params.friend))?.other_id ?? friends[0].other_id;
   const periodKind = PERIODS.find((p) => p === one(params.period)) ?? "year";
   const yearParam = Math.floor(Number(one(params.year)));
   const year = yearParam >= thisYear - 6 && yearParam <= thisYear ? yearParam : thisYear;
@@ -111,13 +104,12 @@ export default async function FriendsPage({ searchParams }: PageProps<"/friends"
   const comparison = buildFriendComparison({
     viewerId: data.me,
     friendId,
-    shares: data.shares,
+    acceptedFriendIds: data.friendIds,
     profiles: data.profiles,
     books: data.books,
     sessions: data.sessions,
     goals: data.goals,
     goalHistory: data.goalHistory,
-    summaries: data.summaries,
     period: {
       mode: periodKind,
       start: spec.start,
@@ -155,38 +147,34 @@ export default async function FriendsPage({ searchParams }: PageProps<"/friends"
           <SelectNav
             id="compare-friend"
             value={href({ friend: friendId })}
-            options={friends.map((s) => ({
-              href: href({ friend: s.owner_id }),
-              text: `${nameOf(s.owner_id)} · ${s.access_level === "full" ? "Full access" : "Summary only"}`,
+            options={friends.map((f) => ({
+              href: href({ friend: f.other_id }),
+              text: nameOf(f.other_id),
             }))}
           />
         </div>
         <div className="formfield">
           <label>Time period</label>
-          {access === "summary" ? (
-            <p className="tiny">Current-year summary only (no dated activity is shared).</p>
-          ) : (
-            <div className="segmented compare-period-toggle">
-              {(
-                [
-                  ["week", "This week"],
-                  ["month", "This month"],
-                  ["year", "This year"],
-                ] as const
-              ).map(([id, label]) => (
-                <Link
-                  key={id}
-                  href={href({ period: id })}
-                  className={`seg-btn ${periodKind === id ? "active" : ""}`}
-                  scroll={false}
-                >
-                  {label}
-                </Link>
-              ))}
-            </div>
-          )}
+          <div className="segmented compare-period-toggle">
+            {(
+              [
+                ["week", "This week"],
+                ["month", "This month"],
+                ["year", "This year"],
+              ] as const
+            ).map(([id, label]) => (
+              <Link
+                key={id}
+                href={href({ period: id })}
+                className={`seg-btn ${periodKind === id ? "active" : ""}`}
+                scroll={false}
+              >
+                {label}
+              </Link>
+            ))}
+          </div>
         </div>
-        {access === "full" && periodKind === "year" && (
+        {periodKind === "year" && (
           <div className="formfield">
             <label htmlFor="compare-year">Year</label>
             <SelectNav
@@ -209,9 +197,7 @@ export default async function FriendsPage({ searchParams }: PageProps<"/friends"
           <i className="compare-person friend" />
           {friendName}
         </span>
-        <span className="compare-access">
-          {access === "full" ? "Full comparison" : "Summary-only access"}
-        </span>
+        <span className="compare-access">Friend</span>
         <Link className="btn sm" href={`/friends/${friendId}`}>
           Open {friendName}&apos;s profile →
         </Link>

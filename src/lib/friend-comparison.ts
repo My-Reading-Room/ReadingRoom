@@ -1,6 +1,6 @@
 /** Side-by-side, permission-scoped Insights for two readers.
- * Full-profile shares only: the caller must not expose detailed rows under
- * Summary-only. The Supabase RLS policy independently enforces this boundary.
+ * Accepted friends only; the Supabase RLS policies independently enforce the
+ * same boundary.
  * Metrics reuse the same pure calculations as the owner's Insights screen.
  */
 import {
@@ -33,9 +33,7 @@ import type {
   GoalInput,
   IsoDate,
   ProfileInput,
-  ProfileSummary,
   SessionInput,
-  ShareInput,
 } from "./types";
 
 export type ComparisonPeriod = {
@@ -337,12 +335,6 @@ function interests(a: OwnerMetrics, b: OwnerMetrics) {
 export type FriendComparison =
   | { access: "none" }
   | {
-      access: "summary";
-      friend: ProfileInput;
-      own: Partial<ProfileSummary> | null;
-      other: Partial<ProfileSummary> | null;
-    }
-  | {
       access: "full";
       friend: ProfileInput;
       mine: OwnerMetrics;
@@ -357,35 +349,26 @@ export type FriendComparison =
 export function buildFriendComparison({
   viewerId,
   friendId,
-  shares = [],
+  acceptedFriendIds = [],
   profiles = [],
   books = [],
   sessions = [],
   goals = [],
   goalHistory = [],
-  summaries = [],
   period,
 }: Dataset & {
   viewerId?: string | null;
   friendId?: string | null;
-  shares?: ShareInput[];
-  summaries?: Partial<ProfileSummary>[];
+  /** Readers with an accepted friendship with the viewer (my_friendships). */
+  acceptedFriendIds?: string[];
   period?: ComparisonPeriod;
 } = {}): FriendComparison {
   if (!viewerId || !friendId || viewerId === friendId) return { access: "none" };
-  const share = shares.find((sh) => sh.owner_id === friendId && sh.viewer_id === viewerId);
-  if (!share || !["full", "summary"].includes(share.access_level as string))
-    return { access: "none" };
+  if (!acceptedFriendIds.includes(friendId)) return { access: "none" };
   const friend = profiles.find((p) => p.id === friendId) || {
     id: friendId,
     display_name: "Reader",
   };
-  if (share.access_level === "summary") {
-    const own = summaries.find((s) => s.owner_id === viewerId),
-      other = summaries.find((s) => s.owner_id === friendId);
-    // Nothing from books or sessions is even inspected in this branch.
-    return { access: "summary", friend, own: own || null, other: other || null };
-  }
   if (!period || !period.start || !period.end || !period.today) {
     throw new Error("Comparison requires a calendar period");
   }

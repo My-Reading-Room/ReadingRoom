@@ -55,54 +55,59 @@ export async function saveTrackingStart(
   };
 }
 
-const level = z.enum(["full", "summary"]);
-
-export async function createInvite(
-  _prev: SettingsState,
-  formData: FormData,
-): Promise<SettingsState> {
-  const parsed = level.safeParse(formData.get("level"));
-  if (!parsed.success) return { error: "Choose a valid share level." };
+/** A one-use, seven-day code. Redeeming it sends a request; it never grants access. */
+export async function createFriendCode(): Promise<SettingsState> {
   const { supabase } = await requireUser();
-  const { data, error } = await supabase.rpc("create_profile_share_invite", {
-    p_level: parsed.data,
-  });
-  if (error || !data) return { error: "Could not create an invitation." };
-  return { message: "One-use sharing code generated. It is valid for 7 days.", code: data };
+  const { data, error } = await supabase.rpc("create_friend_invite");
+  if (error || !data) return { error: "Could not create a friend code. Try again later." };
+  return { message: "Friend code created. It works once, for 7 days.", code: data };
 }
 
 /**
- * Redeem someone's invite code. Rate-limited per reader (#7) so codes can't be
- * guessed by brute force; the database also rejects expired and used codes.
+ * Send a friend request with someone's code. Rate-limited per reader (#7);
+ * codes are also 122 random bits, single-use and expire.
  */
-export async function redeemInvite(
+export async function redeemFriendCode(
   _prev: SettingsState,
   formData: FormData,
 ): Promise<SettingsState> {
   const code = String(formData.get("code") ?? "").trim();
-  if (!code || code.length > 64) return { error: "Enter a share code." };
+  if (!/^[a-fA-F0-9]{32}$/.test(code)) return { error: "Enter a valid friend code." };
   const { supabase, claims } = await requireUser();
-  const limited = rateLimit(`redeem-invite:${claims.sub}`, { limit: 10, windowMs: 15 * 60_000 });
+  const limited = rateLimit(`request-friend:${claims.sub}`, { limit: 10, windowMs: 15 * 60_000 });
   if (!limited.ok)
     return {
       error: `Too many attempts. Try again in ${Math.ceil(limited.retryAfterSeconds / 60)} minutes.`,
     };
-  const { error } = await supabase.rpc("redeem_profile_share_invite", { p_code: code });
-  if (error) return { error: error.message || "That code didn't work." };
+  const { error } = await supabase.rpc("request_friendship", { p_code: code });
+  // One message for every failure, so a code's state isn't revealed.
+  if (error) return { error: "That code didn't work. It may be expired, used, or unavailable." };
   revalidatePath("/settings");
-  return { message: "Shared profile linked. If you want mutual access, invite them back." };
+  return { message: "Friend request sent. You'll see each other once they accept." };
 }
 
-export async function setShareLevel(viewerId: string, value: string): Promise<SettingsState> {
-  const viewer = z.guid().safeParse(viewerId);
-  const parsed = z.enum(["full", "summary", "none"]).safeParse(value);
-  if (!viewer.success || !parsed.success) return { error: "Choose a valid access level." };
+const FRIEND_ACTIONS = ["accept", "decline", "cancel", "unfriend", "block", "unblock"] as const;
+
+export async function changeFriendship(otherId: string, action: string): Promise<SettingsState> {
+  const other = z.guid().safeParse(otherId);
+  const parsed = z.enum(FRIEND_ACTIONS).safeParse(action);
+  if (!other.success || !parsed.success) return { error: "Choose a valid action." };
   const { supabase } = await requireUser();
-  const { error } = await supabase.rpc("set_profile_share_level", {
-    p_viewer: viewer.data,
-    p_level: parsed.data,
+  const { error } = await supabase.rpc("friendship_action", {
+    p_other: other.data,
+    p_action: parsed.data,
   });
-  if (error) return { error: "Could not change access." };
+  if (error) return { error: "Could not update this friendship. Refresh and try again." };
   revalidatePath("/settings");
-  return { message: parsed.data === "none" ? "Access revoked." : "Access level updated." };
+  revalidatePath("/friends");
+  return {
+    message: {
+      accept: "Request accepted. You can now see each other's profiles.",
+      decline: "Request declined.",
+      cancel: "Request cancelled.",
+      unfriend: "Unfriended. Neither of you can see the other's profile now.",
+      block: "Blocked. They can't see your profile or send you requests.",
+      unblock: "Unblocked.",
+    }[parsed.data],
+  };
 }
