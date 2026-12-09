@@ -60,37 +60,36 @@ export async function saveSession(
   });
   if ("error" in plan) return { error: plan.error };
 
-  const { error } = await supabase
-    .from("reading_sessions")
-    // The database records the book's edition itself; edition_id here only satisfies the type.
-    .insert({ ...plan.session, user_id: userId, edition_id: book.edition_id });
-  // The database also validates page positions (validate_reading_session).
-  if (error) return { error: error.message || "Could not save the session." };
-
-  const { error: bookError } = await supabase
-    .from("user_books")
-    .update(plan.book)
-    .eq("id", book.id)
-    .eq("user_id", userId);
+  // One transaction: the session, the book's progress and its checkpoint. It is
+  // refused if the book changed since `book` was read (another tab, say).
+  const { data: saved, error } = await supabase.rpc("save_reading_session", {
+    p_book_id: book.id,
+    p_expected_updated_at: book.updated_at,
+    p_session: plan.session,
+    p_current_page: plan.book.current_page,
+    p_status: plan.book.status,
+    // The generated type marks every argument required; SQL accepts NULL here.
+    p_started_on: plan.book.started_on as string,
+  });
+  if (error?.code === "40001")
+    return { error: "This book changed in another tab. Reload and log the session again." };
+  if (error || !saved) return { error: error?.message || "Could not save the session." };
   revalidatePath("/log");
   revalidatePath(`/books/${book.id}`);
   revalidatePath("/library");
-  if (bookError)
-    return { error: "The session was saved, but the book's progress could not be updated." };
   return { message: plan.summary };
 }
 
 export async function deleteSession(sessionId: string): Promise<LogActionState> {
   if (!z.guid().safeParse(sessionId).success) return { error: "Unknown session." };
-  const { supabase, claims } = await requireUser();
-  const { data, error } = await supabase
-    .from("reading_sessions")
-    .delete()
-    .eq("id", sessionId)
-    .eq("user_id", claims.sub)
-    .select("user_book_id");
-  if (error || !data?.length) return { error: "Could not delete the session." };
+  const { supabase } = await requireUser();
+  // Also puts the book's page back if this session set it (reading_progress_checkpoints).
+  const { data: bookId, error } = await supabase.rpc("delete_reading_session", {
+    p_session_id: sessionId,
+  });
+  if (error || !bookId) return { error: "Could not delete the session." };
   revalidatePath("/log");
-  revalidatePath(`/books/${data[0].user_book_id}`);
-  return { message: "Reading session deleted. Review book progress if needed." };
+  revalidatePath(`/books/${bookId}`);
+  revalidatePath("/library");
+  return { message: "Reading session deleted." };
 }

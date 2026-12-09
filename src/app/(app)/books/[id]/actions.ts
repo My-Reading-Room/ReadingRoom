@@ -218,31 +218,28 @@ export async function saveReadHistory(
   });
   if ("error" in plan) return { error: plan.error };
 
-  if (!assignmentOnly) {
-    const { error } = await saveBookChanges(
-      owned.supabase,
-      owned.userId,
-      owned.book,
-      pick(plan.book as UserBook),
-    );
-    if (error) return { error: "Could not save reading history." };
-  }
-  let moved = 0;
-  for (const move of plan.corrections) {
-    // Only the pass number changes; time, pages, mode, notes and dates stay as logged.
-    const { error } = await owned.supabase
-      .from("reading_sessions")
-      .update({ read_number: move.to })
-      .eq("id", move.session.id)
-      .eq("user_id", owned.userId);
-    if (error) {
-      revalidatePath(`/books/${owned.book.id}`);
-      return {
-        error: `Reading history saved but only ${moved} of ${plan.corrections.length} session moves completed. Use "Recheck saved session assignments" to retry.`,
-      };
-    }
-    moved++;
-  }
+  // Passes and session moves are saved together, or not at all.
+  const book = plan.book as UserBook;
+  const { data: moved, error } = await owned.supabase.rpc("save_read_history_atomic", {
+    p_book_id: owned.book.id,
+    p_expected_updated_at: owned.book.updated_at,
+    p_updates: assignmentOnly
+      ? {}
+      : {
+          status: book.status,
+          started_on: book.started_on,
+          finished_on: book.finished_on,
+          read_history: book.read_history,
+        },
+    p_moves: plan.corrections.map((move) => ({
+      session_id: move.session.id,
+      from: move.from,
+      to: move.to,
+    })),
+  });
+  if (error?.code === "40001")
+    return { error: "This book changed in another tab. Reload and try again." };
+  if (error || moved == null) return { error: "Could not save reading history." };
   revalidatePath(`/books/${owned.book.id}`);
   revalidatePath("/library");
   const verb = assignmentOnly ? "checked" : "saved";
