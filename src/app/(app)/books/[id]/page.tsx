@@ -8,7 +8,6 @@ import { seriesMetadata } from "@/lib/series-insights";
 
 import { BookActions } from "./BookActions";
 import { BookEditForm } from "./BookEditForm";
-import { ChaptersTab } from "./ChaptersTab";
 import { MetadataLookupCard } from "./MetadataLookupCard";
 import { SeriesLookupCard } from "./SeriesLookupCard";
 import { ReadHistoryCard, ReadingDaysCard, SpeedCard } from "./BookInsights";
@@ -25,11 +24,11 @@ export async function generateMetadata({ params }: PageProps<"/books/[id]">): Pr
 const formatMinutes = (minutes: number) =>
   minutes >= 60 ? `${Math.floor(minutes / 60)}h ${minutes % 60}m` : `${minutes}m`;
 
-const TABS = ["details", "chapters", "history"] as const;
+const TABS = ["details", "history"] as const;
 type Tab = (typeof TABS)[number];
 
 export default async function BookPage({ params, searchParams }: PageProps<"/books/[id]">) {
-  const { book, editable, sessions, chapters } = await getBookDetail((await params).id);
+  const { book, editable, sessions } = await getBookDetail((await params).id);
   const requested = (await searchParams).tab;
   const tab: Tab = TABS.includes(requested as Tab) ? (requested as Tab) : "details";
   const passCount = readingPasses(book).length;
@@ -92,18 +91,12 @@ export default async function BookPage({ params, searchParams }: PageProps<"/boo
             replace
             scroll={false}
           >
-            {id === "details"
-              ? "Book details"
-              : id === "chapters"
-                ? `Exact chapters (${chapters.length})`
-                : `Read history (${passCount})`}
+            {id === "details" ? "Book details" : `Read history (${passCount})`}
           </Link>
         ))}
       </nav>
 
-      {tab === "chapters" ? (
-        <ChaptersTab book={book} chapters={chapters} editable={editable} />
-      ) : tab === "history" ? (
+      {tab === "history" ? (
         <>
           {passMetrics.length > 1 && (
             <div className="card soft reread-section">

@@ -34,7 +34,7 @@ export function buildCsp(
     "style-src": ["'self'", isDev ? "'unsafe-inline'" : `'nonce-${nonce}'`],
     // React style={{...}} attributes. These cannot run script; tags still need the nonce.
     "style-src-attr": ["'unsafe-inline'"],
-    "img-src": ["'self'", "data:", "blob:", ...COVER_HOSTS, ...COVER_REDIRECT_HOSTS],
+    "img-src": ["'self'", "data:", ...COVER_HOSTS, ...COVER_REDIRECT_HOSTS],
     "font-src": ["'self'"],
     "connect-src": ["'self'", supabase.origin, supabaseWs],
     "object-src": ["'none'"],
@@ -43,7 +43,7 @@ export function buildCsp(
     "frame-ancestors": ["'none'"],
     "frame-src": ["'none'"],
     "manifest-src": ["'self'"],
-    "worker-src": ["'self'", "blob:"],
+    "worker-src": ["'self'"],
   };
   const policy = Object.entries(directives).map(([name, values]) => `${name} ${values.join(" ")}`);
   if (!isDev) policy.push("upgrade-insecure-requests");

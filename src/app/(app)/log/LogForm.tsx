@@ -1,6 +1,5 @@
 "use client";
 
-import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
 
@@ -10,7 +9,6 @@ import { START_SOURCE_LABELS, useSessionLogForm } from "@/hooks/useSessionLogFor
 import { ACTIVITY_LABELS, statusText } from "@/lib/book-display";
 import { sessionBookChoices } from "@/lib/session-book-picker";
 import { suggestedLocalSessionTime } from "@/lib/session-start-suggestion";
-import type { ChapterBound } from "@/lib/session-log";
 import type { LogBook, LogSession } from "@/data/log";
 
 import { saveSession, type LogActionState } from "./actions";
@@ -20,12 +18,11 @@ type Props = {
   books: LogBook[];
   selected: LogBook | null;
   bookSessions: LogSession[];
-  chapters: (ChapterBound & { chapter_label: string | null })[];
   date: string;
   today: string;
 };
 
-export function LogForm({ userId, books, selected, bookSessions, chapters, date, today }: Props) {
+export function LogForm({ userId, books, selected, bookSessions, date, today }: Props) {
   const router = useRouter();
   const pathname = usePathname();
   const params = useSearchParams();
@@ -35,7 +32,7 @@ export function LogForm({ userId, books, selected, bookSessions, chapters, date,
   const [query, setQuery] = useState("");
   const [startOverride, setStartOverride] = useState(false);
   const clock = useReadingClock(userId);
-  const form = useSessionLogForm(selected, bookSessions, chapters, date);
+  const form = useSessionLogForm(selected, bookSessions, date);
   const save = useActionForm<LogActionState>(saveSession, {});
   const { values, set } = form;
 
@@ -198,7 +195,6 @@ export function LogForm({ userId, books, selected, bookSessions, chapters, date,
                         ? "Enter the print-equivalent page reached"
                         : "Enter the page you stopped on",
                     ],
-                    ["chapters", "Time + Chapters", "Exact edition mapping only"],
                     ...(audio
                       ? [["audio_position", "Time + Audio Position", "Track audiobook timestamps"]]
                       : []),
@@ -321,20 +317,6 @@ export function LogForm({ userId, books, selected, bookSessions, chapters, date,
                     )}
                   </div>
                 )}
-                {values.method === "chapters" && (
-                  <div className="formfield">
-                    <label>
-                      {values.mode === "audiobook"
-                        ? "Exact page-equivalents from chapters"
-                        : "Exact pages from chapters"}
-                    </label>
-                    <div className="input readout">
-                      {form.chapterPages === null
-                        ? "Mapping required"
-                        : `${form.chapterPages} pages`}
-                    </div>
-                  </div>
-                )}
                 {values.method === "audio_position" && (
                   <div className="formfield">
                     <label>Audiobook progress</label>
@@ -342,45 +324,6 @@ export function LogForm({ userId, books, selected, bookSessions, chapters, date,
                   </div>
                 )}
               </div>
-
-              {values.method === "chapters" && (
-                <>
-                  <div className="formgrid">
-                    {(["chapterFrom", "chapterTo"] as const).map((key) => (
-                      <div key={key} className="formfield">
-                        <label htmlFor={`log-${key}`}>
-                          {key === "chapterFrom" ? "From chapter" : "Through chapter"}
-                        </label>
-                        <select
-                          id={`log-${key}`}
-                          className="select"
-                          value={values[key] || String(chapters[0]?.chapter_number ?? "")}
-                          onChange={(e) => set(key, e.target.value)}
-                        >
-                          {chapters.map((c) => (
-                            <option key={c.chapter_number} value={c.chapter_number}>
-                              {c.chapter_label || `Chapter ${c.chapter_number}`}
-                            </option>
-                          ))}
-                        </select>
-                      </div>
-                    ))}
-                  </div>
-                  <div className={`notice ${form.chapterPages === null ? "warn" : ""}`}>
-                    {chapters.length
-                      ? `${chapters.length} mapped chapters for this edition. ${
-                          form.chapterPages === null
-                            ? "The selected range has gaps or is incomplete."
-                            : `This range equals ${form.chapterPages} exact pages.`
-                        }`
-                      : "No exact chapter boundaries have been entered for this edition."}{" "}
-                    No chapters are averaged or estimated.{" "}
-                    <Link href={`/books/${selected.id}?tab=chapters`}>
-                      Manage exact chapter boundaries
-                    </Link>
-                  </div>
-                </>
-              )}
 
               {values.method === "audio_position" && (
                 <div className="formgrid">

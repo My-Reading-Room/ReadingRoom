@@ -20,10 +20,8 @@ export async function proxy(request: NextRequest) {
 export const config = {
   matcher: [
     // Everything except static assets and image optimization.
-    // tesseract/ is the self-hosted OCR worker, its WebAssembly and language data:
-    // static files that must not inherit the page CSP (it would block WebAssembly).
     // sw.js, offline.html and the manifest are public static files with their
     // own headers (next.config.ts); a signed-out redirect would break them.
-    "/((?!_next/static|_next/image|tesseract/|sw\\.js$|offline\\.html$|manifest\\.webmanifest$|favicon.ico|icon.svg|icon-192.png|icon-512.png|.*\\.(?:svg|png|jpg|jpeg|gif|webp|ico)$).*)",
+    "/((?!_next/static|_next/image|sw\\.js$|offline\\.html$|manifest\\.webmanifest$|favicon.ico|icon.svg|icon-192.png|icon-512.png|.*\\.(?:svg|png|jpg|jpeg|gif|webp|ico)$).*)",
   ],
 };

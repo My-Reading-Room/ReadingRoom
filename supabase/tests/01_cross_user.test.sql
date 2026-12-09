@@ -2,7 +2,7 @@
 -- Two throwaway readers are created inside this transaction and rolled back.
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(23);
+select plan(20);
 
 -- Act as a signed-in reader, the way PostgREST does for a request. Call it
 -- after `reset role` (as a new request would): new functions aren't
@@ -22,8 +22,6 @@ insert into public.user_books (id, user_id, title, page_count, notes)
 values ('aaaaaaaa-1111-4000-8000-000000000001', 'aaaaaaaa-0000-4000-8000-000000000001', 'A private book', 300, 'private note');
 insert into public.reading_sessions (user_id, user_book_id, duration_minutes, log_type, session_date)
 values ('aaaaaaaa-0000-4000-8000-000000000001', 'aaaaaaaa-1111-4000-8000-000000000001', 30, 'pages', current_date);
-insert into public.chapter_boundaries (user_id, user_book_id, chapter_number, start_page, end_page)
-values ('aaaaaaaa-0000-4000-8000-000000000001', 'aaaaaaaa-1111-4000-8000-000000000001', 1, 1, 20);
 insert into public.reading_goals (user_id, year) values ('aaaaaaaa-0000-4000-8000-000000000001', 2026);
 insert into public.reading_goal_history (user_id, effective_date, target_minutes)
 values ('aaaaaaaa-0000-4000-8000-000000000001', current_date, 30);
@@ -36,7 +34,6 @@ select pg_temp.sign_in('bbbbbbbb-0000-4000-8000-000000000002');
 
 select is_empty($$ select 1 from public.user_books where user_id = 'aaaaaaaa-0000-4000-8000-000000000001' $$, 'B cannot see A''s books');
 select is_empty($$ select 1 from public.reading_sessions where user_id = 'aaaaaaaa-0000-4000-8000-000000000001' $$, 'B cannot see A''s sessions');
-select is_empty($$ select 1 from public.chapter_boundaries where user_id = 'aaaaaaaa-0000-4000-8000-000000000001' $$, 'B cannot see A''s chapter maps');
 select is_empty($$ select 1 from public.reading_goals where user_id = 'aaaaaaaa-0000-4000-8000-000000000001' $$, 'B cannot see A''s goals');
 select is_empty($$ select 1 from public.reading_goal_history where user_id = 'aaaaaaaa-0000-4000-8000-000000000001' $$, 'B cannot see A''s goal history');
 select is_empty($$ select 1 from public.shelf_settings where user_id = 'aaaaaaaa-0000-4000-8000-000000000001' $$, 'B cannot see A''s bookshelf settings');
@@ -44,11 +41,10 @@ select is_empty($$ select 1 from public.shelf_settings where user_id = 'aaaaaaaa
 -- Writing rows that claim to be A's.
 select throws_ok($$ insert into public.user_books (user_id, title) values ('aaaaaaaa-0000-4000-8000-000000000001', 'planted') $$, '42501', null, 'B cannot plant a book in A''s library');
 select throws_ok($$ insert into public.reading_sessions (user_id, user_book_id, duration_minutes, log_type) values ('aaaaaaaa-0000-4000-8000-000000000001', 'aaaaaaaa-1111-4000-8000-000000000001', 10, 'pages') $$, '42501', null, 'B cannot log a session as A');
-select throws_ok($$ insert into public.chapter_boundaries (user_id, user_book_id, chapter_number, start_page, end_page) values ('aaaaaaaa-0000-4000-8000-000000000001', 'aaaaaaaa-1111-4000-8000-000000000001', 2, 21, 40) $$, '42501', null, 'B cannot add chapters to A''s book');
 select throws_ok($$ insert into public.reading_goals (user_id, year) values ('aaaaaaaa-0000-4000-8000-000000000001', 2027) $$, '42501', null, 'B cannot set A''s goals');
 select throws_ok($$ insert into public.shelf_settings (user_id) values ('aaaaaaaa-0000-4000-8000-000000000001') $$, '42501', null, 'B cannot create A''s bookshelf settings');
 
--- Rows owned by B that point at A's book are refused by the session/chapter triggers.
+-- Rows owned by B that point at A's book are refused by the session trigger.
 select throws_ok($$ insert into public.reading_sessions (user_id, user_book_id, duration_minutes, log_type) values ('bbbbbbbb-0000-4000-8000-000000000002', 'aaaaaaaa-1111-4000-8000-000000000001', 10, 'pages') $$, null, null, 'B cannot attach their own session to A''s book');
 
 -- Updates and deletes silently match nothing.
@@ -56,7 +52,6 @@ update public.user_books set title = 'hijacked', notes = 'hijacked' where id = '
 update public.profiles set display_name = 'hijacked' where id = 'aaaaaaaa-0000-4000-8000-000000000001';
 update public.reading_sessions set duration_minutes = 999 where user_id = 'aaaaaaaa-0000-4000-8000-000000000001';
 delete from public.reading_sessions where user_id = 'aaaaaaaa-0000-4000-8000-000000000001';
-delete from public.chapter_boundaries where user_id = 'aaaaaaaa-0000-4000-8000-000000000001';
 delete from public.user_books where id = 'aaaaaaaa-1111-4000-8000-000000000001';
 -- Moving their own row to A is refused by the update policy's check.
 insert into public.user_books (id, user_id, title) values ('bbbbbbbb-1111-4000-8000-000000000002', 'bbbbbbbb-0000-4000-8000-000000000002', 'B''s book');
@@ -68,7 +63,6 @@ select is((select title from public.user_books where id = 'aaaaaaaa-1111-4000-80
 select is((select notes from public.user_books where id = 'aaaaaaaa-1111-4000-8000-000000000001'), 'private note', 'A''s notes unchanged');
 select is((select display_name from public.profiles where id = 'aaaaaaaa-0000-4000-8000-000000000001'), 'Reader A', 'A''s display name unchanged');
 select is((select duration_minutes from public.reading_sessions where user_id = 'aaaaaaaa-0000-4000-8000-000000000001'), 30, 'A''s session unchanged and not deleted');
-select is((select count(*) from public.chapter_boundaries where user_id = 'aaaaaaaa-0000-4000-8000-000000000001'), 1::bigint, 'A''s chapter map not deleted');
 select is((select count(*) from public.user_books where user_id = 'aaaaaaaa-0000-4000-8000-000000000001'), 1::bigint, 'nothing was planted in or deleted from A''s library');
 
 -- Profiles: a stranger sees only their own profile row.

@@ -1,7 +1,6 @@
 import "server-only";
 
 import { sessionBookChoices } from "@/lib/session-book-picker";
-import type { ChapterBound } from "@/lib/session-log";
 import type { IsoDate, ReadingSession, UserBook } from "@/lib/types";
 import { requireUser } from "@/utils/supabase/server";
 
@@ -10,7 +9,7 @@ import { fetchAllRows } from "./fetch-all";
 export const LOG_BOOK_COLUMNS =
   "id,title,author,status,page_count,current_page,read_history,started_on,finished_on,cover_url";
 export const LOG_SESSION_COLUMNS =
-  "id,user_book_id,session_date,duration_minutes,pages_read,activity_mode,log_type,read_number,start_page,end_page,chapter_from,chapter_to,audio_start_minute,audio_end_minute,start_local_time,created_at";
+  "id,user_book_id,session_date,duration_minutes,pages_read,activity_mode,log_type,read_number,start_page,end_page,audio_start_minute,audio_end_minute,start_local_time,created_at";
 
 export type LogBook = Pick<
   UserBook,
@@ -38,8 +37,6 @@ export type LogSession = Pick<
   | "read_number"
   | "start_page"
   | "end_page"
-  | "chapter_from"
-  | "chapter_to"
   | "audio_start_minute"
   | "audio_end_minute"
   | "start_local_time"
@@ -65,7 +62,7 @@ export async function getLogData(date: IsoDate, bookId: string | null) {
   const selected =
     (bookId ? books.find((b) => b.id === bookId) : sessionBookChoices(books, "reading")[0]) ?? null;
 
-  const [daySessions, bookSessions, chapters] = await Promise.all([
+  const [daySessions, bookSessions] = await Promise.all([
     fetchAllRows((from, to) =>
       supabase
         .from("reading_sessions")
@@ -88,15 +85,6 @@ export async function getLogData(date: IsoDate, bookId: string | null) {
             .overrideTypes<LogSession[], { merge: false }>(),
         )
       : Promise.resolve([] as LogSession[]),
-    selected
-      ? supabase
-          .from("chapter_boundaries")
-          .select("chapter_number,chapter_label,start_page,end_page")
-          .eq("user_book_id", selected.id)
-          .eq("user_id", userId)
-          .order("chapter_number")
-          .then((r) => (r.data ?? []) as (ChapterBound & { chapter_label: string | null })[])
-      : Promise.resolve([]),
   ]);
-  return { userId, books, selected, daySessions, bookSessions, chapters };
+  return { userId, books, selected, daySessions, bookSessions };
 }

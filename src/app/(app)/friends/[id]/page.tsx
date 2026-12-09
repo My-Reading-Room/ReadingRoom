@@ -128,8 +128,8 @@ export default async function FriendProfilePage({
             </div>
           ))}
           <div className="notice">
-            {name} has not shared book titles, individual ratings, reading sessions, chapter maps,
-            Favorites titles, notes, or their bookshelf. To see those, they must grant Full access.
+            {name} has not shared book titles, individual ratings, reading sessions, Favorites
+            titles, notes, or their bookshelf. To see those, they must grant Full access.
           </div>
         </div>
       </>

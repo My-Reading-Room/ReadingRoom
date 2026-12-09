@@ -3,48 +3,6 @@ export type Json = string | number | boolean | null | { [key: string]: Json | un
 export type Database = {
   public: {
     Tables: {
-      chapter_boundaries: {
-        Row: {
-          chapter_label: string | null;
-          chapter_number: number;
-          created_at: string;
-          end_page: number;
-          id: string;
-          start_page: number;
-          user_book_id: string;
-          user_id: string;
-        };
-        ComputedFields: never;
-        Insert: {
-          chapter_label?: string | null;
-          chapter_number: number;
-          created_at?: string;
-          end_page: number;
-          id?: string;
-          start_page: number;
-          user_book_id: string;
-          user_id: string;
-        };
-        Update: {
-          chapter_label?: string | null;
-          chapter_number?: number;
-          created_at?: string;
-          end_page?: number;
-          id?: string;
-          start_page?: number;
-          user_book_id?: string;
-          user_id?: string;
-        };
-        Relationships: [
-          {
-            foreignKeyName: "chapter_boundaries_user_book_id_fkey";
-            columns: ["user_book_id"];
-            isOneToOne: false;
-            referencedRelation: "user_books";
-            referencedColumns: ["id"];
-          },
-        ];
-      };
       circle_members: {
         Row: {
           circle_id: string;
@@ -227,8 +185,6 @@ export type Database = {
           activity_mode: string;
           audio_end_minute: number | null;
           audio_start_minute: number | null;
-          chapter_from: number | null;
-          chapter_to: number | null;
           created_at: string;
           duration_minutes: number;
           end_page: number | null;
@@ -248,8 +204,6 @@ export type Database = {
           activity_mode?: string;
           audio_end_minute?: number | null;
           audio_start_minute?: number | null;
-          chapter_from?: number | null;
-          chapter_to?: number | null;
           created_at?: string;
           duration_minutes: number;
           end_page?: number | null;
@@ -268,8 +222,6 @@ export type Database = {
           activity_mode?: string;
           audio_end_minute?: number | null;
           audio_start_minute?: number | null;
-          chapter_from?: number | null;
-          chapter_to?: number | null;
           created_at?: string;
           duration_minutes?: number;
           end_page?: number | null;
@@ -293,37 +245,6 @@ export type Database = {
             referencedColumns: ["id"];
           },
         ];
-      };
-      shared_chapter_maps: {
-        Row: {
-          chapter_data: NonNullable<Json>;
-          contributor_id: string;
-          created_at: string;
-          id: string;
-          isbn13: string;
-          page_count: number | null;
-          updated_at: string;
-        };
-        ComputedFields: never;
-        Insert: {
-          chapter_data: NonNullable<Json>;
-          contributor_id: string;
-          created_at?: string;
-          id?: string;
-          isbn13: string;
-          page_count?: number | null;
-          updated_at?: string;
-        };
-        Update: {
-          chapter_data?: NonNullable<Json>;
-          contributor_id?: string;
-          created_at?: string;
-          id?: string;
-          isbn13?: string;
-          page_count?: number | null;
-          updated_at?: string;
-        };
-        Relationships: [];
       };
       shelf_settings: {
         Row: {
@@ -478,16 +399,8 @@ export type Database = {
     Functions: {
       can_view_full: { Args: { p_owner: string }; Returns: boolean };
       can_view_profile: { Args: { p_owner: string }; Returns: boolean };
-      chapter_isbn13: { Args: { p_input: string }; Returns: string };
-      create_profile_share_invite: {
-        Args: { p_level: string };
-        Returns: string;
-      };
-      create_reading_circle: {
-        Args: Record<PropertyKey, never>;
-        Returns: string;
-      };
-      get_shared_chapter_maps: { Args: { p_isbn13: string }; Returns: Json };
+      create_profile_share_invite: { Args: { p_level: string }; Returns: string };
+      create_reading_circle: { Args: Record<PropertyKey, never>; Returns: string };
       get_viewable_profile_summaries: {
         Args: { p_year?: number };
         Returns: {
@@ -507,30 +420,10 @@ export type Database = {
       };
       in_reading_circle: { Args: { p_circle_id: string }; Returns: boolean };
       join_reading_circle: { Args: { p_invite_code: string }; Returns: string };
-      publish_chapter_map: {
-        Args: { p_user_book_id: string };
-        Returns: string;
-      };
-      redeem_profile_share_invite: {
-        Args: { p_code: string };
-        Returns: string;
-      };
-      replace_book_chapter_map: {
-        Args: { p_chapters: Json; p_user_book_id: string };
-        Returns: number;
-      };
-      set_profile_share_level: {
-        Args: { p_level: string; p_viewer: string };
-        Returns: undefined;
-      };
-      shares_reading_circle: {
-        Args: { p_other_user_id: string };
-        Returns: boolean;
-      };
-      withdraw_chapter_map: {
-        Args: { p_user_book_id: string };
-        Returns: number;
-      };
+      normalize_isbn13: { Args: { p_input: string }; Returns: string };
+      redeem_profile_share_invite: { Args: { p_code: string }; Returns: string };
+      set_profile_share_level: { Args: { p_level: string; p_viewer: string }; Returns: undefined };
+      shares_reading_circle: { Args: { p_other_user_id: string }; Returns: boolean };
     };
     Enums: {
       [_ in never]: never;
@@ -555,9 +448,7 @@ export type Tables<
     ? keyof (DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Tables"] &
         DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Views"])
     : never) = never,
-> = DefaultSchemaTableNameOrOptions extends {
-  schema: keyof DatabaseWithoutInternals;
-}
+> = DefaultSchemaTableNameOrOptions extends { schema: keyof DatabaseWithoutInternals }
   ? (DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Tables"] &
       DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Views"])[TableName] extends {
       Row: infer R;
@@ -580,9 +471,7 @@ export type TablesInsert<
   }
     ? keyof DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Tables"]
     : never) = never,
-> = DefaultSchemaTableNameOrOptions extends {
-  schema: keyof DatabaseWithoutInternals;
-}
+> = DefaultSchemaTableNameOrOptions extends { schema: keyof DatabaseWithoutInternals }
   ? DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Tables"][TableName] extends {
       Insert: infer I;
     }
@@ -604,9 +493,7 @@ export type TablesUpdate<
   }
     ? keyof DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Tables"]
     : never) = never,
-> = DefaultSchemaTableNameOrOptions extends {
-  schema: keyof DatabaseWithoutInternals;
-}
+> = DefaultSchemaTableNameOrOptions extends { schema: keyof DatabaseWithoutInternals }
   ? DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Tables"][TableName] extends {
       Update: infer U;
     }
@@ -628,9 +515,7 @@ export type Enums<
   }
     ? keyof DatabaseWithoutInternals[DefaultSchemaEnumNameOrOptions["schema"]]["Enums"]
     : never) = never,
-> = DefaultSchemaEnumNameOrOptions extends {
-  schema: keyof DatabaseWithoutInternals;
-}
+> = DefaultSchemaEnumNameOrOptions extends { schema: keyof DatabaseWithoutInternals }
   ? DatabaseWithoutInternals[DefaultSchemaEnumNameOrOptions["schema"]]["Enums"][EnumName]
   : DefaultSchemaEnumNameOrOptions extends keyof DefaultSchema["Enums"]
     ? DefaultSchema["Enums"][DefaultSchemaEnumNameOrOptions]
@@ -644,9 +529,7 @@ export type CompositeTypes<
   }
     ? keyof DatabaseWithoutInternals[PublicCompositeTypeNameOrOptions["schema"]]["CompositeTypes"]
     : never) = never,
-> = PublicCompositeTypeNameOrOptions extends {
-  schema: keyof DatabaseWithoutInternals;
-}
+> = PublicCompositeTypeNameOrOptions extends { schema: keyof DatabaseWithoutInternals }
   ? DatabaseWithoutInternals[PublicCompositeTypeNameOrOptions["schema"]]["CompositeTypes"][CompositeTypeName]
   : PublicCompositeTypeNameOrOptions extends keyof DefaultSchema["CompositeTypes"]
     ? DefaultSchema["CompositeTypes"][PublicCompositeTypeNameOrOptions]

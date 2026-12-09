@@ -1,6 +1,6 @@
 import { describe, expect, test } from "vitest";
 
-import { chapterRangePages, planSessionLog, type SessionLogInput } from "@/lib/session-log";
+import { planSessionLog, type SessionLogInput } from "@/lib/session-log";
 
 const today = "2026-11-20";
 const book = {
@@ -20,18 +20,12 @@ const input = (changes: Partial<SessionLogInput> = {}): SessionLogInput => ({
   startTime: "",
   endingPage: "150",
   startingPage: "",
-  chapterFrom: "",
-  chapterTo: "",
   audioStart: "",
   audioEnd: "",
   ...changes,
 });
-const plan = (
-  changes: Partial<SessionLogInput> = {},
-  b = book,
-  sessions: object[] = [],
-  chapters = [] as never[],
-) => planSessionLog(b, sessions, chapters, input(changes), { today });
+const plan = (changes: Partial<SessionLogInput> = {}, b = book, sessions: object[] = []) =>
+  planSessionLog(b, sessions, input(changes), { today });
 const error = (r: ReturnType<typeof plan>) => ("error" in r ? r.error : null);
 const ok = (r: ReturnType<typeof plan>) => {
   if ("error" in r) throw new Error(r.error);
@@ -80,37 +74,9 @@ describe("time + ending page", () => {
   });
 });
 
-describe("time + chapters", () => {
-  const chapters = [
-    { chapter_number: 1, start_page: 1, end_page: 18 },
-    { chapter_number: 2, start_page: 19, end_page: 40 },
-    { chapter_number: 4, start_page: 61, end_page: 80 },
-  ];
-  test("pages are the exact sum of mapped chapters, and progress jumps to the last chapter's end", () => {
-    const r = ok(
-      plan(
-        { method: "chapters", chapterFrom: "1", chapterTo: "2" },
-        { ...book, current_page: 5 },
-        [],
-        chapters as never,
-      ),
-    );
-    expect(r.session).toMatchObject({
-      pages_read: 40,
-      chapter_from: 1,
-      chapter_to: 2,
-      start_page: null,
-      end_page: null,
-    });
-    expect(r.book.current_page).toBe(40);
-  });
-  test("a range with an unmapped chapter is refused (no estimates)", () => {
-    expect(
-      error(
-        plan({ method: "chapters", chapterFrom: "2", chapterTo: "4" }, book, [], chapters as never),
-      ),
-    ).toMatch(/exact page boundaries/);
-    expect(chapterRangePages(chapters, 2, 4)).toBeNull();
+describe("retired chapter logging", () => {
+  test("a chapter-method log is refused", () => {
+    expect(error(plan({ method: "chapters" }))).toMatch(/valid logging method/);
   });
 });
 
