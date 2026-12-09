@@ -20,4 +20,13 @@ export const serverEnv = {
    * never pass it anywhere else, never prefix it NEXT_PUBLIC_.
    */
   supabaseSecretKey: () => optional(process.env.SUPABASE_SECRET_KEY),
+  /**
+   * Required for password reset (#36). Signs the short-lived proof that a reset
+   * link was opened (src/lib/recovery-proof.ts). At least 32 random characters;
+   * a different value per environment. Null (reset unavailable) if too short.
+   */
+  recoverySigningKey: () => {
+    const key = optional(process.env.AUTH_RECOVERY_SIGNING_KEY);
+    return key && key.length >= 32 ? key : null;
+  },
 };

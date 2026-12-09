@@ -45,8 +45,8 @@ export async function getOwnLibrary(): Promise<LibraryBook[]> {
 }
 
 /**
- * One reader's library: the signed-in reader by default, or someone who shared
- * a full profile with them. Filtering by user_id narrows to that reader's rows;
+ * One reader's library: the signed-in reader by default, or one of their
+ * accepted friends. Filtering by user_id narrows to that reader's rows;
  * RLS independently guarantees nobody else's private rows come back.
  */
 export async function getLibrary(

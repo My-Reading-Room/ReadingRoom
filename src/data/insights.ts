@@ -24,7 +24,7 @@ export type InsightsData = {
 
 /**
  * Everything Insights needs for one reader: the signed-in reader by default, or
- * someone who shared a full profile with them (RLS returns nothing otherwise).
+ * an accepted friend (RLS returns nothing otherwise).
  */
 export async function getInsightsData(ownerId?: string): Promise<InsightsData> {
   const { supabase, claims } = await requireUser();
@@ -54,7 +54,7 @@ export async function getInsightsData(ownerId?: string): Promise<InsightsData> {
   ]);
   const editable = owner === claims.sub;
   return {
-    // Personal notes stay private even under a Full share (legacy never showed them to friends).
+    // Personal notes stay private even from friends (legacy never showed them to friends).
     books: editable ? books : books.map((b) => ({ ...b, notes: "" })),
     sessions,
     goals: goals.data ?? [],
