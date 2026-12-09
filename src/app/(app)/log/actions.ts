@@ -35,7 +35,7 @@ export async function saveSession(
   const userId = claims.sub;
 
   const { data: book } = await supabase
-    .from("user_books")
+    .from("library_books")
     .select("*")
     .eq("id", bookId.data)
     .eq("user_id", userId)
@@ -62,7 +62,8 @@ export async function saveSession(
 
   const { error } = await supabase
     .from("reading_sessions")
-    .insert({ ...plan.session, user_id: userId });
+    // The database records the book's edition itself; edition_id here only satisfies the type.
+    .insert({ ...plan.session, user_id: userId, edition_id: book.edition_id });
   // The database also validates page positions (validate_reading_session).
   if (error) return { error: error.message || "Could not save the session." };
 

@@ -32,7 +32,7 @@ export async function getFriendsData(year: number) {
       .in("id", people)
       .then((r) => r.data ?? []),
     fetchAllRows<UserBook>((from, to) =>
-      supabase.from("user_books").select("*").in("user_id", readers).order("id").range(from, to),
+      supabase.from("library_books").select("*").in("user_id", readers).order("id").range(from, to),
     ),
     fetchAllRows<ReadingSession>((from, to) =>
       supabase

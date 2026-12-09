@@ -1,9 +1,17 @@
+import type { AppDatabase } from "@/types/app-database";
 import type { Database, Tables } from "@/types/database";
 
 /** Local calendar date, YYYY-MM-DD. Never a UTC instant. */
 export type IsoDate = string;
 
-export type UserBook = Tables<"user_books">;
+/**
+ * A reader's book as the app reads it: library_books, where each catalog field
+ * is the reader's override or else the shared edition/work value (#19).
+ * Writes go to user_books (personal fields and *_override columns) instead.
+ */
+export type UserBook = AppDatabase["public"]["Views"]["library_books"]["Row"];
+/** The user_books table itself: personal fields and per-reader overrides. */
+export type UserBookRow = Tables<"user_books">;
 export type ReadingSession = Tables<"reading_sessions">;
 export type Profile = Tables<"profiles">;
 export type ProfileShare = Tables<"profile_shares">;

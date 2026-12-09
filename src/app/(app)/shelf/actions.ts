@@ -18,7 +18,7 @@ export async function moveShelfBook(fromId: string, toId: string): Promise<Shelf
   if (!ids.success) return { error: "Choose a book to move." };
   const { supabase, claims } = await requireUser();
   const { data: books, error } = await supabase
-    .from("user_books")
+    .from("library_books")
     .select("id,title,status,favorite,shelf_order,page_count")
     .eq("user_id", claims.sub);
   if (error || !books) return { error: "Could not load your shelf." };

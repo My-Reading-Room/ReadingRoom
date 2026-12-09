@@ -22,8 +22,11 @@ select is(public.normalize_isbn13('42'), null, 'a too-short value is rejected');
 
 insert into auth.users (instance_id, id, aud, role, email, raw_user_meta_data, created_at, updated_at)
 values ('00000000-0000-0000-0000-000000000000', 'cccccccc-0000-4000-8000-000000000003', 'authenticated', 'authenticated', 'c@test.local', '{"display_name":"Reader C"}', now(), now());
-insert into public.user_books (id, user_id, title, page_count)
-values ('cccccccc-1111-4000-8000-000000000003', 'cccccccc-0000-4000-8000-000000000003', 'A book', 300);
+-- A shared catalog edition for the test books (#19).
+insert into public.works (id, title) values ('eeeeeeee-0000-4000-8000-000000000003', 'Test work');
+insert into public.editions (id, work_id, title, page_count) values ('eeeeeeee-1111-4000-8000-000000000003', 'eeeeeeee-0000-4000-8000-000000000003', 'Test edition', 300);
+insert into public.user_books (id, user_id, edition_id)
+values ('cccccccc-1111-4000-8000-000000000003', 'cccccccc-0000-4000-8000-000000000003', 'eeeeeeee-1111-4000-8000-000000000003');
 
 select throws_ok(
   $$ insert into public.reading_sessions (user_id, user_book_id, duration_minutes, log_type, pages_read, session_date)

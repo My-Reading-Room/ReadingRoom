@@ -31,7 +31,7 @@ export async function getInsightsData(ownerId?: string): Promise<InsightsData> {
   const owner = ownerId ?? claims.sub;
   const [books, sessions, goals, history, profile] = await Promise.all([
     fetchAllRows<UserBook>((from, to) =>
-      supabase.from("user_books").select("*").eq("user_id", owner).order("id").range(from, to),
+      supabase.from("library_books").select("*").eq("user_id", owner).order("id").range(from, to),
     ),
     fetchAllRows<ReadingSession>((from, to) =>
       supabase

@@ -5,7 +5,7 @@ import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { connection } from "next/server";
 
-import type { Database } from "@/types/database";
+import type { AppDatabase } from "@/types/app-database";
 
 import { supabasePublishableKey, supabaseUrl } from "./env";
 
@@ -19,7 +19,7 @@ export async function createClient() {
   await connection();
   const cookieStore = await cookies();
 
-  return createServerClient<Database>(supabaseUrl, supabasePublishableKey, {
+  return createServerClient<AppDatabase>(supabaseUrl, supabasePublishableKey, {
     cookies: {
       getAll() {
         return cookieStore.getAll();

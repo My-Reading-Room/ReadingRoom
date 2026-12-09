@@ -9,6 +9,7 @@ import { planReadHistorySave } from "@/lib/read-history-plan";
 import { beginReread } from "@/lib/reading-history";
 import type { UserBook } from "@/lib/types";
 import { clientToday } from "@/utils/client-date";
+import { saveBook as saveBookChanges } from "@/utils/supabase/book-writes";
 import { requireUser } from "@/utils/supabase/server";
 
 export type BookActionState = { error?: string; message?: string };
@@ -56,7 +57,7 @@ async function ownBook(id: string) {
   if (!parsed.success) return null;
   const { supabase, claims } = await requireUser();
   const { data } = await supabase
-    .from("user_books")
+    .from("library_books")
     .select("*")
     .eq("id", parsed.data)
     .eq("user_id", claims.sub)
@@ -104,12 +105,13 @@ export async function saveBook(
   });
   if ("error" in result) return { error: result.error };
 
-  const { error } = await owned.supabase
-    .from("user_books")
-    .update(pick(result.book))
-    .eq("id", owned.book.id)
-    .eq("user_id", owned.userId);
-  if (error) return { error: "Could not save the book. Try again." };
+  const { error } = await saveBookChanges(
+    owned.supabase,
+    owned.userId,
+    owned.book,
+    pick(result.book),
+  );
+  if (error) return { error };
   revalidatePath(`/books/${owned.book.id}`);
   revalidatePath("/library");
   return { message: "Book details saved." };
@@ -140,11 +142,12 @@ export async function startReread(
     return { error: "Finish this book before beginning another read." };
   }
   const reread = beginReread(owned.book, clientToday(formData.get("today")));
-  const { error } = await owned.supabase
-    .from("user_books")
-    .update(pick(reread as UserBook))
-    .eq("id", owned.book.id)
-    .eq("user_id", owned.userId);
+  const { error } = await saveBookChanges(
+    owned.supabase,
+    owned.userId,
+    owned.book,
+    pick(reread as UserBook),
+  );
   if (error) return { error: "Could not start the reread." };
   revalidatePath(`/books/${owned.book.id}`);
   revalidatePath("/library");
@@ -216,11 +219,12 @@ export async function saveReadHistory(
   if ("error" in plan) return { error: plan.error };
 
   if (!assignmentOnly) {
-    const { error } = await owned.supabase
-      .from("user_books")
-      .update(pick(plan.book as UserBook))
-      .eq("id", owned.book.id)
-      .eq("user_id", owned.userId);
+    const { error } = await saveBookChanges(
+      owned.supabase,
+      owned.userId,
+      owned.book,
+      pick(plan.book as UserBook),
+    );
     if (error) return { error: "Could not save reading history." };
   }
   let moved = 0;

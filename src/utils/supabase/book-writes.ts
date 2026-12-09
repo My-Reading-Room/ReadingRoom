@@ -1,0 +1,112 @@
+import "server-only";
+
+import {
+  catalogIds,
+  hasEditionIds,
+  identityChanged,
+  overridesFor,
+  personalChanges,
+  privateEditionMeta,
+  type CatalogIds,
+  type CatalogValues,
+} from "@/lib/book-write";
+import type { UserBook, UserBookRow } from "@/lib/types";
+
+import {
+  catalogValues,
+  createPrivateEdition,
+  resolveEdition,
+  resolveWorkEdition,
+  type ProviderMeta,
+} from "./catalog";
+import type { createClient } from "./server";
+
+/**
+ * Saving a reader's book after the catalog split (#19). user_books is written
+ * with the reader's own session, so row-level security still decides what they
+ * may change; only the edition lookup goes through the catalog writer.
+ */
+type ReaderClient = Awaited<ReturnType<typeof createClient>>;
+export type BookWriteResult = { error?: string };
+
+const ALREADY_OWNED = "That edition is already in your library.";
+
+/** The edition a desired record belongs on, plus that edition's catalog values. */
+async function editionFor(
+  desired: Partial<UserBook>,
+  provider: ProviderMeta | null,
+): Promise<{ editionId: string; catalog: CatalogValues | undefined }> {
+  const ids = catalogIds(desired);
+  const editionId = hasEditionIds(ids)
+    ? await resolveEdition(ids, provider)
+    : await createPrivateEdition(privateEditionMeta(desired));
+  return { editionId, catalog: (await catalogValues([editionId])).get(editionId) };
+}
+
+/**
+ * Apply `changes` (library_books field names) to one of the reader's books.
+ * Starts from everything the book shows now, so switching editions never drops
+ * a value: whatever differs from the new edition is kept as an override.
+ */
+export async function saveBook(
+  supabase: ReaderClient,
+  userId: string,
+  book: UserBook,
+  changes: Partial<UserBook>,
+): Promise<BookWriteResult> {
+  const desired = { ...book, ...changes };
+  let editionId = book.edition_id;
+  let catalog: CatalogValues | undefined;
+  if (identityChanged(book, desired)) {
+    ({ editionId, catalog } = await editionFor(desired, null));
+  } else {
+    catalog = (await catalogValues([editionId])).get(editionId);
+  }
+  const row: Partial<UserBookRow> = {
+    ...personalChanges(changes),
+    ...overridesFor(desired, catalog ?? {}),
+    ...(editionId !== book.edition_id ? { edition_id: editionId } : {}),
+  };
+  const { error } = await supabase
+    .from("user_books")
+    .update(row)
+    .eq("id", book.id)
+    .eq("user_id", userId);
+  if (error?.code === "23505") return { error: ALREADY_OWNED };
+  return error ? { error: "Could not save the book." } : {};
+}
+
+/** Metadata this server fetched from a provider, and the identifiers it fetched it by. */
+export type ProviderBook = { ids: CatalogIds; meta: ProviderMeta };
+
+/**
+ * Add a book. With `provider` (add from search), the edition comes from the
+ * identifiers the server looked up; otherwise from the book's own identifiers,
+ * or a private edition. The reader's values become overrides where they differ.
+ */
+export async function addBook(
+  supabase: ReaderClient,
+  userId: string,
+  book: Partial<UserBook> & { id: string },
+  provider: ProviderBook | null = null,
+): Promise<BookWriteResult> {
+  let editionId: string;
+  let catalog: CatalogValues | undefined;
+  if (provider && hasEditionIds(provider.ids)) {
+    editionId = await resolveEdition(provider.ids, provider.meta);
+  } else if (provider?.ids.openlibrary_work) {
+    editionId = await resolveWorkEdition(provider.ids.openlibrary_work, provider.meta);
+  } else {
+    ({ editionId, catalog } = await editionFor(book, null));
+  }
+  catalog ??= (await catalogValues([editionId])).get(editionId);
+  const { error } = await supabase.from("user_books").insert({
+    ...personalChanges(book),
+    ...overridesFor(book, catalog ?? {}),
+    id: book.id,
+    user_id: userId,
+    edition_id: editionId,
+  });
+  if (error?.code === "23505") return { error: ALREADY_OWNED };
+  return error ? { error: "Could not add the book. Try again." } : {};
+}
