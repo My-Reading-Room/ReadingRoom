@@ -15,8 +15,11 @@ from (values
   ('aaaaaaaa-0000-4000-8000-000000000001'::uuid, 'a@share.test', 'Owner A'),
   ('bbbbbbbb-0000-4000-8000-000000000002'::uuid, 'b@share.test', 'Viewer B'),
   ('cccccccc-0000-4000-8000-000000000003'::uuid, 'c@share.test', 'Stranger C')) u(id, email, name);
-insert into public.user_books (id, user_id, title, status, finished_on)
-values ('aaaaaaaa-1111-4000-8000-000000000001', 'aaaaaaaa-0000-4000-8000-000000000001', 'A''s book', 'finished', current_date);
+-- A shared catalog edition for the test book (#19).
+insert into public.works (id, title) values ('eeeeeeee-0000-4000-8000-000000000002', 'Test work');
+insert into public.editions (id, work_id, title) values ('eeeeeeee-1111-4000-8000-000000000002', 'eeeeeeee-0000-4000-8000-000000000002', 'Test edition');
+insert into public.user_books (id, user_id, edition_id, title_override, status, finished_on)
+values ('aaaaaaaa-1111-4000-8000-000000000001', 'aaaaaaaa-0000-4000-8000-000000000001', 'eeeeeeee-1111-4000-8000-000000000002', 'A''s book', 'finished', current_date);
 
 -- ---------------------------------------------------------------------------
 -- Summary-only share via a one-use invite.
@@ -63,13 +66,13 @@ select lives_ok($$ select public.set_profile_share_level('bbbbbbbb-0000-4000-800
 reset role;
 select pg_temp.sign_in('bbbbbbbb-0000-4000-8000-000000000002');
 select isnt_empty($$ select 1 from public.user_books where user_id = 'aaaaaaaa-0000-4000-8000-000000000001' $$, 'full viewer can read A''s books');
-update public.user_books set title = 'edited by B' where id = 'aaaaaaaa-1111-4000-8000-000000000001';
+update public.user_books set title_override = 'edited by B' where id = 'aaaaaaaa-1111-4000-8000-000000000001';
 delete from public.user_books where id = 'aaaaaaaa-1111-4000-8000-000000000001';
 select throws_ok($$ insert into public.reading_sessions (user_id, user_book_id, duration_minutes, log_type) values ('aaaaaaaa-0000-4000-8000-000000000001', 'aaaaaaaa-1111-4000-8000-000000000001', 5, 'pages') $$, '42501', null, 'full viewer cannot log sessions for A');
 -- B's set_profile_share_level only ever changes shares B owns.
 select lives_ok($$ select public.set_profile_share_level('aaaaaaaa-0000-4000-8000-000000000001', 'none') $$, 'B calling set_profile_share_level for A touches only B''s own shares');
 reset role;
-select is((select title from public.user_books where id = 'aaaaaaaa-1111-4000-8000-000000000001'), 'A''s book', 'full viewer could not edit or delete A''s book');
+select is((select title_override from public.user_books where id = 'aaaaaaaa-1111-4000-8000-000000000001'), 'A''s book', 'full viewer could not edit or delete A''s book');
 select is((select access_level from public.profile_shares where owner_id = 'aaaaaaaa-0000-4000-8000-000000000001' and viewer_id = 'bbbbbbbb-0000-4000-8000-000000000002'), 'full', 'B could not change A''s share to B');
 
 -- Revoking takes effect immediately.

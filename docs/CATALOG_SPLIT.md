@@ -1,6 +1,6 @@
 # Catalog split: works and editions (#19)
 
-**Status:** design agreed 2026-12-08. No SQL written yet.
+**Status:** design agreed 2026-12-08. Database layer implemented in `20261209000000_catalog_split.sql` and `20261209010000_catalog_writer.sql`; app changes in progress.
 **Scope:** the incremental option agreed on 2026-12-08. Shared `works` and `editions`, `external_ids`, `user_books.edition_id`, and a compatibility view. Re-reads and goal counting are unchanged.
 **Order:**
 
@@ -33,13 +33,13 @@ The numbers come from read-only aggregate queries against `ReadingRoom`. The #19
 ## 2. Schema
 
 ```
-works        id, title, original_published_year, description,
+works        id, title (nullable), original_published_year, description,
              series_name, series_number, series_total, series_total_source, series_source_url
-editions     id, work_id → works, title, author, isbn13 (unique where not null),
+editions     id, work_id → works, title (nullable), author, isbn13 (unique where not null),
              format, binding, publisher, edition_year, published_year,
              page_count, cover_url, height_mm, thickness_mm, asin
 external_ids source, external_id, work_id | edition_id   pk (source, external_id)
-             sources: openlibrary_work, openlibrary_edition, googlebooks, goodreads
+             sources: openlibrary_work, openlibrary_edition, googlebooks (provider-verified only)
 user_books   + edition_id → editions (not null after backfill), unique (user_id, edition_id)
              catalog columns become per-reader overrides (section 4)
 reading_sessions + edition_id → editions (set from the book on insert)
@@ -48,6 +48,8 @@ reading_sessions + edition_id → editions (set from the book on insert)
 - **`author` stays a single text column on `editions`.** A `people` table plus contributor tables would start empty: no import path stores translators today, and `Additional Authors` is dropped on import. Splitting the current `author` strings would be guesswork. Add those tables when an importer has translator data to write.
 - **`format`** is normalized (`hardcover`, `paperback`, `mass_market`, `ebook`, `audio`, `other`). `binding` keeps the raw Goodreads or provider text, which today has 16 spellings.
 - **`reading_sessions.edition_id`** records which printing a session's page numbers refer to. It replaces PR #51's `reading_session_editions` JSON snapshot table and its `progress_edition_revision` trigger with a single foreign key.
+- **Goodreads Book Ids are per reader, not shared.** They come from a reader-supplied CSV, so nothing verifies them. As a shared matching key, a crafted CSV could link someone else's Goodreads id to the wrong book, and their next import would match it. They belong on `user_books` (PR #51's `goodreads_book_id`), where they still make a re-import update instead of duplicate.
+- **Titles are nullable on shared rows.** An edition created from an identifier with no provider data (a CSV ISBN the providers don't know) holds only the identifier; the reader's values are their overrides. A later provider lookup fills the blanks.
 - **Catalog tables have no per-user columns** (no `created_by`, `added_by` or counts) and expose no timestamps to readers, as the original Schema Design note requires.
 
 ## 3. Who can read and write the catalog
@@ -69,6 +71,9 @@ A `SECURITY DEFINER` find-or-create function granted to `authenticated` (the dra
 - **Text a reader types or imports goes to their own book.** That includes manual entries, Goodreads CSV values and corrections. These values are stored as overrides on that reader's `user_books` row (section 4), so no reader can change what another reader sees.
 - **Manual books with no identifier** get their own edition with no identifiers. Nothing can match against it, so it stays effectively private.
 - **Provider data fills blanks and never overwrites** values already on a shared row.
+- **An identifier without provider data** (for example a Goodreads CSV ISBN that neither provider knows) creates an edition that holds only the identifier, no text. Sharing a bare identifier gives an attacker nothing to plant.
+
+The writer is `catalog_resolve_edition(p_ids, p_meta)`. It matches an external edition id first, then the ISBN-13, never on title. It serializes concurrent calls for one ISBN and validates identifier formats. It drops covers outside the allowlist.
 
 This also mostly closes the "does anyone own ISBN *X*?" leak. A newly created row and an existing one contain the same provider data and no timestamps. What remains: an edition backfilled from a reader's import may hold values a fresh provider lookup wouldn't return. That's a weak signal and is accepted.
 
@@ -100,21 +105,27 @@ The existing descriptive columns on `user_books` (`title`, `author`, `page_count
   - add (`library/add`), import (`library/import`) and lookup/enrichment (`books/[id]/lookup-actions`) go through the catalog resolver;
   - the book edit form maps fields to overrides, or to an edition switch for identifier changes;
   - export (`/api/export`) reads from the view.
-- **`validate_reading_session`** reads the effective page count through a small `book_page_count(user_book_id)` helper. It is the only SQL function left that reads a catalog column once chapters are retired. `get_viewable_profile_summaries` reads no catalog columns and is unchanged.
+- **`validate_reading_session`** reads the effective page count (override, else edition) and records the session's `edition_id`, which readers cannot change. It is the only SQL function left that reads a catalog column once chapters are retired. `get_viewable_profile_summaries` reads no catalog columns and is unchanged.
 
 ## 6. Data migration (one transaction)
 
+The Supabase CLI runs a migration file **without** a transaction, so the file has its own `begin`/`commit`. It also locks `user_books` and `reading_sessions` while it runs.
+
 1. Create the tables, indexes, policies and grants above.
-2. **Editions from ISBNs.** Group books by `chapter_isbn13(isbn)`. For each ISBN, create one edition with the most common non-null value per field across its owners (ties go to the earliest-created book). The one conflicting ISBN is handled by this rule plus overrides.
-3. **Editions without an ISBN** (about 155 books, counting the invalid one): one edition per book, never merged, even when titles match (the "never auto-merge on fuzzy matches" rule).
+2. **Editions from ISBNs.** Group books by `normalize_isbn13(isbn)` (ISBN-10s are converted, invalid values dropped). For each ISBN, create one edition with the most common non-null value per field across its owners (ties go to value order). The one conflicting ISBN is handled by this rule plus overrides.
+3. **Editions without an ISBN** (about 155 books, counting the invalid one): books sharing an Open Library edition key share an edition (16 such groups in production). Every other book gets its own edition, never merged, even when titles match (the "never auto-merge on fuzzy matches" rule).
 4. **Works.** Editions whose books share an Open Library `work_key` share a work. Every other edition gets its own work. Merging works by the same normalized title and author (the 20 cross-reader pairs) becomes a reviewable suggestion later, not part of the migration.
-5. **External IDs** from `work_key` and `edition_key`. Where one key appears on books in conflicting groups, it is skipped and listed in the migration report.
+5. **External IDs** from `work_key` and `edition_key`. A key that would point at two rows is skipped. Production has none. If one appears, the step 8 check aborts rather than lose a book's key.
 6. Set `user_books.edition_id`, then `reading_sessions.edition_id` from each session's book.
 7. **Overrides.** Rename the columns. Then set a value to null wherever it equals the catalog value, so only genuine differences remain (expected to be a handful).
 8. **Checks that abort the transaction:**
    - every book has an `edition_id`;
-   - for every book, the view returns exactly the values `user_books` held before the migration, field by field;
-   - the book, session and per-reader counts are unchanged.
+   - the book count is unchanged;
+   - every non-empty value a book held comes through the view unchanged, field by field;
+   - every Open Library or Google key a book held is still attached to its edition or work;
+   - every session points at its book's edition.
+
+   **One visible change:** a field a reader left **blank** may now show the value from another copy of the same edition or work. That's the point of sharing. It means one reader's earlier entry (for example a series name or description) can appear on another reader's copy of the same book.
 
 The backfill copies existing readers' data straight into the catalog, without fetching from providers. It's a one-time step during the migration, run by the migration owner on data from the current readers. From then on, only provider data is written to shared rows.
 
@@ -125,7 +136,7 @@ The backfill copies existing readers' data straight into the catalog, without fe
   - a stranger can't see or list catalog rows they don't reference;
   - `authenticated` can't insert into or update the catalog, or call the `service_role` functions;
   - overrides never leak into another reader's view.
-- **Migration rehearsal:** the migration runs on local Supabase from the baseline, then against an **anonymized** copy shaped like production: real ISBN groupings and field-conflict patterns, synthetic titles and users. Copying real libraries to dev machines is avoided, as #19 asks. The step 8 equality check is the proof.
+- **Migration rehearsal:** `supabase/rehearsal/` builds synthetic data shaped like production, and the migration then runs on it inside a rolled-back transaction. The data has 4 readers with 916/306/253/124 books, 104 shared ISBNs, one conflicting group, ISBN-10s, an invalid ISBN, books with only an Open Library key, and covers outside the allowlist. No real data is copied, as #19 asks. Result on 2026-12-08: 1,598 books became 1,473 editions and 1,292 works, with 12 books needing overrides. Deliberately injected faults (a dropped title override, a lost edition key) and conflicting work keys inside an ISBN group were each caught by the step 8 check, which aborted.
 - **App:** Vitest for the override/effective-value logic and the edition-switch plan. Browser checks of add, import, edit, edition switch and export against local Supabase.
 - **CI:** migrations from scratch, `db lint`, `db test`, lint, types, build.
 

@@ -50,7 +50,7 @@ insert into public.profile_shares (owner_id, viewer_id, access_level) values
 -- ---------------------------------------------------------------------------
 -- Books (title, author, pages, status, favorite, rating, genre, isbn)
 -- ---------------------------------------------------------------------------
-with catalog(n, title, author, pages, status, favorite, rating, genre, isbn) as (values
+create temp table seed_catalog(n, title, author, pages, status, favorite, rating, genre, isbn) as values
   (1, 'Dune', 'Frank Herbert', 604, 'reading', true, null::numeric, 'Science Fiction', '9780441172719'),
   (2, 'Project Hail Mary', 'Andy Weir', 496, 'reading', false, null, 'Science Fiction', '9780593135204'),
   (3, 'Lonesome Dove', 'Larry McMurtry', 864, 'tbr', true, null, 'Western', '9780671683900'),
@@ -59,29 +59,39 @@ with catalog(n, title, author, pages, status, favorite, rating, genre, isbn) as 
   (6, 'Dungeon Crawler Carl', 'Matt Dinniman', 446, 'tbr', false, null, 'Fantasy', null),
   (7, 'The Hobbit', 'J. R. R. Tolkien', 310, 'finished', true, 4.5, 'Fantasy', '9780547928227'),
   (8, 'Can''t Hurt Me', 'David Goggins', 364, 'finished', false, 4, 'Memoir', '9781544512280'),
-  (9, 'The Name of the Wind (The Kingkiller Chronicle, #1)', 'Patrick Rothfuss', 662, 'dnf', false, null, 'Fantasy', '9780756404741')
-),
-owners(user_id, picks) as (values
+  (9, 'The Name of the Wind (The Kingkiller Chronicle, #1)', 'Patrick Rothfuss', 662, 'dnf', false, null, 'Fantasy', '9780756404741');
+create temp table seed_owners(user_id, picks) as values
   ('11111111-1111-4111-8111-111111111111'::uuid, array[1,2,3,4,5,6,7,8,9]),
   ('22222222-2222-4222-8222-222222222222'::uuid, array[5,2,7,3,1,4]),
-  ('33333333-3333-4333-8333-333333333333'::uuid, array[2,3,4,5,6])
-)
+  ('33333333-3333-4333-8333-333333333333'::uuid, array[2,3,4,5,6]);
+
+-- Shared catalog (#19): one work and edition per ISBN. A book without an ISBN
+-- gets its own unmatchable edition per reader, as a manual entry would.
+insert into public.works (id, title)
+select md5('work' || c.n || coalesce(c.isbn, o.user_id::text))::uuid, c.title
+from seed_owners o cross join lateral unnest(o.picks) as p(n) join seed_catalog c on c.n = p.n
+group by 1, 2;
+insert into public.editions (id, work_id, title, author, isbn13, page_count, cover_url)
+select distinct md5('edition' || c.n || coalesce(c.isbn, o.user_id::text))::uuid,
+  md5('work' || c.n || coalesce(c.isbn, o.user_id::text))::uuid, c.title, c.author, c.isbn, c.pages,
+  case when c.isbn is not null then 'https://covers.openlibrary.org/b/isbn/' || c.isbn || '-M.jpg?default=false' end
+from seed_owners o cross join lateral unnest(o.picks) as p(n) join seed_catalog c on c.n = p.n;
+
 insert into public.user_books (
-  id, user_id, title, author, page_count, status, favorite, rating, genres, isbn, cover_url,
+  id, user_id, edition_id, status, favorite, rating, genres,
   current_page, shelf_order, started_on, finished_on, tbr_added_on
 )
 select
-  md5(o.user_id::text || c.n)::uuid, o.user_id, c.title, c.author, c.pages, c.status, c.favorite, c.rating,
-  array[c.genre], c.isbn,
-  case when c.isbn is not null then 'https://covers.openlibrary.org/b/isbn/' || c.isbn || '-M.jpg?default=false' end,
+  md5(o.user_id::text || c.n)::uuid, o.user_id, md5('edition' || c.n || coalesce(c.isbn, o.user_id::text))::uuid,
+  c.status, c.favorite, c.rating, array[c.genre],
   case c.status when 'reading' then 120 + c.n * 17 when 'finished' then c.pages else 0 end,
   c.n,
   case when c.status in ('reading', 'finished', 'dnf') then current_date - (35 + c.n * 20) end,
   case when c.status = 'finished' then current_date - (5 + c.n * 9) end,
   case when c.status = 'tbr' then current_date - (180 + c.n * 23) end
-from owners o
+from seed_owners o
 cross join lateral unnest(o.picks) as p(n)
-join catalog c on c.n = p.n;
+join seed_catalog c on c.n = p.n;
 
 -- ---------------------------------------------------------------------------
 -- Reading sessions: the last ~60 days on currently-reading books
