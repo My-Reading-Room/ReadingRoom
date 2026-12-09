@@ -1,11 +1,11 @@
-/** A read-only social timeline computed from already-authorized Full-share data.
+/** A read-only social timeline computed from already-authorized accepted-friend data.
  * No event is invented from a bare year or from the current book rating alone.
  * A rating printed beside a finish is explicitly the CURRENT book rating, not
  * a claim about when the reader rated it. Never include notes or private logs.
  */
 import { readingPasses } from "./reading-history";
 import { isTrackingDate } from "./tracking-start";
-import type { BookInput, IsoDate, ProfileInput, SessionInput, ShareInput } from "./types";
+import type { BookInput, IsoDate, ProfileInput, SessionInput } from "./types";
 
 export type FeedEventKind = "started" | "session" | "finished";
 
@@ -34,7 +34,7 @@ export type FeedEvent = FeedExtras & {
 
 export function friendActivityFeed({
   viewerId,
-  shares = [],
+  acceptedFriendIds = [],
   profiles = [],
   books = [],
   sessions = [],
@@ -43,7 +43,8 @@ export function friendActivityFeed({
   type = "all",
 }: {
   viewerId?: string | null;
-  shares?: ShareInput[];
+  /** Readers with an accepted friendship with the viewer (my_friendships). */
+  acceptedFriendIds?: string[];
   profiles?: ProfileInput[];
   books?: BookInput[];
   sessions?: SessionInput[];
@@ -51,13 +52,7 @@ export function friendActivityFeed({
   limit?: number | string;
   type?: FeedEventKind | "all";
 } = {}) {
-  const friendIds = new Set(
-    shares
-      .filter(
-        (sh) => sh.viewer_id === viewerId && sh.access_level === "full" && sh.owner_id !== viewerId,
-      )
-      .map((sh) => sh.owner_id),
-  );
+  const friendIds = new Set(acceptedFriendIds.filter((id) => id !== viewerId));
   const allowed = new Set([viewerId, ...friendIds].filter(Boolean));
   const profileNames = new Map(
     profiles.filter((p) => allowed.has(p.id)).map((p) => [p.id, p.display_name || "Reader"]),
@@ -128,7 +123,7 @@ export function friendActivityFeed({
   return {
     events: filtered.slice(0, cap),
     total: filtered.length,
-    fullShareCount: friendIds.size,
+    friendCount: friendIds.size,
     hasMore: filtered.length > cap,
   };
 }

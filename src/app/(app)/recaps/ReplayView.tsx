@@ -712,7 +712,7 @@ export function ReplayView({
       </div>
       {!data.editable && (
         <p className="replay-sharing-notice">
-          This is a view-only recap of a Full-shared profile. Only the profile owner can copy a
+          This is a view-only recap of a friend&apos;s profile. Only the profile owner can copy a
           recap summary.
         </p>
       )}

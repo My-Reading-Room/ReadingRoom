@@ -130,6 +130,68 @@ export type Database = {
           },
         ];
       };
+      friend_invite_codes: {
+        Row: {
+          created_at: string;
+          expires_at: string;
+          id: string;
+          invite_code: string;
+          owner_id: string;
+          redeemed_at: string | null;
+          redeemed_by: string | null;
+        };
+        ComputedFields: never;
+        Insert: {
+          created_at?: string;
+          expires_at?: string;
+          id?: string;
+          invite_code: string;
+          owner_id: string;
+          redeemed_at?: string | null;
+          redeemed_by?: string | null;
+        };
+        Update: {
+          created_at?: string;
+          expires_at?: string;
+          id?: string;
+          invite_code?: string;
+          owner_id?: string;
+          redeemed_at?: string | null;
+          redeemed_by?: string | null;
+        };
+        Relationships: [];
+      };
+      friendships: {
+        Row: {
+          blocked_by: string | null;
+          created_at: string;
+          requested_by: string;
+          state: string;
+          updated_at: string;
+          user_high: string;
+          user_low: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          blocked_by?: string | null;
+          created_at?: string;
+          requested_by: string;
+          state: string;
+          updated_at?: string;
+          user_high: string;
+          user_low: string;
+        };
+        Update: {
+          blocked_by?: string | null;
+          created_at?: string;
+          requested_by?: string;
+          state?: string;
+          updated_at?: string;
+          user_high?: string;
+          user_low?: string;
+        };
+        Relationships: [];
+      };
       profile_share_invites: {
         Row: {
           access_level: string;
@@ -614,12 +676,14 @@ export type Database = {
     };
     Functions: {
       allowed_cover_url: { Args: { p_url: string }; Returns: boolean };
+      are_friends: { Args: { p_other: string }; Returns: boolean };
       book_format: { Args: { p_binding: string }; Returns: string };
       can_view_full: { Args: { p_owner: string }; Returns: boolean };
       can_view_profile: { Args: { p_owner: string }; Returns: boolean };
       catalog_resolve_edition: { Args: { p_ids: Json; p_meta: Json }; Returns: string };
-      create_profile_share_invite: { Args: { p_level: string }; Returns: string };
+      create_friend_invite: { Args: Record<PropertyKey, never>; Returns: string };
       create_reading_circle: { Args: Record<PropertyKey, never>; Returns: string };
+      friendship_action: { Args: { p_action: string; p_other: string }; Returns: string };
       get_viewable_profile_summaries: {
         Args: { p_year?: number };
         Returns: {
@@ -639,9 +703,19 @@ export type Database = {
       };
       in_reading_circle: { Args: { p_circle_id: string }; Returns: boolean };
       join_reading_circle: { Args: { p_invite_code: string }; Returns: string };
+      my_friendships: {
+        Args: Record<PropertyKey, never>;
+        Returns: {
+          blocked_by: string;
+          created_at: string;
+          display_name: string;
+          other_id: string;
+          requested_by: string;
+          state: string;
+        }[];
+      };
       normalize_isbn13: { Args: { p_input: string }; Returns: string };
-      redeem_profile_share_invite: { Args: { p_code: string }; Returns: string };
-      set_profile_share_level: { Args: { p_level: string; p_viewer: string }; Returns: undefined };
+      request_friendship: { Args: { p_code: string }; Returns: string };
       shares_reading_circle: { Args: { p_other_user_id: string }; Returns: boolean };
     };
     Enums: {

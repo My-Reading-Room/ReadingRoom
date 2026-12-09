@@ -3,7 +3,6 @@
 import type { FriendComparison } from "@/lib/friend-comparison";
 
 type Full = Extract<FriendComparison, { access: "full" }>;
-type Summary = Extract<FriendComparison, { access: "summary" }>;
 type Fmt = (n: unknown) => string;
 type Row = { label: string; a: unknown; b: unknown; format?: Fmt; aText?: string; bText?: string };
 
@@ -312,49 +311,6 @@ function BookList({
     <ul className="compare-efficiency">
       {items.length ? items.map((x, i) => <li key={i}>{render(x as never)}</li>) : <li>{empty}</li>}
     </ul>
-  );
-}
-
-function SummaryView({ d }: { d: Summary }) {
-  if (!d.own || !d.other)
-    return (
-      <div className="notice warn">A summary is not yet available for one of these accounts.</div>
-    );
-  const a = d.own,
-    b = d.other;
-  const fields: [string, keyof typeof a, Fmt][] = [
-    ["Books finished", "books_finished", nozero],
-    ["Annual books goal", "annual_goal", nozero],
-    ["Total reading time", "total_minutes", minutes],
-    ["Reading Only", "reading_minutes", minutes],
-    ["Audiobook Only", "audiobook_minutes", minutes],
-    ["Read + Listen", "combined_minutes", minutes],
-    ["Sessions", "sessions_count", nozero],
-    ["Favorites count", "favorites_count", nozero],
-    ["Mean rating", "average_rating", rate],
-  ];
-  return (
-    <>
-      <div className="notice">
-        Summary-only sharing: comparison is limited to the permitted annual aggregates for{" "}
-        <strong>{b.year || a.year || "the current year"}</strong>. More detailed metrics require the
-        friend to grant Full access.
-      </div>
-      <BarChart
-        title="Reading time by method"
-        kind="minutes"
-        unit="minutes"
-        rows={[
-          { label: "Reading Only", a: a.reading_minutes, b: b.reading_minutes },
-          { label: "Audiobook Only", a: a.audiobook_minutes, b: b.audiobook_minutes },
-          { label: "Read + Listen", a: a.combined_minutes, b: b.combined_minutes },
-        ]}
-      />
-      <Pairs
-        title="Shared annual summary"
-        rows={fields.map(([label, key, format]) => ({ label, a: a[key], b: b[key], format }))}
-      />
-    </>
   );
 }
 
@@ -1027,8 +983,8 @@ function FullView({ d }: { d: Full }) {
         />
       </Group>
       <p className="tiny compare-footer-note">
-        Only information this friend explicitly shared with Full access is included. They can revoke
-        or reduce access in Settings at any time.
+        Only readers who accepted your friend request appear here. Either of you can unfriend in
+        Settings at any time, which ends access immediately.
       </p>
     </>
   );
@@ -1036,6 +992,6 @@ function FullView({ d }: { d: Full }) {
 
 export function ComparisonBody({ result }: { result: FriendComparison }) {
   if (result.access === "none")
-    return <div className="notice warn">This reader has not shared a profile with you.</div>;
-  return result.access === "summary" ? <SummaryView d={result} /> : <FullView d={result} />;
+    return <div className="notice warn">This reader is not your friend.</div>;
+  return <FullView d={result} />;
 }

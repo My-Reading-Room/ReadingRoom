@@ -6,7 +6,7 @@ import type { AppDatabase } from "@/types/app-database";
 import { supabasePublishableKey, supabaseUrl } from "./env";
 
 /** Routes reachable without a session. Everything else requires sign-in. */
-const PUBLIC_PATHS = ["/login", "/signup", "/auth/"];
+const PUBLIC_PATHS = ["/login", "/signup", "/forgot-password", "/auth/"];
 
 function isPublicPath(pathname: string) {
   return PUBLIC_PATHS.some((path) =>

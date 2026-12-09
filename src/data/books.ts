@@ -24,7 +24,7 @@ export type BookSession = Pick<
 
 export type BookDetail = {
   book: UserBook;
-  /** Only the owner edits; a partner with a full share sees it read-only. */
+  /** Only the owner edits; an accepted friend sees it read-only. */
   editable: boolean;
   sessions: BookSession[];
 };
@@ -33,8 +33,8 @@ const isUuid = (value: string) =>
   /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(value);
 
 /**
- * One book plus its sessions. RLS decides visibility: the owner, or a reader
- * the owner shared a full profile with. Anything else is a 404, so the page
+ * One book plus its sessions. RLS decides visibility: the owner, or an
+ * accepted friend of the owner. Anything else is a 404, so the page
  * doesn't reveal whether a book id exists.
  */
 export async function getBookDetail(id: string): Promise<BookDetail> {

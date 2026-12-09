@@ -14,7 +14,6 @@ export type UserBook = AppDatabase["public"]["Views"]["library_books"]["Row"];
 export type UserBookRow = Tables<"user_books">;
 export type ReadingSession = Tables<"reading_sessions">;
 export type Profile = Tables<"profiles">;
-export type ProfileShare = Tables<"profile_shares">;
 export type ReadingGoal = Tables<"reading_goals">;
 export type ProfileSummary =
   Database["public"]["Functions"]["get_viewable_profile_summaries"]["Returns"][number];
@@ -35,7 +34,6 @@ export type BookInput = Loose<UserBook> & {
 };
 export type SessionInput = Loose<ReadingSession>;
 export type ProfileInput = Loose<Profile>;
-export type ShareInput = Loose<ProfileShare>;
 export type GoalInput = Loose<ReadingGoal>;
 
 export type BookStatus = "tbr" | "reading" | "finished" | "dnf";

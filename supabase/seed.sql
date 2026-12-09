@@ -2,10 +2,10 @@
 -- local Docker stack, and loaded once into the ReadingRoomDev project that backs
 -- Vercel preview deployments (#23). Never run it against production.
 --
--- Three readers, mirroring how sharing works in production:
+-- Three readers, mirroring how friendships work in production:
 --   reader@example.test   you          (sign in with this one)
---   partner@example.test  shares a FULL profile with you
---   friend@example.test   shares a SUMMARY-only profile with you
+--   partner@example.test  an accepted friend: sees your profile, you see theirs
+--   friend@example.test   has sent you a friend request you can accept or decline
 -- Sign-in details: ask a maintainer (not documented here).
 --
 -- Books and sessions come from the legacy app's demo data (legacy/db.js).
@@ -41,11 +41,13 @@ where id in ('11111111-1111-4111-8111-111111111111', '22222222-2222-4222-8222-22
              '33333333-3333-4333-8333-333333333333');
 
 -- ---------------------------------------------------------------------------
--- Sharing: partner → you (full), friend → you (summary)
+-- Friendships: you and partner are friends; friend's request awaits you
 -- ---------------------------------------------------------------------------
-insert into public.profile_shares (owner_id, viewer_id, access_level) values
-  ('22222222-2222-4222-8222-222222222222', '11111111-1111-4111-8111-111111111111', 'full'),
-  ('33333333-3333-4333-8333-333333333333', '11111111-1111-4111-8111-111111111111', 'summary');
+insert into public.friendships (user_low, user_high, requested_by, state) values
+  ('11111111-1111-4111-8111-111111111111', '22222222-2222-4222-8222-222222222222',
+   '22222222-2222-4222-8222-222222222222', 'accepted'),
+  ('11111111-1111-4111-8111-111111111111', '33333333-3333-4333-8333-333333333333',
+   '33333333-3333-4333-8333-333333333333', 'pending');
 
 -- ---------------------------------------------------------------------------
 -- Books (title, author, pages, status, favorite, rating, genre, isbn)
