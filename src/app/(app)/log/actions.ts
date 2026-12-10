@@ -180,7 +180,7 @@ export async function saveSession(
       },
       clientToday(formData.get("today")),
     );
-    if (!finish.ok) return { error: finish.error };
+    if ("error" in finish) return { error: finish.error };
     const { data: saved, error } = await supabase.rpc("finish_reading_session", {
       ...args,
       p_finished_on: finish.date,
