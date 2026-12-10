@@ -5369,3 +5369,24 @@ dialog.modal::backdrop {
     padding: 10px 9px;
   }
 }
+
+/* Book reviews */
+.review-form {
+  display: grid;
+  gap: 0.5rem;
+  margin-top: 1rem;
+}
+.review-body {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.review-rating {
+  font-weight: 600;
+  margin: 0.25rem 0;
+}
+.review details summary {
+  cursor: pointer;
+}
+.review-card {
+  margin-bottom: 1rem;
+}

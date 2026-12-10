@@ -17,7 +17,7 @@ returns uuid language sql as $$
     jsonb_build_object('session_date', day, 'duration_minutes', 30, 'start_local_time', '21:45',
       'log_type', 'pages', 'activity_mode', 'reading', 'pages_read', 20, 'start_page', 280,
       'end_page', 300, 'read_number', 1),
-    300, 'reading', '2026-11-01', finish_day, local_time, zone, rating);
+    300, 'reading', '2026-11-01', finish_day, local_time, zone, rating, null, null, null);
 $$;
 grant execute on function pg_temp.updated(uuid), pg_temp.finish(uuid, text, date, text, text, numeric) to authenticated;
 

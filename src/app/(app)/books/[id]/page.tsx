@@ -4,7 +4,9 @@ import Link from "next/link";
 import { sessionPageProgress } from "@/lib/insights-period";
 
 import { BookCover } from "@/components/BookCover";
+import { ReviewBody } from "@/components/ReviewBody";
 import { getBookDetail } from "@/data/books";
+import { getBookReview } from "@/data/reviews";
 import { formatDate, formatRating, statusText } from "@/lib/book-display";
 import { seriesMetadata } from "@/lib/series-insights";
 
@@ -14,6 +16,7 @@ import { MetadataLookupCard } from "./MetadataLookupCard";
 import { SeriesLookupCard } from "./SeriesLookupCard";
 import { ReadHistoryCard, ReadingDaysCard, SpeedCard } from "./BookInsights";
 import { ReadHistoryEditor } from "./ReadHistoryEditor";
+import { ReviewEditor } from "./ReviewEditor";
 import { RereadComparisonCard } from "@/components/RereadComparisonCard";
 import { readingPassMetrics, readingPasses } from "@/lib/reading-history";
 import { localToday } from "@/utils/local-today";
@@ -26,7 +29,8 @@ export async function generateMetadata({ params }: PageProps<"/books/[id]">): Pr
 const formatMinutes = (minutes: number) =>
   minutes >= 60 ? `${Math.floor(minutes / 60)}h ${minutes % 60}m` : `${minutes}m`;
 
-const TABS = ["details", "history"] as const;
+const TABS = ["details", "history", "review"] as const;
+const TAB_LABELS = { details: "Book details", history: "Read history", review: "Review" };
 type Tab = (typeof TABS)[number];
 
 export default async function BookPage({ params, searchParams }: PageProps<"/books/[id]">) {
@@ -45,6 +49,7 @@ export default async function BookPage({ params, searchParams }: PageProps<"/boo
     .filter((s) => s.activity_mode === "audiobook")
     .reduce((n, s) => n + (s.pages_read && s.pages_read > 0 ? s.pages_read : 0), 0);
   const series = seriesMetadata(book);
+  const review = tab === "review" ? await getBookReview(book.id) : null;
 
   return (
     <article className="book-detail">
@@ -90,12 +95,23 @@ export default async function BookPage({ params, searchParams }: PageProps<"/boo
             replace
             scroll={false}
           >
-            {id === "details" ? "Book details" : `Read history (${passCount})`}
+            {id === "history" ? `${TAB_LABELS.history} (${passCount})` : TAB_LABELS[id]}
           </Link>
         ))}
       </nav>
 
-      {tab === "history" ? (
+      {tab === "review" ? (
+        editable ? (
+          <ReviewEditor bookId={book.id} rating={book.rating} review={review} />
+        ) : review ? (
+          <section className="card">
+            <h2 className="section-title">Their review</h2>
+            <ReviewBody body={review.body} spoiler={review.spoiler} rating={book.rating} />
+          </section>
+        ) : (
+          <p className="notice">No shared review for this book.</p>
+        )
+      ) : tab === "history" ? (
         <>
           <p>
             <Link className="btn sm" href={`/log/history?book=${book.id}&period=all`}>

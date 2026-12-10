@@ -8,6 +8,7 @@ import { useOfflineReadingQueue } from "@/hooks/useOfflineReadingQueue";
 import { useReadingClock } from "@/hooks/useReadingClock";
 import { START_SOURCE_LABELS, useSessionLogForm } from "@/hooks/useSessionLogForm";
 import { ACTIVITY_LABELS, statusText } from "@/lib/book-display";
+import { REVIEW_MAX, REVIEW_VISIBILITY_LABELS } from "@/lib/book-review";
 import { sessionBookChoices } from "@/lib/session-book-picker";
 import { suggestedCompletedStart } from "@/lib/session-completion-time";
 import { suggestedLocalSessionTime } from "@/lib/session-start-suggestion";
@@ -521,6 +522,35 @@ export function LogForm({ userId, books, selected, bookSessions, date, today, ed
                       </option>
                     ))}
                   </select>
+                  <label htmlFor="log-finish-review">Review (optional)</label>
+                  <textarea
+                    id="log-finish-review"
+                    name="finishReview"
+                    className="textarea"
+                    rows={4}
+                    maxLength={REVIEW_MAX}
+                    placeholder="What did you think? Leave blank to finish without one."
+                  />
+                  <label htmlFor="log-finish-visibility">Who can see the review</label>
+                  <select
+                    id="log-finish-visibility"
+                    name="finishVisibility"
+                    className="select"
+                    defaultValue="private"
+                  >
+                    {Object.entries(REVIEW_VISIBILITY_LABELS).map(([id, label]) => (
+                      <option key={id} value={id}>
+                        {label}
+                      </option>
+                    ))}
+                  </select>
+                  <label className="inline">
+                    <input type="checkbox" name="finishSpoiler" /> Contains spoilers
+                  </label>
+                  <p className="tiny">
+                    A review here replaces any review you&apos;ve already written for this book.
+                    Your rating shows with it.
+                  </p>
                 </>
               )}
             </div>

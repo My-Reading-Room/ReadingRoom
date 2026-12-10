@@ -3,6 +3,7 @@ import Link from "next/link";
 
 import { SelectNav } from "@/components/SelectNav";
 import { getFriendsData } from "@/data/friends";
+import { getReviewFeed } from "@/data/reviews";
 import { buildFriendComparison } from "@/lib/friend-comparison";
 import { friendActivityFeed, type FeedEventKind } from "@/lib/friend-feed";
 import { periodSpec } from "@/lib/insights-period";
@@ -10,6 +11,7 @@ import { localToday } from "@/utils/local-today";
 
 import { ComparisonBody } from "./ComparisonView";
 import { FeedView } from "./FeedView";
+import { ReviewFeed } from "./ReviewFeed";
 
 export const metadata: Metadata = { title: "Friends" };
 
@@ -26,8 +28,8 @@ export default async function FriendsPage({ searchParams }: PageProps<"/friends"
   const params = await searchParams;
   const today = await localToday();
   const thisYear = Number(today.slice(0, 4));
-  const view = one(params.view) === "compare" ? "compare" : "activity";
-  const data = await getFriendsData();
+  const requested = one(params.view);
+  const view = requested === "compare" || requested === "reviews" ? requested : "activity";
 
   const toggle = (
     <div className="segmented friends-view-toggle" role="group" aria-label="Friends sections">
@@ -39,6 +41,13 @@ export default async function FriendsPage({ searchParams }: PageProps<"/friends"
         Activity feed
       </Link>
       <Link
+        href="/friends?view=reviews"
+        className={`seg-btn ${view === "reviews" ? "active" : ""}`}
+        aria-current={view === "reviews" ? "page" : undefined}
+      >
+        Reviews
+      </Link>
+      <Link
         href="/friends?view=compare"
         className={`seg-btn ${view === "compare" ? "active" : ""}`}
         aria-current={view === "compare" ? "page" : undefined}
@@ -48,6 +57,16 @@ export default async function FriendsPage({ searchParams }: PageProps<"/friends"
     </div>
   );
 
+  if (view === "reviews") {
+    return (
+      <>
+        {toggle}
+        <ReviewFeed reviews={await getReviewFeed(100)} />
+      </>
+    );
+  }
+
+  const data = await getFriendsData();
   if (view === "activity") {
     const type = TYPES.find((t) => t === one(params.type)) ?? "all";
     const limit = Math.min(600, Math.max(30, Math.floor(Number(one(params.limit)) || 30)));
