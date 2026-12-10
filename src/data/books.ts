@@ -14,6 +14,7 @@ export type BookSession = Pick<
   | "session_date"
   | "duration_minutes"
   | "pages_read"
+  | "estimated_pages"
   | "activity_mode"
   | "read_number"
   | "log_type"
@@ -53,7 +54,7 @@ export async function getBookDetail(id: string): Promise<BookDetail> {
     supabase
       .from("reading_sessions")
       .select(
-        "id,user_book_id,session_date,duration_minutes,pages_read,activity_mode,read_number,log_type,start_page,end_page,created_at",
+        "id,user_book_id,session_date,duration_minutes,pages_read,activity_mode,read_number,log_type,start_page,end_page,created_at,estimated_pages",
       )
       .eq("user_book_id", id)
       .order("id")

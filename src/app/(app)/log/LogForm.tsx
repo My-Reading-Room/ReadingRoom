@@ -9,7 +9,7 @@ import { START_SOURCE_LABELS, useSessionLogForm } from "@/hooks/useSessionLogFor
 import { ACTIVITY_LABELS, statusText } from "@/lib/book-display";
 import { sessionBookChoices } from "@/lib/session-book-picker";
 import { suggestedLocalSessionTime } from "@/lib/session-start-suggestion";
-import type { LogBook, LogSession } from "@/data/log";
+import type { EditingSession, LogBook, LogSession } from "@/data/log";
 
 import { saveSession, type LogActionState } from "./actions";
 
@@ -20,9 +20,11 @@ type Props = {
   bookSessions: LogSession[];
   date: string;
   today: string;
+  /** A logged session to edit instead of logging a new one. */
+  editing?: EditingSession | null;
 };
 
-export function LogForm({ userId, books, selected, bookSessions, date, today }: Props) {
+export function LogForm({ userId, books, selected, bookSessions, date, today, editing }: Props) {
   const router = useRouter();
   const pathname = usePathname();
   const params = useSearchParams();
@@ -30,9 +32,9 @@ export function LogForm({ userId, books, selected, bookSessions, date, today }: 
     selected && selected.status !== "reading" ? "all" : "reading",
   );
   const [query, setQuery] = useState("");
-  const [startOverride, setStartOverride] = useState(false);
+  const [startOverride, setStartOverride] = useState(Boolean(editing));
   const clock = useReadingClock(userId);
-  const form = useSessionLogForm(selected, bookSessions, date);
+  const form = useSessionLogForm(selected, bookSessions, date, editing);
   const save = useActionForm<LogActionState>(saveSession, {});
   const { values, set } = form;
 
@@ -50,7 +52,7 @@ export function LogForm({ userId, books, selected, bookSessions, date, today }: 
 
   // Suggest a start time for today's logs only; backdated times are never
   // guessed. The suggestion shows until the reader types their own time.
-  const [timeTouched, setTimeTouched] = useState(false);
+  const [timeTouched, setTimeTouched] = useState(Boolean(editing));
   const suggestedTime = suggestedLocalSessionTime({
     date,
     clockStartedAtMs: clock.firstStartedAtMs,
@@ -63,7 +65,9 @@ export function LogForm({ userId, books, selected, bookSessions, date, today }: 
   const [handledMessage, setHandledMessage] = useState(message);
   if (message !== handledMessage) {
     setHandledMessage(message);
-    if (message) {
+    if (message && editing) {
+      navigate({ edit: "", updated: "1" });
+    } else if (message) {
       form.reset({ mode: values.mode, method: values.method });
       setTimeTouched(false);
     }
@@ -71,20 +75,26 @@ export function LogForm({ userId, books, selected, bookSessions, date, today }: 
   // The stopwatch lives in device storage (an external system): reset it in an effect.
   const resetClock = clock.reset;
   useEffect(() => {
-    if (message) resetClock();
-  }, [message, resetClock]);
+    if (message && !editing) resetClock();
+  }, [message, editing, resetClock]);
 
   const audio = values.mode !== "reading";
   const pagesWord = values.mode === "audiobook" ? "page-equivalents" : "pages";
 
   return (
     <section className="card">
-      <h2 className="section-title">New reading session</h2>
+      <h2 className="section-title">{editing ? "Edit reading session" : "New reading session"}</h2>
       {books.length === 0 ? (
         <div className="notice warn">Add a book to your library before logging reading.</div>
       ) : (
         <form onSubmit={save.onSubmit} className="log-form">
           <input type="hidden" name="bookId" value={selected?.id ?? ""} />
+          {editing && selected && (
+            <>
+              <input type="hidden" name="sessionId" value={editing.id} />
+              <input type="hidden" name="bookVersion" value={selected.updated_at} />
+            </>
+          )}
           <input type="hidden" name="today" value={today} />
           {Object.entries({ ...values, startTime }).map(([k, v]) => (
             <input key={k} type="hidden" name={k} value={v} />
@@ -106,8 +116,9 @@ export function LogForm({ userId, books, selected, bookSessions, date, today }: 
               <select
                 id="log-book"
                 className="select"
+                disabled={Boolean(editing)}
                 value={selected?.id ?? ""}
-                onChange={(e) => navigate({ book: e.target.value })}
+                onChange={(e) => navigate({ book: e.target.value, updated: "" })}
               >
                 {!selected && <option value="">Choose a book…</option>}
                 {choices.map((b) => (
@@ -138,9 +149,14 @@ export function LogForm({ userId, books, selected, bookSessions, date, today }: 
                 type="date"
                 className="input"
                 id="log-date"
-                value={date}
+                value={editing ? values.date : date}
                 max={today}
-                onChange={(e) => e.target.value && navigate({ date: e.target.value })}
+                onChange={(e) =>
+                  e.target.value &&
+                  (editing
+                    ? set("date", e.target.value)
+                    : navigate({ date: e.target.value, updated: "" }))
+                }
               />
             </div>
           </div>
@@ -195,6 +211,12 @@ export function LogForm({ userId, books, selected, bookSessions, date, today }: 
                         ? "Enter the print-equivalent page reached"
                         : "Enter the page you stopped on",
                     ],
+                    [
+                      "percent",
+                      "Time + Percentage",
+                      "From an e-reader's % progress; pages are estimated",
+                    ],
+                    ["time_only", "Time only", "Track minutes without pages"],
                     ...(audio
                       ? [["audio_position", "Time + Audio Position", "Track audiobook timestamps"]]
                       : []),
@@ -317,6 +339,12 @@ export function LogForm({ userId, books, selected, bookSessions, date, today }: 
                     )}
                   </div>
                 )}
+                {values.method === "time_only" && (
+                  <div className="formfield">
+                    <label>Progress</label>
+                    <div className="input readout">Minutes only · pages not tracked</div>
+                  </div>
+                )}
                 {values.method === "audio_position" && (
                   <div className="formfield">
                     <label>Audiobook progress</label>
@@ -353,6 +381,61 @@ export function LogForm({ userId, books, selected, bookSessions, date, today }: 
                   </div>
                 </div>
               )}
+
+              {values.method === "percent" && (
+                <div className="formgrid">
+                  <div className="formfield">
+                    <label htmlFor="log-start-percent">Starting %</label>
+                    <input
+                      className="input"
+                      id="log-start-percent"
+                      inputMode="decimal"
+                      value={values.startingPercent}
+                      placeholder={
+                        form.previousPercent == null ? "e.g. 12.5" : String(form.previousPercent)
+                      }
+                      onChange={(e) => set("startingPercent", e.target.value)}
+                    />
+                    <p className="tiny">
+                      {form.previousPercent == null
+                        ? "No earlier percentage log for this edition and reading pass."
+                        : `Continues from your last log at ${form.previousPercent}%.`}
+                    </p>
+                  </div>
+                  <div className="formfield">
+                    <label htmlFor="log-end-percent">Ending %</label>
+                    <input
+                      className="input"
+                      id="log-end-percent"
+                      inputMode="decimal"
+                      value={values.endingPercent}
+                      onChange={(e) => set("endingPercent", e.target.value)}
+                    />
+                    <p className="page-progress-result" role="status">
+                      {form.estimate == null
+                        ? selected.page_count
+                          ? "Enter both percentages to estimate pages."
+                          : "Add the edition's page count to estimate pages."
+                        : `~${form.estimate} estimated pages (kept apart from measured pages)`}
+                    </p>
+                  </div>
+                </div>
+              )}
+
+              <div className="formfield">
+                <label htmlFor="log-notes">Private notes (optional)</label>
+                <textarea
+                  id="log-notes"
+                  className="textarea"
+                  maxLength={2000}
+                  rows={2}
+                  value={values.notes ?? ""}
+                  onChange={(e) => set("notes", e.target.value)}
+                />
+                <p className="tiny">
+                  Only you can see session notes, even if friends see the session.
+                </p>
+              </div>
 
               <div className="timer reading-clock">
                 <div className="clock-top">
@@ -404,8 +487,13 @@ export function LogForm({ userId, books, selected, bookSessions, date, today }: 
             </div>
           )}
           <button className="btn primary block" type="submit" disabled={!selected || save.pending}>
-            {save.pending ? "Saving…" : "+ Save reading session"}
+            {save.pending ? "Saving…" : editing ? "Save changes" : "+ Save reading session"}
           </button>
+          {editing && (
+            <button type="button" className="btn block" onClick={() => navigate({ edit: "" })}>
+              Cancel editing
+            </button>
+          )}
         </form>
       )}
     </section>

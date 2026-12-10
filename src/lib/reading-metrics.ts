@@ -1,4 +1,5 @@
 /** Book-level calendar-day metrics; all dates are local YYYY-MM-DD calendar dates. */
+import { sessionPageProgress } from "./insights-period";
 import type { ActivityMode, BookInput, GoalHistoryRow, IsoDate, SessionInput } from "./types";
 
 type ModeFilter = ActivityMode | "all";
@@ -117,7 +118,14 @@ export function readingSpeedStats(
     const m = Number(session.duration_minutes);
     const raw: unknown = session.pages_read;
     const p = raw == null || raw === "" ? NaN : Number(raw);
-    if (Number.isFinite(m) && m > 0 && Number.isFinite(p) && p > 0) {
+    // Percentage estimates never count as measured speed.
+    if (
+      session.log_type !== "percent" &&
+      Number.isFinite(m) &&
+      m > 0 &&
+      Number.isFinite(p) &&
+      p > 0
+    ) {
       minutes += m;
       pages += p;
       measuredSessions++;
@@ -174,10 +182,11 @@ export function bookActivitySummary(
       const n = Number(session.duration_minutes);
       return sum + (Number.isFinite(n) && n > 0 ? n : 0);
     }, 0),
-    pages: selected.reduce((sum, session) => {
-      const n = Number(session.pages_read);
-      return sum + (session.pages_read != null && Number.isFinite(n) && n > 0 ? n : 0);
-    }, 0),
+    pages: selected.reduce((sum, session) => sum + sessionPageProgress(session).combined, 0),
+    estimatedPages: selected.reduce(
+      (sum, session) => sum + sessionPageProgress(session).estimated,
+      0,
+    ),
   };
 }
 
