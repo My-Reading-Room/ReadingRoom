@@ -7,7 +7,7 @@ import { requireUser } from "@/utils/supabase/server";
 import { fetchAllRows } from "./fetch-all";
 
 export const LOG_BOOK_COLUMNS =
-  "id,title,author,status,page_count,current_page,read_history,started_on,finished_on,cover_url,updated_at,edition_id";
+  "id,title,author,status,page_count,current_page,read_history,started_on,finished_on,cover_url,updated_at,edition_id,rating";
 export const LOG_SESSION_COLUMNS =
   "id,user_book_id,edition_id,session_date,duration_minutes,pages_read,activity_mode,log_type,read_number,start_page,end_page,audio_start_minute,audio_end_minute,start_local_time,created_at,progress_start_percent,progress_end_percent,progress_edition_page_count,estimated_pages";
 
@@ -24,6 +24,7 @@ export type LogBook = Pick<
   | "finished_on"
   | "cover_url"
   | "updated_at"
+  | "rating"
   | "edition_id"
 >;
 

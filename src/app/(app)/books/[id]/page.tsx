@@ -97,6 +97,11 @@ export default async function BookPage({ params, searchParams }: PageProps<"/boo
 
       {tab === "history" ? (
         <>
+          <p>
+            <Link className="btn sm" href={`/log/history?book=${book.id}&period=all`}>
+              All reading sessions for this book
+            </Link>
+          </p>
           {passMetrics.length > 1 && (
             <div className="card soft reread-section">
               <h3 className="small-title">Original vs reread · method &amp; time</h3>

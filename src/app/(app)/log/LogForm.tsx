@@ -4,14 +4,17 @@ import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
 
 import { useActionForm } from "@/hooks/useActionForm";
+import { useOfflineReadingQueue } from "@/hooks/useOfflineReadingQueue";
 import { useReadingClock } from "@/hooks/useReadingClock";
 import { START_SOURCE_LABELS, useSessionLogForm } from "@/hooks/useSessionLogForm";
 import { ACTIVITY_LABELS, statusText } from "@/lib/book-display";
 import { sessionBookChoices } from "@/lib/session-book-picker";
+import { suggestedCompletedStart } from "@/lib/session-completion-time";
 import { suggestedLocalSessionTime } from "@/lib/session-start-suggestion";
 import type { EditingSession, LogBook, LogSession } from "@/data/log";
 
-import { saveSession, type LogActionState } from "./actions";
+import type { LogActionState } from "./actions";
+import { OfflineReadingQueue } from "./OfflineReadingQueue";
 
 type Props = {
   userId: string;
@@ -35,8 +38,12 @@ export function LogForm({ userId, books, selected, bookSessions, date, today, ed
   const [startOverride, setStartOverride] = useState(Boolean(editing));
   const clock = useReadingClock(userId);
   const form = useSessionLogForm(selected, bookSessions, date, editing);
-  const save = useActionForm<LogActionState>(saveSession, {});
+  const offline = useOfflineReadingQueue(userId);
+  const save = useActionForm<LogActionState>(offline.submit, {});
   const { values, set } = form;
+  const [finishBook, setFinishBook] = useState(false);
+  const canFinish =
+    !editing && !!selected && (selected.status === "reading" || selected.status === "tbr");
 
   const choices = useMemo(() => {
     const list = sessionBookChoices(books, scope, query);
@@ -57,7 +64,13 @@ export function LogForm({ userId, books, selected, bookSessions, date, today, ed
     date,
     clockStartedAtMs: clock.firstStartedAtMs,
   });
-  const startTime = timeTouched ? values.startTime : suggestedTime;
+  // Finishing today without the stopwatch: the session likely just ended, so
+  // suggest it began that many minutes ago (making the finish time "now").
+  const justEnded =
+    finishBook && !clock.firstStartedAtMs
+      ? suggestedCompletedStart({ date, today, minutes: Number(values.minutes) })
+      : "";
+  const startTime = timeTouched ? values.startTime : justEnded || suggestedTime;
 
   // After a successful save: clear the entry and the stopwatch, keep mode and
   // method. (Adjusting state when a value changes, during render.)
@@ -70,6 +83,7 @@ export function LogForm({ userId, books, selected, bookSessions, date, today, ed
     } else if (message) {
       form.reset({ mode: values.mode, method: values.method });
       setTimeTouched(false);
+      setFinishBook(false);
     }
   }
   // The stopwatch lives in device storage (an external system): reset it in an effect.
@@ -89,12 +103,9 @@ export function LogForm({ userId, books, selected, bookSessions, date, today, ed
       ) : (
         <form onSubmit={save.onSubmit} className="log-form">
           <input type="hidden" name="bookId" value={selected?.id ?? ""} />
-          {editing && selected && (
-            <>
-              <input type="hidden" name="sessionId" value={editing.id} />
-              <input type="hidden" name="bookVersion" value={selected.updated_at} />
-            </>
-          )}
+          {selected && <input type="hidden" name="bookVersion" value={selected.updated_at} />}
+          {editing && <input type="hidden" name="sessionId" value={editing.id} />}
+          {finishBook && canFinish && <input type="hidden" name="finishBook" value="on" />}
           <input type="hidden" name="today" value={today} />
           {Object.entries({ ...values, startTime }).map(([k, v]) => (
             <input key={k} type="hidden" name={k} value={v} />
@@ -476,6 +487,45 @@ export function LogForm({ userId, books, selected, bookSessions, date, today, ed
             </>
           )}
 
+          {selected && canFinish && (
+            <div className="formfield finish-book">
+              <label className="inline" htmlFor="log-finish-book">
+                <input
+                  type="checkbox"
+                  id="log-finish-book"
+                  checked={finishBook}
+                  onChange={(e) => setFinishBook(e.target.checked)}
+                />{" "}
+                <strong>I finished this book with this session</strong>
+              </label>
+              {finishBook && (
+                <>
+                  <p className="tiny">
+                    Saves the session and marks this read-through finished together. The finish time
+                    is the session&apos;s start plus its minutes; without a start time, only the
+                    date is kept.
+                  </p>
+                  <label htmlFor="log-finish-rating">My rating (optional)</label>
+                  <select
+                    id="log-finish-rating"
+                    name="finishRating"
+                    className="select"
+                    defaultValue=""
+                  >
+                    <option value="">
+                      {selected.rating ? `Keep ${selected.rating} ★` : "No rating"}
+                    </option>
+                    {Array.from({ length: 20 }, (_, i) => (20 - i) / 4).map((r) => (
+                      <option key={r} value={r}>
+                        {r} ★
+                      </option>
+                    ))}
+                  </select>
+                </>
+              )}
+            </div>
+          )}
+
           {save.state.error && (
             <div className="notice error" role="alert">
               {save.state.error}
@@ -487,7 +537,13 @@ export function LogForm({ userId, books, selected, bookSessions, date, today, ed
             </div>
           )}
           <button className="btn primary block" type="submit" disabled={!selected || save.pending}>
-            {save.pending ? "Saving…" : editing ? "Save changes" : "+ Save reading session"}
+            {save.pending
+              ? "Saving…"
+              : editing
+                ? "Save changes"
+                : finishBook && canFinish
+                  ? "Save session & finish book"
+                  : "+ Save reading session"}
           </button>
           {editing && (
             <button type="button" className="btn block" onClick={() => navigate({ edit: "" })}>
@@ -496,6 +552,11 @@ export function LogForm({ userId, books, selected, bookSessions, date, today, ed
           )}
         </form>
       )}
+      <OfflineReadingQueue
+        queue={offline}
+        bookVersions={new Map(books.map((b) => [b.id, b.updated_at]))}
+        titles={new Map(books.map((b) => [b.id, b.title]))}
+      />
     </section>
   );
 }
