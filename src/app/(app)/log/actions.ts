@@ -3,13 +3,24 @@
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 
+import { planFinishBook } from "@/lib/finish-book";
 import { planSessionLog, type SessionLogInput } from "@/lib/session-log";
 import { fetchAllRows } from "@/data/fetch-all";
 import { LOG_SESSION_COLUMNS } from "@/data/log";
 import { clientToday } from "@/utils/client-date";
 import { requireUser } from "@/utils/supabase/server";
 
-export type LogActionState = { error?: string; message?: string };
+const QUEUED_CONFLICT =
+  "This book changed after the log was saved offline. Check its progress, then apply the log.";
+
+export type LogActionState = {
+  error?: string;
+  message?: string;
+  /** An offline log that needs review because the book changed since it was queued. */
+  conflict?: boolean;
+  /** The book's version after a successful save, so a queue can chain its own saves. */
+  bookVersion?: string;
+};
 
 const FIELDS: (keyof SessionLogInput)[] = [
   "date",
@@ -41,15 +52,18 @@ const PROGRESS_FIELDS = [
 
 function refreshSessionViews(bookId: string) {
   revalidatePath("/log");
+  revalidatePath("/log/history");
   revalidatePath(`/books/${bookId}`);
   revalidatePath("/library");
   revalidatePath("/insights");
 }
 
 /**
- * Save a new reading session, or an edit of one (sessionId). Planned on the
- * server from fresh rows (legacy saveLog rules); the database function then
- * re-checks it against the book version the form was opened with.
+ * Save a new reading session, an edit of one (sessionId), or a session that
+ * finishes the book (finishBook). A new session carries an operation id, so a
+ * retry after a lost response, or a sync from the offline queue, saves it once.
+ * Always planned on the server from fresh rows (legacy saveLog rules); the
+ * database functions then re-check it against the book version.
  */
 export async function saveSession(
   _prev: LogActionState,
@@ -57,11 +71,35 @@ export async function saveSession(
 ): Promise<LogActionState> {
   const bookId = z.guid().safeParse(formData.get("bookId"));
   const sessionId = String(formData.get("sessionId") ?? "");
+  const operation = String(formData.get("operation") ?? "");
+  const finishing = formData.get("finishBook") === "on";
+  // Replayed from this device's offline queue (queuedAt is set only there).
+  const queued = Boolean(operation && formData.get("queuedAt"));
   if (sessionId && !z.guid().safeParse(sessionId).success)
     return { error: "Unknown reading session." };
   if (!bookId.success) return { error: "Choose a book first." };
+  if (sessionId && (finishing || operation))
+    return { error: "Finish a book or sync an offline log from a new session, not an edit." };
+  if (finishing && operation)
+    return { error: "Finishing a book needs a connection; it can't be queued offline." };
   const { supabase, claims } = await requireUser();
   const userId = claims.sub;
+
+  if (operation) {
+    if (!z.guid().safeParse(operation).success || formData.get("queueOwner") !== userId)
+      return { error: "This pending log belongs to another account and can't be synced here." };
+    // Already synced (say, the response was lost): report success, don't re-plan.
+    const { data: receipt, error } = await supabase
+      .from("offline_session_receipts")
+      .select("book_id")
+      .eq("operation_id", operation)
+      .maybeSingle();
+    if (error) return { error: "Could not check this pending log. Try again." };
+    if (receipt)
+      return receipt.book_id === bookId.data
+        ? { message: "Reading session synced." }
+        : { error: "This pending log refers to a different book." };
+  }
 
   const { data: book } = await supabase
     .from("library_books")
@@ -70,8 +108,10 @@ export async function saveSession(
     .eq("user_id", userId)
     .maybeSingle();
   if (!book) return { error: "Choose one of your own books." };
-  if (sessionId && formData.get("bookVersion") !== book.updated_at)
-    return { error: "The book or its sessions changed. Reload before saving this edit." };
+  if ((sessionId || queued || finishing) && formData.get("bookVersion") !== book.updated_at)
+    return queued
+      ? { error: QUEUED_CONFLICT, conflict: true }
+      : { error: "The book or its sessions changed. Reload before saving." };
 
   const sessions = await fetchAllRows((from, to) =>
     supabase
@@ -119,21 +159,62 @@ export async function saveSession(
 
   // One transaction: the session, the book's progress and its checkpoint. It is
   // refused if the book changed since `book` was read (another tab, say).
-  const { data: saved, error } = await supabase.rpc("save_reading_session", {
+  const args = {
     p_book_id: book.id,
     p_expected_updated_at: book.updated_at,
     p_session: plan.session,
     p_current_page: plan.book.current_page,
     p_status: plan.book.status,
-    // The generated type marks every argument required; SQL accepts NULL here.
+    // The generated types mark every argument required; SQL accepts NULL here.
     p_started_on: plan.book.started_on as string,
-  });
+  };
+
+  if (finishing) {
+    const finish = planFinishBook(
+      book,
+      sessions,
+      plan,
+      {
+        finishedZone: String(formData.get("finishedZone") ?? ""),
+        rating: String(formData.get("finishRating") ?? ""),
+      },
+      clientToday(formData.get("today")),
+    );
+    if ("error" in finish) return { error: finish.error };
+    const { data: saved, error } = await supabase.rpc("finish_reading_session", {
+      ...args,
+      p_finished_on: finish.date,
+      p_finished_local_time: finish.time as string,
+      p_finished_time_zone: finish.zone as string,
+      p_rating: finish.rating as number,
+    });
+    if (error?.code === "40001")
+      return { error: "This book changed in another tab. Reload before finishing it." };
+    if (error?.code === "22023") return { error: error.message };
+    if (error || !saved) return { error: "Could not finish the book. Nothing was saved." };
+    refreshSessionViews(book.id);
+    return { message: `Book finished on ${finish.date}! Reading session saved.` };
+  }
+
+  const { data: saved, error } = operation
+    ? await supabase.rpc("sync_reading_session", { ...args, p_operation: operation })
+    : await supabase.rpc("save_reading_session", args);
   if (error?.code === "40001")
-    return { error: "This book changed in another tab. Reload and log the session again." };
+    return queued
+      ? { error: QUEUED_CONFLICT, conflict: true }
+      : { error: "This book changed in another tab. Reload and log the session again." };
   if (error?.code === "22023") return { error: error.message };
   if (error || !saved) return { error: "Could not save the session." };
   refreshSessionViews(book.id);
-  return { message: plan.summary };
+  const { data: after } = await supabase
+    .from("user_books")
+    .select("updated_at")
+    .eq("id", book.id)
+    .maybeSingle();
+  return {
+    message: queued ? "Reading session synced." : plan.summary,
+    bookVersion: after?.updated_at,
+  };
 }
 
 export async function deleteSession(sessionId: string): Promise<LogActionState> {
@@ -144,8 +225,6 @@ export async function deleteSession(sessionId: string): Promise<LogActionState> 
     p_session_id: sessionId,
   });
   if (error || !bookId) return { error: "Could not delete the session." };
-  revalidatePath("/log");
-  revalidatePath(`/books/${bookId}`);
-  revalidatePath("/library");
+  refreshSessionViews(bookId);
   return { message: "Reading session deleted." };
 }

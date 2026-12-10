@@ -5,6 +5,7 @@ import { z } from "zod";
 import { BookCover } from "@/components/BookCover";
 import { getLogData, type LogSession } from "@/data/log";
 import { ACTIVITY_LABELS, formatDate } from "@/lib/book-display";
+import { sessionSummary } from "@/lib/session-summary";
 import type { ActivityMode } from "@/lib/types";
 import { localToday } from "@/utils/local-today";
 
@@ -17,30 +18,6 @@ const ISO = /^\d{4}-\d{2}-\d{2}$/;
 const modeOf = (s: LogSession) => (s.activity_mode || "reading") as ActivityMode;
 const positive = (n: number | null) => (n && n > 0 ? n : 0);
 const fmtTime = (m: number) => (m >= 60 ? `${Math.floor(m / 60)}h ${m % 60}m` : `${m}m`);
-
-function detail(s: LogSession) {
-  if (s.log_type === "time_only") return `Time only · ${s.duration_minutes}m · pages not tracked`;
-  if (s.log_type === "percent") {
-    const estimate =
-      s.estimated_pages == null
-        ? "page estimate unavailable"
-        : `~${s.estimated_pages} estimated pages`;
-    return `Percentage · ${s.duration_minutes}m · ${s.progress_start_percent}%–${s.progress_end_percent}% · ${estimate}`;
-  }
-  const method =
-    s.log_type === "audio_position"
-      ? `Audio ${s.audio_start_minute}–${s.audio_end_minute} min`
-      : "Pages";
-  const pages =
-    s.pages_read == null
-      ? s.log_type === "audio_position"
-        ? "no page count"
-        : "Pages not recorded"
-      : `${s.pages_read} ${modeOf(s) === "audiobook" ? "page-equivalents" : "pages"}${
-          s.log_type === "pages" && s.end_page != null ? ` · stopped on p. ${s.end_page}` : ""
-        }`;
-  return `${method} · ${s.duration_minutes}m · ${pages}`;
-}
 
 export default async function LogPage({ searchParams }: PageProps<"/log">) {
   const params = await searchParams;
@@ -83,7 +60,13 @@ export default async function LogPage({ searchParams }: PageProps<"/log">) {
       <h1 className="heading">Log Reading</h1>
       <p className="subtitle">
         Label each session as Reading Only, Audiobook Only, or Read + Listen. Enter the page you
-        stopped on. Pages are never estimated.
+        stopped on, or an e-reader&apos;s percentage; pages from a percentage are estimated and kept
+        apart from pages you count.
+      </p>
+      <p>
+        <Link href="/log/history" className="btn sm">
+          Browse earlier sessions
+        </Link>
       </p>
       {params.updated === "1" && !editing && (
         <p className="notice" role="status">
@@ -174,7 +157,7 @@ export default async function LogPage({ searchParams }: PageProps<"/log">) {
                           <span>
                             {s.start_local_time ? `${s.start_local_time.slice(0, 5)} · ` : ""}
                             {s.read_number > 1 ? `Reread #${s.read_number - 1} · ` : ""}
-                            {detail(s)}
+                            {sessionSummary(s)}
                           </span>
                           <Link
                             href={`${showHref(show)}&edit=${s.id}`}

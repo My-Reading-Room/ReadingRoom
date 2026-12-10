@@ -226,6 +226,28 @@ export type Database = {
         };
         Relationships: [];
       };
+      offline_session_receipts: {
+        Row: {
+          book_id: string;
+          operation_id: string;
+          session_id: string;
+          user_id: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          book_id: string;
+          operation_id: string;
+          session_id: string;
+          user_id: string;
+        };
+        Update: {
+          book_id?: string;
+          operation_id?: string;
+          session_id?: string;
+          user_id?: string;
+        };
+        Relationships: [];
+      };
       profile_share_invites: {
         Row: {
           access_level: string;
@@ -821,6 +843,21 @@ export type Database = {
         };
         Returns: string;
       };
+      finish_reading_session: {
+        Args: {
+          p_book_id: string;
+          p_current_page: number;
+          p_expected_updated_at: string;
+          p_finished_local_time: string;
+          p_finished_on: string;
+          p_finished_time_zone: string;
+          p_rating: number;
+          p_session: Json;
+          p_started_on: string;
+          p_status: string;
+        };
+        Returns: string;
+      };
       friendship_action: { Args: { p_action: string; p_other: string }; Returns: string };
       get_viewable_profile_summaries: {
         Args: { p_year?: number };
@@ -870,6 +907,18 @@ export type Database = {
         Returns: string;
       };
       shares_reading_circle: { Args: { p_other_user_id: string }; Returns: boolean };
+      sync_reading_session: {
+        Args: {
+          p_book_id: string;
+          p_current_page: number;
+          p_expected_updated_at: string;
+          p_operation: string;
+          p_session: Json;
+          p_started_on: string;
+          p_status: string;
+        };
+        Returns: string;
+      };
     };
     Enums: {
       [_ in never]: never;

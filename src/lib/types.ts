@@ -55,4 +55,8 @@ export type ReadPass = {
   started_on: IsoDate | null;
   finished_on: IsoDate | null;
   finished_year: number | null;
+  /** Local HH:MM finish, only when it follows from a logged session (never a guessed midnight). */
+  finished_local_time?: string | null;
+  finished_time_zone?: string | null;
+  finished_time_source?: "calculated" | null;
 };
