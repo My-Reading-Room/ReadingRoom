@@ -76,7 +76,9 @@ export default async function LogPage({ searchParams }: PageProps<"/log">) {
       <div className="grid2 log-grid">
         {/* Not keyed on the book version: a save must not remount the form and drop its message. */}
         <LogForm
-          key={`${editing?.id ?? selected?.id ?? "none"}-${date}`}
+          // Keyed on the requested book, not the resolved one: finishing the default
+          // book changes the default, and a remount would drop the confirmation.
+          key={`${editing?.id ?? (typeof params.book === "string" ? params.book : "default")}-${date}`}
           userId={userId}
           books={books}
           selected={selected}

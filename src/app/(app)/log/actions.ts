@@ -3,6 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 
+import { parseReview } from "@/lib/book-review";
 import { planFinishBook } from "@/lib/finish-book";
 import { planSessionLog, type SessionLogInput } from "@/lib/session-log";
 import { fetchAllRows } from "@/data/fetch-all";
@@ -181,19 +182,34 @@ export async function saveSession(
       clientToday(formData.get("today")),
     );
     if ("error" in finish) return { error: finish.error };
+    const review = parseReview(
+      {
+        body: formData.get("finishReview"),
+        visibility: formData.get("finishVisibility"),
+        spoiler: formData.get("finishSpoiler"),
+      },
+      { optional: true },
+    );
+    if ("error" in review) return { error: review.error };
     const { data: saved, error } = await supabase.rpc("finish_reading_session", {
       ...args,
       p_finished_on: finish.date,
       p_finished_local_time: finish.time as string,
       p_finished_time_zone: finish.zone as string,
       p_rating: finish.rating as number,
+      p_review_body: review.review?.body as string,
+      p_review_visibility: review.review?.visibility as string,
+      p_review_spoiler: review.review?.spoiler as boolean,
     });
     if (error?.code === "40001")
       return { error: "This book changed in another tab. Reload before finishing it." };
     if (error?.code === "22023") return { error: error.message };
     if (error || !saved) return { error: "Could not finish the book. Nothing was saved." };
     refreshSessionViews(book.id);
-    return { message: `Book finished on ${finish.date}! Reading session saved.` };
+    if (review.review) revalidatePath("/friends");
+    return {
+      message: `Finished ${book.title} on ${finish.date}! Reading session${review.review ? " and review" : ""} saved.`,
+    };
   }
 
   const { data: saved, error } = operation

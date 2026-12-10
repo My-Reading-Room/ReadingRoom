@@ -37,6 +37,55 @@ export type Database = {
           },
         ];
       };
+      book_reviews: {
+        Row: {
+          body: string;
+          book_id: string;
+          created_at: string;
+          shared_at: string | null;
+          spoiler: boolean;
+          updated_at: string;
+          user_id: string;
+          visibility: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          body: string;
+          book_id: string;
+          created_at?: string;
+          shared_at?: string | null;
+          spoiler?: boolean;
+          updated_at?: string;
+          user_id: string;
+          visibility?: string;
+        };
+        Update: {
+          body?: string;
+          book_id?: string;
+          created_at?: string;
+          shared_at?: string | null;
+          spoiler?: boolean;
+          updated_at?: string;
+          user_id?: string;
+          visibility?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "book_reviews_book_id_fkey";
+            columns: ["book_id"];
+            isOneToOne: true;
+            referencedRelation: "library_books";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "book_reviews_book_id_fkey";
+            columns: ["book_id"];
+            isOneToOne: true;
+            referencedRelation: "user_books";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
       circle_members: {
         Row: {
           circle_id: string;
@@ -852,6 +901,9 @@ export type Database = {
           p_finished_on: string;
           p_finished_time_zone: string;
           p_rating: number;
+          p_review_body: string;
+          p_review_spoiler: boolean;
+          p_review_visibility: string;
           p_session: Json;
           p_started_on: string;
           p_status: string;
