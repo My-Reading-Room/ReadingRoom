@@ -1,6 +1,8 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 
+import { sessionPageProgress } from "@/lib/insights-period";
+
 import { BookCover } from "@/components/BookCover";
 import { getBookDetail } from "@/data/books";
 import { formatDate, formatRating, statusText } from "@/lib/book-display";
@@ -38,10 +40,7 @@ export default async function BookPage({ params, searchParams }: PageProps<"/boo
     (n, s) => n + (s.duration_minutes > 0 ? s.duration_minutes : 0),
     0,
   );
-  const pages = sessions.reduce(
-    (n, s) => n + (s.pages_read && s.pages_read > 0 ? s.pages_read : 0),
-    0,
-  );
+  const pages = sessions.reduce((n, s) => n + sessionPageProgress(s).combined, 0);
   const audioPages = sessions
     .filter((s) => s.activity_mode === "audiobook")
     .reduce((n, s) => n + (s.pages_read && s.pages_read > 0 ? s.pages_read : 0), 0);

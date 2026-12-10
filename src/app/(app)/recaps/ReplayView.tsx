@@ -68,6 +68,8 @@ export function replayShareText(recap: Recap) {
     `Tracked pages progressed: ${recap.hasSessionData ? nf(recap.pages) : "not recorded"}`,
     `Active days: ${recap.hasSessionData ? nf(recap.activeDays) : "not recorded"}`,
   ];
+  if (recap.estimatedPages != null)
+    lines.splice(4, 0, `Estimated pages from percentage logs: ~${nf(recap.estimatedPages)}`);
   if (recap.goal?.days) lines.push(`Daily goals met: ${recap.goal.daysMet} / ${recap.goal.days}`);
   if (recap.topBooks[0]) lines.push(`Most-read by time: ${recap.topBooks[0].book.title}`);
   return lines.join("\n");
@@ -203,6 +205,9 @@ function cards(r: Recap): Card[] {
           <div className="replay-facts">
             <Fact number={minutesText} label="Reading time" />
             <Fact number={r.hasSessionData ? nf(r.pages) : "—"} label="Pages progressed" />
+            {r.estimatedPages != null && (
+              <Fact number={`~${nf(r.estimatedPages)}`} label="Estimated pages (percentage logs)" />
+            )}
             <Fact number={r.hasSessionData ? nf(r.activeDays) : "—"} label="Active days" />
             <Fact number={nf(r.finished.length)} label="Books completed" />
             <Fact number={r.hasSessionData ? nf(r.sessions) : "—"} label="Reading sessions" />

@@ -3,6 +3,7 @@
  * same boundary.
  * Metrics reuse the same pure calculations as the owner's Insights screen.
  */
+import { sessionPageProgress } from "./insights-period";
 import {
   TIME_OF_DAY,
   WEEKDAYS,
@@ -62,10 +63,9 @@ const validMinutes = (row: SessionInput | null | undefined) => {
   const n = Number(row?.duration_minutes);
   return Number.isFinite(n) && n > 0 ? n : 0;
 };
+// Progress counts percentage estimates too (sessionPageProgress); speed never does.
 const validPages = (row: SessionInput | null | undefined) =>
-  row?.pages_read != null && Number.isFinite(Number(row.pages_read)) && Number(row.pages_read) > 0
-    ? Number(row.pages_read)
-    : 0;
+  row ? sessionPageProgress(row).combined : 0;
 const modeOf = (s: SessionInput) =>
   ["audiobook", "read_listen"].includes(s.activity_mode as string) ? s.activity_mode : "reading";
 

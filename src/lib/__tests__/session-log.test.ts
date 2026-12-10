@@ -1,6 +1,8 @@
 import { describe, expect, test } from "vitest";
 
+import { bookReadingDays, readingSpeedStats } from "@/lib/reading-metrics";
 import { planSessionLog, type SessionLogInput } from "@/lib/session-log";
+import { estimatePercentPages } from "@/lib/session-percent-progress";
 
 const today = "2026-11-20";
 const book = {
@@ -24,8 +26,11 @@ const input = (changes: Partial<SessionLogInput> = {}): SessionLogInput => ({
   audioEnd: "",
   ...changes,
 });
-const plan = (changes: Partial<SessionLogInput> = {}, b = book, sessions: object[] = []) =>
-  planSessionLog(b, sessions, input(changes), { today });
+const plan = (
+  changes: Partial<SessionLogInput> = {},
+  b: Parameters<typeof planSessionLog>[0] = book,
+  sessions: object[] = [],
+) => planSessionLog(b, sessions, input(changes), { today });
 const error = (r: ReturnType<typeof plan>) => ("error" in r ? r.error : null);
 const ok = (r: ReturnType<typeof plan>) => {
   if ("error" in r) throw new Error(r.error);
@@ -138,5 +143,178 @@ describe("validation and side effects", () => {
       ],
     };
     expect(error(plan({}, finished))).toMatch(/already finished/);
+  });
+});
+
+// Ported from Cy's PR #51 (Batch 08); chapters retired, edition_id replaces his revision stamp.
+describe("editing a saved session", () => {
+  const original = {
+    id: "original",
+    user_book_id: "dune",
+    session_date: "2026-11-19",
+    created_at: "2026-11-19T20:00:00Z",
+    read_number: 1,
+    log_type: "pages",
+    start_page: 120,
+    end_page: 145,
+    pages_read: 25,
+  };
+  test("keeps a known original range while editing minutes and notes", () => {
+    const r = ok(
+      planSessionLog(
+        { ...book, current_page: 145 },
+        [original],
+        input({
+          date: original.session_date,
+          startingPage: "120",
+          endingPage: "145",
+          minutes: "45",
+          notes: "Private",
+        }),
+        { today, editing: original },
+      ),
+    );
+    expect(r.session).toMatchObject({
+      start_page: 120,
+      end_page: 145,
+      pages_read: 25,
+      duration_minutes: 45,
+      notes: "Private",
+    });
+    expect(r.checkpointPage).toBe(145);
+  });
+  test("blocks a page edit overlapping a later same-day log", () => {
+    const later = {
+      ...original,
+      id: "later",
+      created_at: "2026-11-19T22:00:00Z",
+      start_page: 145,
+      end_page: 160,
+      pages_read: 15,
+    };
+    const r = planSessionLog(
+      book,
+      [original, later],
+      input({ date: original.session_date, startingPage: "120", endingPage: "147" }),
+      { today, editing: original },
+    );
+    expect(error(r)).toMatch(/overlaps a recorded page range/);
+  });
+  test("retains a legacy page count when the reader does not add positions", () => {
+    const older = { ...original, start_page: null, end_page: null };
+    const r = ok(
+      planSessionLog(
+        book,
+        [older],
+        input({ date: older.session_date, startingPage: "", endingPage: "", minutes: "18" }),
+        { today, editing: older },
+      ),
+    );
+    expect(r.session).toMatchObject({
+      start_page: null,
+      end_page: null,
+      pages_read: 25,
+      duration_minutes: 18,
+    });
+    expect(r.checkpointPage).toBeNull();
+  });
+});
+
+describe("time-only and percentage logs", () => {
+  test.each(["reading", "audiobook", "read_listen"])(
+    "records time without changing %s page progress",
+    (mode) => {
+      const r = ok(plan({ method: "time_only", mode, startTime: "00:00" }));
+      expect(r.session).toMatchObject({
+        log_type: "time_only",
+        start_local_time: "00:00",
+        pages_read: null,
+        start_page: null,
+        end_page: null,
+        audio_start_minute: null,
+      });
+      expect(r.checkpointPage).toBeNull();
+      expect(r.book.current_page).toBe(120);
+      expect(r.summary).toContain("pages not tracked");
+    },
+  );
+
+  test("requires real logged minutes and preserves measured speed for mixed histories", () => {
+    expect(error(plan({ method: "time_only", minutes: "0" }))).toMatch(/valid reading minutes/);
+    expect(error(plan({ method: "time_only", startTime: "24:00" }))).toMatch(
+      /valid local start time/,
+    );
+    const exact = ok(plan()).session;
+    const duration = ok(plan({ method: "time_only", minutes: "90" })).session;
+    const percent = ok(
+      plan({ method: "percent", startingPercent: "25", endingPercent: "32" }),
+    ).session;
+    expect(readingSpeedStats([exact, duration, { ...percent, estimated_pages: 42 }])).toMatchObject(
+      { pagesPerHour: 60, minutes: 30, excludedMinutes: 120 },
+    );
+    expect(bookReadingDays(book, [duration], { today }).readingDays).toBe(1);
+  });
+
+  const edition = { ...book, page_count: 400, edition_id: "edition-a" };
+  const later = {
+    id: "later",
+    user_book_id: book.id,
+    session_date: "2026-11-18",
+    log_type: "percent",
+    read_number: 1,
+    edition_id: "edition-a",
+    progress_start_percent: 32,
+    progress_end_percent: 40,
+    progress_edition_page_count: 400,
+  };
+  test("estimates only the percentage delta and keeps estimates out of pages_read", () => {
+    const r = ok(plan({ method: "percent", startingPercent: "25", endingPercent: "32" }, edition));
+    expect(r.summary).toContain("~28 estimated pages");
+    expect(r.session).toMatchObject({
+      pages_read: null,
+      progress_start_percent: 25,
+      progress_end_percent: 32,
+    });
+    expect(r.book).toMatchObject({ status: "reading", current_page: 120 });
+    expect(estimatePercentPages(0.1, 0.15, 1000)).toBe(1);
+  });
+
+  test("requires an explicit start when this edition has no earlier percentage log", () => {
+    expect(
+      error(
+        plan({ method: "percent", endingPercent: "50" }, { ...edition, edition_id: "edition-b" }, [
+          later,
+        ]),
+      ),
+    ).toMatch(/starting and ending/);
+    const r = ok(
+      plan(
+        { method: "percent", startingPercent: "90", endingPercent: "100" },
+        { ...edition, page_count: null },
+      ),
+    );
+    expect(r.summary).toContain("estimate unavailable");
+    expect(r.book.status).toBe("reading");
+  });
+
+  test("suggests the preceding log in this edition and checks later backdated bounds", () => {
+    expect(
+      ok(plan({ method: "percent", endingPercent: "45" }, edition, [later])).session
+        .progress_start_percent,
+    ).toBe(40);
+    expect(
+      error(
+        plan(
+          { date: "2026-11-17", method: "percent", startingPercent: "25", endingPercent: "33" },
+          edition,
+          [later],
+        ),
+      ),
+    ).toMatch(/conflicts/);
+    expect(
+      error(
+        plan({ method: "percent", startingPercent: "39", endingPercent: "50" }, edition, [later]),
+      ),
+    ).toMatch(/conflicts/);
   });
 });

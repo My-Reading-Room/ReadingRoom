@@ -11,6 +11,7 @@ import {
   dailyGoalForYear,
   formatTime,
   modeOf,
+  combinedPageTotals,
   pageTotals,
   periodGroups,
   periodSpec,
@@ -100,8 +101,12 @@ export function InsightsView({ data, today }: { data: InsightsData; today: IsoDa
   }, [data, today, period, year, bookFilter, mode, metric]);
 
   const { entries, spec } = ctx;
-  const minutes = sumOf(entries, "duration_minutes"),
-    pages = sumOf(entries, "pages_read");
+  const minutes = sumOf(entries, "duration_minutes");
+  // Percentage logs add estimated pages to progress (labelled), never to speed.
+  const pageProgress = combinedPageTotals(entries);
+  const pages = pageProgress.combined;
+  const pagesLabel =
+    pageProgress.estimated > 0 ? "Pages progressed (incl. estimates)" : "Pages progressed";
   const pageEntries = entries.filter((s) => s.pages_read != null && modeOf(s) !== "audiobook");
   const pageMinutes = sumOf(pageEntries, "duration_minutes");
   const totals = pageTotals(entries);
@@ -312,7 +317,7 @@ export function InsightsView({ data, today }: { data: InsightsData; today: IsoDa
           <h2 className="section-title">{spec.label} snapshot</h2>
           <div className="kpis summary-kpis">
             <Kpi value={formatTime(minutes)} label="Reading time" />
-            <Kpi value={pages.toLocaleString("en-US")} label="Pages progressed" />
+            <Kpi value={pages.toLocaleString("en-US")} label={pagesLabel} />
             <Kpi value={activeDays} label="Days with activity" />
             <Kpi value={entries.length} label="Sessions" />
             <Kpi
@@ -389,7 +394,7 @@ export function InsightsView({ data, today }: { data: InsightsData; today: IsoDa
       <div id="insights-overview" />
       <div className="kpis">
         <Kpi value={formatTime(minutes)} label="Reading time" />
-        <Kpi value={pages.toLocaleString("en-US")} label="Pages progressed" />
+        <Kpi value={pages.toLocaleString("en-US")} label={pagesLabel} />
         <Kpi value={periodBooks} label="Books read" />
         <Kpi value={activeDays} label="Active days" />
         <Kpi value={entries.length} label="Reading sessions" />
@@ -398,6 +403,12 @@ export function InsightsView({ data, today }: { data: InsightsData; today: IsoDa
           label="Read pages / hour"
         />
         <Kpi value={totals.physical.toLocaleString("en-US")} label="Physical read pages" />
+        {pageProgress.estimated > 0 && (
+          <Kpi
+            value={`~${pageProgress.estimated.toLocaleString("en-US")}`}
+            label="Estimated pages (percentage logs)"
+          />
+        )}
         <Kpi
           value={totals.audioEquivalent.toLocaleString("en-US")}
           label="Audiobook page-equivalents"
@@ -631,8 +642,8 @@ export function InsightsView({ data, today }: { data: InsightsData; today: IsoDa
       <LibrarySection ctx={ctx} />
       <p className="tiny settings-row">
         Pages progressed includes physical-reading pages and audiobook-only print-edition
-        page-equivalents, labeled separately. Read pages/hour excludes audiobook-only sessions.
-        Nothing is estimated.
+        page-equivalents, labeled separately, plus estimated pages from percentage logs when there
+        are any. Read pages/hour excludes audiobook-only sessions and never uses estimates.
       </p>
       {drillModal}
     </>

@@ -191,6 +191,8 @@ function makeSummary(
   const timed = rows.filter((s) => validPositive(s.duration_minutes) > 0);
   const minutes = timed.reduce((n, s) => n + validPositive(s.duration_minutes), 0);
   const pages = rows.reduce((n, s) => n + pageValue(s), 0);
+  // Percentage logs carry estimates only; they're reported apart from measured pages.
+  const estimates = rows.filter((s) => s.log_type === "percent" && s.estimated_pages != null);
   const physicalPages = rows
     .filter((s) => (s.activity_mode || "reading") !== "audiobook")
     .reduce((n, s) => n + pageValue(s), 0);
@@ -292,6 +294,9 @@ function makeSummary(
   return {
     minutes,
     pages,
+    estimatedPages: estimates.length
+      ? estimates.reduce((sum, s) => sum + Number(s.estimated_pages), 0)
+      : null,
     physicalPages,
     audioPages,
     activeDays: days.length,

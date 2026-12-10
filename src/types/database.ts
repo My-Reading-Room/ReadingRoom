@@ -463,9 +463,13 @@ export type Database = {
           duration_minutes: number;
           edition_id: string;
           end_page: number | null;
+          estimated_pages: number | null;
           id: string;
           log_type: string;
           pages_read: number | null;
+          progress_edition_page_count: number | null;
+          progress_end_percent: number | null;
+          progress_start_percent: number | null;
           read_number: number;
           session_date: string;
           start_local_time: string | null;
@@ -482,9 +486,13 @@ export type Database = {
           duration_minutes: number;
           edition_id: string;
           end_page?: number | null;
+          estimated_pages?: never;
           id?: string;
           log_type: string;
           pages_read?: number | null;
+          progress_edition_page_count?: number | null;
+          progress_end_percent?: number | null;
+          progress_start_percent?: number | null;
           read_number?: number;
           session_date?: string;
           start_local_time?: string | null;
@@ -500,9 +508,13 @@ export type Database = {
           duration_minutes?: number;
           edition_id?: string;
           end_page?: number | null;
+          estimated_pages?: never;
           id?: string;
           log_type?: string;
           pages_read?: number | null;
+          progress_edition_page_count?: number | null;
+          progress_end_percent?: number | null;
+          progress_start_percent?: number | null;
           read_number?: number;
           session_date?: string;
           start_local_time?: string | null;
@@ -800,6 +812,15 @@ export type Database = {
       create_friend_invite: { Args: Record<PropertyKey, never>; Returns: string };
       create_reading_circle: { Args: Record<PropertyKey, never>; Returns: string };
       delete_reading_session: { Args: { p_session_id: string }; Returns: string };
+      edit_reading_session: {
+        Args: {
+          p_checkpoint_page: number;
+          p_expected_updated_at: string;
+          p_session: Json;
+          p_session_id: string;
+        };
+        Returns: string;
+      };
       friendship_action: { Args: { p_action: string; p_other: string }; Returns: string };
       get_viewable_profile_summaries: {
         Args: { p_year?: number };

@@ -1,5 +1,11 @@
 import { bookChartColors } from "@/lib/book-chart-colors";
-import { addDays, formatTime, inGroup, weekStart } from "@/lib/insights-period";
+import {
+  addDays,
+  formatTime,
+  inGroup,
+  sessionPageProgress,
+  weekStart,
+} from "@/lib/insights-period";
 import { readingSpeedStats } from "@/lib/reading-metrics";
 import { dailyGoalTimeSeries } from "@/lib/reading-metrics";
 
@@ -48,11 +54,12 @@ const goalSeries = (ctx: InsightsContext) =>
 export function ActivityChart({ ctx }: { ctx: InsightsContext }) {
   const { entries, groups, metric, period, today } = ctx;
   const colors = bookChartColors(ctx.books, entries);
-  const field = metric === "minutes" ? "duration_minutes" : "pages_read";
   const mapped = groups.map((g) => {
     const totals = new Map<string, number>();
     for (const s of entries.filter((s) => inGroup(g, s.session_date))) {
-      totals.set(s.user_book_id, (totals.get(s.user_book_id) ?? 0) + num(s[field]));
+      const value =
+        metric === "minutes" ? num(s.duration_minutes) : sessionPageProgress(s).combined;
+      totals.set(s.user_book_id, (totals.get(s.user_book_id) ?? 0) + value);
     }
     return { ...g, totals, total: [...totals.values()].reduce((a, b) => a + b, 0) };
   });
