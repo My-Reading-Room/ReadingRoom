@@ -27,6 +27,8 @@ export function isValidISBN(value: unknown): boolean {
     for (let i = 0; i < 10; i++) sum += (10 - i) * (isbn[i] === "X" ? 10 : Number(isbn[i]));
     return sum % 11 === 0;
   }
+  // An ISBN-13 starts 978 or 979; other EAN-13s (e.g. a store's "294…" ebook id) aren't ISBNs.
+  if (!/^97[89]/.test(isbn)) return false;
   let sum = 0;
   for (let i = 0; i < 13; i++) sum += Number(isbn[i]) * (i % 2 ? 3 : 1);
   return sum % 10 === 0;

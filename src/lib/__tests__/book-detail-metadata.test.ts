@@ -191,3 +191,9 @@ test("identifier-only ASIN cannot be passed to ISBN endpoint without validation"
     stubbable.fetch = old;
   }
 });
+
+test("a 13-digit code must be a 978/979 ISBN, not just a valid EAN", () => {
+  assert.equal(isValidISBN("9780441172719"), true);
+  // Barnes & Noble ebook id from a real Goodreads export: valid check digit, not an ISBN.
+  assert.equal(isValidISBN("2940014544085"), false);
+});
