@@ -35,7 +35,7 @@ const ALREADY_OWNED = "That edition is already in your library.";
  * A book's note lives in book_private_notes, which only its owner can read
  * (friends can read user_books rows). Blank removes it.
  */
-async function saveNote(supabase: ReaderClient, userId: string, bookId: string, note: unknown) {
+export async function saveNote(supabase: ReaderClient, userId: string, bookId: string, note: unknown) {
   const text = typeof note === "string" ? note.trim() : "";
   const { error } = text
     ? await supabase

@@ -7,6 +7,7 @@ import { fetchAllRows } from "@/data/fetch-all";
 import { enrichBookMetadata } from "@/lib/catalog";
 import { allowedCoverUrl } from "@/lib/cover-hosts";
 import { isValidISBN, normalizeISBN } from "@/lib/book-detail-metadata";
+import { REVIEW_MAX } from "@/lib/book-review";
 import { prepareGoodreadsImport } from "@/lib/goodreads-import";
 import { ENRICH_BATCH, IMPORT_BATCH } from "@/lib/import-limits";
 import {
@@ -19,7 +20,7 @@ import {
 import type { UserBook } from "@/lib/types";
 import { rateLimit } from "@/utils/api/rate-limit";
 import { catalogServer } from "@/utils/catalog-server";
-import { addBook, saveBook } from "@/utils/supabase/book-writes";
+import { addBook, saveBook, saveNote } from "@/utils/supabase/book-writes";
 import { requireUser } from "@/utils/supabase/server";
 
 const date = z
@@ -105,12 +106,17 @@ const importRow = z
       .max(100)
       .default([]),
     notes: z.string().max(20_000).default(""),
+    // Longer reviews are skipped (and counted), not cut short.
+    review: z
+      .object({ body: z.string().trim().min(1).max(20_000), spoiler: z.boolean() })
+      .nullish()
+      .transform((v) => v ?? null),
     _grReadCount: z.number().int().min(0).max(1000).optional(),
   })
   .strip();
 
 const IMPORT_COLUMNS = Object.keys(importRow.shape).filter(
-  (k) => k !== "_grReadCount",
+  (k) => k !== "_grReadCount" && k !== "review",
 ) as (keyof UserBook)[];
 
 export type ImportBatchResult = {
@@ -121,7 +127,55 @@ export type ImportBatchResult = {
   existing?: number;
   /** Books in this batch, for the metadata step. */
   ids?: string[];
+  /** Goodreads reviews saved as private reviews, and ones skipped. */
+  reviews?: number;
+  reviewsSkipped?: number;
 };
+
+/**
+ * Save Goodreads reviews as private reviews. A book that already has a review
+ * keeps it. Earlier imports stored "My Review" as the book's note; a note that
+ * is exactly the review text is cleared now that the review exists.
+ */
+async function importReviews(
+  supabase: Awaited<ReturnType<typeof ownBooks>>["supabase"],
+  userId: string,
+  items: { bookId: string; note: string | null; review: { body: string; spoiler: boolean } }[],
+) {
+  if (!items.length) return { saved: 0, skipped: 0 };
+  const { data: existing, error } = await supabase
+    .from("book_reviews")
+    .select("book_id")
+    .in(
+      "book_id",
+      items.map((i) => i.bookId),
+    );
+  if (error) return { saved: 0, skipped: items.length };
+  const reviewed = new Set(existing.map((r) => r.book_id));
+  let saved = 0,
+    skipped = 0;
+  for (const { bookId, note, review } of items) {
+    if (reviewed.has(bookId) || review.body.length > REVIEW_MAX) {
+      skipped++;
+      continue;
+    }
+    const { error: insertError } = await supabase.from("book_reviews").insert({
+      book_id: bookId,
+      user_id: userId,
+      body: review.body,
+      spoiler: review.spoiler,
+      visibility: "private",
+    });
+    if (insertError) {
+      skipped++;
+      continue;
+    }
+    reviewed.add(bookId);
+    saved++;
+    if (note?.trim() === review.body) await saveNote(supabase, userId, bookId, "");
+  }
+  return { saved, skipped };
+}
 
 /** Run `task` over `items`, four at a time; returns how many failed. */
 async function inBatches<T>(items: T[], task: (item: T) => Promise<void>): Promise<number> {
@@ -165,11 +219,16 @@ export async function importGoodreadsBatch(rows: unknown): Promise<ImportBatchRe
   let order = books.reduce((max, b) => Math.max(max, b.shelf_order || 0), 0);
   // CSV values are the reader's own: the ISBN may pick a shared edition, and
   // everything else is kept as their overrides (docs/CATALOG_SPLIT.md section 3).
+  const idOf = new Map<object, string>();
   const inserts = plan.additions.map((row) => ({
     ...(Object.fromEntries(
       IMPORT_COLUMNS.map((k) => [k, (row as Record<string, unknown>)[k]]),
     ) as Partial<UserBook>),
-    id: crypto.randomUUID(),
+    id: (() => {
+      const id = crypto.randomUUID();
+      idOf.set(row, id);
+      return id;
+    })(),
     shelf_order: ++order,
   }));
   const ids: string[] = [];
@@ -195,8 +254,21 @@ export async function importGoodreadsBatch(rows: unknown): Promise<ImportBatchRe
       .map((b) => (b as { id?: string }).id)
       .filter((id): id is string => !!id && books.some((x) => x.id === id)),
   );
+  const reviews = await importReviews(
+    supabase,
+    userId,
+    plan.reviews.flatMap(({ book, existing, review }) => {
+      const bookId = existing ? (existing as UserBook).id : idOf.get(book);
+      // A new book that failed to save has no id here; its review is skipped with it.
+      return bookId && (existing || ids.includes(bookId))
+        ? [{ bookId, note: existing ? (existing as UserBook).notes : null, review }]
+        : [];
+    }),
+  );
   revalidatePath("/library");
   return {
+    reviews: reviews.saved,
+    reviewsSkipped: reviews.skipped,
     ...(failed
       ? {
           error: `${failed} book${failed === 1 ? "" : "s"} could not be saved. Import the file again to retry them.`,
