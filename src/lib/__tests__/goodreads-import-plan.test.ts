@@ -1,6 +1,11 @@
 import { describe, expect, test } from "vitest";
 
-import { goodreadsReview, parseGoodreads, prepareGoodreadsImport } from "@/lib/goodreads-import";
+import {
+  goodreadsReview,
+  goodreadsShelves,
+  parseGoodreads,
+  prepareGoodreadsImport,
+} from "@/lib/goodreads-import";
 
 const header =
   "Book Id,Title,Author,ISBN13,My Rating,Exclusive Shelf,Date Read,My Review,Spoiler,Private Notes";
@@ -80,5 +85,50 @@ describe("Goodreads book ids", () => {
     expect(byId("b4")?.goodreads_book_id).toBe("333");
     expect(byId("b3")).toBeUndefined();
     expect(plan.additions).toHaveLength(1);
+  });
+});
+
+describe("Goodreads shelves", () => {
+  test("custom shelves become My shelves names; built-in ones don't", () => {
+    expect(goodreadsShelves("to-read, christmas-list, favorites, book_club_2026")).toEqual([
+      "Christmas list",
+      "Book club 2026",
+    ]);
+    expect(goodreadsShelves("read, currently-reading, dnf")).toEqual([]);
+    expect(goodreadsShelves("")).toEqual([]);
+    expect(goodreadsShelves("sci-fi, Sci-Fi, sci_fi")).toEqual(["Sci fi"]);
+  });
+});
+
+describe("import preview entries", () => {
+  const csvRows = parseGoodreads(
+    [
+      "Book Id,Title,Author,ISBN13,Number of Pages,Exclusive Shelf,Bookshelves",
+      "1,Dune,Frank Herbert,,604,read,owned",
+      "2,Jurassic Park,Michael Crichton,,400,read,",
+      "3,The Hobbit,J.R.R. Tolkien,,310,to-read,",
+      "4,The Hobbit,J.R.R. Tolkien,,310,to-read,",
+    ].join("\n"),
+    { userId: "u1", uuid: () => "id" },
+  );
+  const library = [
+    { id: "b1", title: "Dune", author: "Frank Herbert", page_count: 604, goodreads_book_id: "1" },
+    { id: "b2", title: "Jurassic Park", author: "Michael Crichton", page_count: null },
+  ];
+  test("say per row what importing would do", () => {
+    const { entries } = prepareGoodreadsImport(csvRows, library);
+    expect(entries.map((e) => [e.index, e.kind])).toEqual([
+      [0, "update"],
+      [1, "update"],
+      [2, "new"],
+      [3, "duplicate"],
+    ]);
+    // Dune only gains a shelf; Jurassic Park gains its page count and Goodreads id.
+    expect(entries[0].fills).toEqual(["shelves: Owned"]);
+    expect(entries[1].fills).toEqual(expect.arrayContaining(["page count", "Goodreads ID"]));
+  });
+  test("a book with nothing to fill is up to date", () => {
+    const rows = csvRows.slice(0, 1).map((r) => ({ ...r, shelves: [] }));
+    expect(prepareGoodreadsImport(rows, library).entries[0].kind).toBe("unchanged");
   });
 });

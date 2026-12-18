@@ -5449,3 +5449,21 @@ dialog.modal::backdrop {
   display: grid;
   gap: 0.5rem;
 }
+
+/* Goodreads import preview */
+.import-section {
+  margin-top: 1rem;
+}
+.import-list {
+  list-style: none;
+  padding: 0;
+  max-height: 28rem;
+  overflow-y: auto;
+  display: grid;
+  gap: 0.4rem;
+}
+.import-row {
+  display: flex;
+  gap: 0.6rem;
+  align-items: center;
+}
