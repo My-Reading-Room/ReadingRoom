@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 
-import { getOwnLibrary } from "@/data/library";
+import { getImportLibrary } from "@/data/library";
 import { requireUser } from "@/utils/supabase/server";
 
 import { ImportView } from "./ImportView";
@@ -9,7 +9,7 @@ import { ImportView } from "./ImportView";
 export const metadata: Metadata = { title: "Import from Goodreads" };
 
 export default async function ImportPage() {
-  const [books, { claims }] = await Promise.all([getOwnLibrary(), requireUser()]);
+  const [books, { claims }] = await Promise.all([getImportLibrary(), requireUser()]);
   return (
     <>
       <Link href="/library" className="back-link">

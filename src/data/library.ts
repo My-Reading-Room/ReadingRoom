@@ -1,6 +1,6 @@
 import "server-only";
 
-import type { ActivityMode } from "@/lib/types";
+import type { ActivityMode, UserBook } from "@/lib/types";
 import { requireUser } from "@/utils/supabase/server";
 
 import { fetchAllRows } from "./fetch-all";
@@ -89,4 +89,57 @@ export async function getLibrary(
     })),
     editable: userId === claims.sub,
   };
+}
+
+/** The columns a Goodreads import matches and fills, so its preview agrees with the server. */
+const IMPORT_COLUMNS =
+  "id,title,author,isbn,cover_url,work_key,edition_key,description,published_year,edition_year," +
+  "original_published_year,publisher,binding,page_count,genres,series_name,series_number,status," +
+  "rating,notes,started_on,finished_on,read_history,tbr_added_on,goodreads_added_on," +
+  "goodreads_book_id,shelf_order";
+
+export type ImportLibraryBook = Pick<
+  UserBook,
+  | "id"
+  | "title"
+  | "author"
+  | "isbn"
+  | "cover_url"
+  | "work_key"
+  | "edition_key"
+  | "description"
+  | "published_year"
+  | "edition_year"
+  | "original_published_year"
+  | "publisher"
+  | "binding"
+  | "page_count"
+  | "genres"
+  | "series_name"
+  | "series_number"
+  | "status"
+  | "rating"
+  | "notes"
+  | "started_on"
+  | "finished_on"
+  | "read_history"
+  | "tbr_added_on"
+  | "goodreads_added_on"
+  | "goodreads_book_id"
+  | "shelf_order"
+>;
+
+/** The signed-in reader's books with everything the import compares (their own notes included). */
+export async function getImportLibrary(): Promise<ImportLibraryBook[]> {
+  const { supabase, claims } = await requireUser();
+  return fetchAllRows((from, to) =>
+    supabase
+      .from("library_books")
+      .select(IMPORT_COLUMNS)
+      .eq("user_id", claims.sub)
+      .order("shelf_order")
+      .order("id")
+      .range(from, to)
+      .overrideTypes<ImportLibraryBook[], { merge: false }>(),
+  );
 }

@@ -116,12 +116,13 @@ const importRow = z
       .object({ body: z.string().trim().min(1).max(20_000), spoiler: z.boolean() })
       .nullish()
       .transform((v) => v ?? null),
+    shelves: z.array(z.string().trim().min(1).max(80)).max(50).default([]),
     _grReadCount: z.number().int().min(0).max(1000).optional(),
   })
   .strip();
 
 const IMPORT_COLUMNS = Object.keys(importRow.shape).filter(
-  (k) => k !== "_grReadCount" && k !== "review",
+  (k) => k !== "_grReadCount" && k !== "review" && k !== "shelves",
 ) as (keyof UserBook)[];
 
 export type ImportBatchResult = {
@@ -135,7 +136,52 @@ export type ImportBatchResult = {
   /** Goodreads reviews saved as private reviews, and ones skipped. */
   reviews?: number;
   reviewsSkipped?: number;
+  /** Shelves created, and books added to shelves. */
+  shelvesCreated?: number;
+  shelved?: number;
 };
+
+const shelfKey = (name: string) => name.trim().replace(/\s+/g, " ").toLowerCase();
+
+/**
+ * Put books on the reader's shelves by name, creating any that don't exist
+ * (matched ignoring case, like the shelf name rule). Books already on a shelf
+ * are left as they are.
+ */
+async function importShelves(
+  supabase: Awaited<ReturnType<typeof ownBooks>>["supabase"],
+  userId: string,
+  items: { bookId: string; shelves: string[] }[],
+) {
+  if (!items.length) return { created: 0, shelved: 0 };
+  const loadShelves = async () => {
+    const { data } = await supabase.from("reader_shelves").select("id,name").eq("user_id", userId);
+    return new Map((data ?? []).map((s) => [shelfKey(s.name), s.id]));
+  };
+  let shelfId = await loadShelves();
+  const wanted = new Map<string, string>();
+  for (const { shelves } of items) for (const name of shelves) wanted.set(shelfKey(name), name);
+  let created = 0;
+  for (const [key, name] of wanted) {
+    if (shelfId.has(key)) continue;
+    // A duplicate-name error means it was created meanwhile (another tab); it's picked up below.
+    const { error } = await supabase.from("reader_shelves").insert({ user_id: userId, name });
+    if (!error) created++;
+  }
+  shelfId = await loadShelves();
+  const links = items.flatMap(({ bookId, shelves }) =>
+    shelves.flatMap((name) => {
+      const id = shelfId.get(shelfKey(name));
+      return id ? [{ shelf_id: id, book_id: bookId, user_id: userId }] : [];
+    }),
+  );
+  if (!links.length) return { created, shelved: 0 };
+  const { data, error } = await supabase
+    .from("reader_shelf_books")
+    .upsert(links, { onConflict: "shelf_id,book_id", ignoreDuplicates: true })
+    .select("book_id");
+  return { created, shelved: error ? 0 : (data?.length ?? 0) };
+}
 
 /**
  * Save Goodreads reviews as private reviews. A book that already has a review
@@ -270,8 +316,19 @@ export async function importGoodreadsBatch(rows: unknown): Promise<ImportBatchRe
         : [];
     }),
   );
+  const shelves = await importShelves(
+    supabase,
+    userId,
+    plan.shelfLinks.flatMap(({ book, existing, shelves }) => {
+      const bookId = existing ? (existing as UserBook).id : idOf.get(book);
+      return bookId && (existing || ids.includes(bookId)) ? [{ bookId, shelves }] : [];
+    }),
+  );
   revalidatePath("/library");
+  revalidatePath("/library/shelves");
   return {
+    shelvesCreated: shelves.created,
+    shelved: shelves.shelved,
     reviews: reviews.saved,
     reviewsSkipped: reviews.skipped,
     ...(failed
