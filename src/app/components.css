@@ -5400,3 +5400,38 @@ dialog.modal::backdrop {
   align-items: end;
   gap: 0.75rem;
 }
+
+/* My shelves */
+.shelf-list {
+  list-style: none;
+  padding: 0;
+  display: grid;
+  gap: 0.75rem;
+}
+.shelf-form {
+  flex-wrap: wrap;
+}
+.shelf-form .input {
+  min-width: 12rem;
+  flex: 1;
+}
+.bulk-shelf-bar {
+  position: sticky;
+  bottom: 1rem;
+  z-index: 5;
+  flex-wrap: wrap;
+}
+.book-select {
+  position: relative;
+}
+.book-select input[type="checkbox"] {
+  position: absolute;
+  top: 0.5rem;
+  left: 0.5rem;
+  z-index: 2;
+  width: 1.25rem;
+  height: 1.25rem;
+}
+.book-select.selected .book-card {
+  outline: 3px solid var(--color-accent);
+}

@@ -106,6 +106,11 @@ const importRow = z
       .max(100)
       .default([]),
     notes: z.string().max(20_000).default(""),
+    goodreads_book_id: z
+      .string()
+      .regex(/^[0-9]{1,20}$/)
+      .nullish()
+      .transform((v) => v ?? null),
     // Longer reviews are skipped (and counted), not cut short.
     review: z
       .object({ body: z.string().trim().min(1).max(20_000), spoiler: z.boolean() })

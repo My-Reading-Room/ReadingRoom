@@ -26,6 +26,7 @@ export type BookEditForm = {
   current_page: string;
   isbn: string;
   asin: string;
+  goodreads_book_id: string;
   cover_url: string;
   publisher: string;
   binding: string;
@@ -107,6 +108,7 @@ export function applyBookEdits<B extends BookInput>(
   const originalYear = optionalNumber(form.original_published_year);
   const isbn = normalizeISBN(form.isbn);
   const asin = normalizeASIN(form.asin);
+  const goodreadsId = trimmed(form.goodreads_book_id ?? "");
 
   let imageURL: string | null;
   try {
@@ -118,6 +120,8 @@ export function applyBookEdits<B extends BookInput>(
     return fail("Enter a valid ISBN-10 or ISBN-13 (including its check digit).");
   if (asin && !isValidASIN(asin))
     return fail("An Amazon ASIN must contain exactly 10 letters or digits.");
+  if (goodreadsId && !/^[0-9]{1,20}$/.test(goodreadsId))
+    return fail("A Goodreads book ID is the number in the book's Goodreads link.");
   const changedISBN = isbn !== normalizeISBN(book.isbn);
   if (
     [editionYear, originalYear].some(
@@ -207,6 +211,7 @@ export function applyBookEdits<B extends BookInput>(
     binding: trimmed(form.binding) || null,
     isbn: isbn || null,
     asin: asin || null,
+    goodreads_book_id: goodreadsId || null,
     cover_url: imageURL,
     edition_key: changedISBN ? null : book.edition_key,
     work_key: changedISBN ? null : book.work_key,

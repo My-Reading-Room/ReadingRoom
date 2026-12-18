@@ -120,6 +120,14 @@ export function BookEditForm({ book }: { book: UserBook }) {
           placeholder="B0..."
         />
         <Field
+          label="Goodreads book ID"
+          name="goodreads_book_id"
+          maxLength={20}
+          inputMode="numeric"
+          defaultValue={book.goodreads_book_id}
+          placeholder="From goodreads.com/book/show/…"
+        />
+        <Field
           label="Cover image URL (HTTPS)"
           name="cover_url"
           type="url"

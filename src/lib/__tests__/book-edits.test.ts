@@ -26,6 +26,7 @@ const form = (changes: Partial<BookEditForm> = {}): BookEditForm => ({
   current_page: "120",
   isbn: "9780441172719",
   asin: "",
+  goodreads_book_id: "",
   cover_url: "",
   publisher: "",
   binding: "",
@@ -179,5 +180,18 @@ describe("server-side bounds (new: legacy only validated in the browser)", () =>
   test("accepts quarter-star ratings", () => {
     expect(ok(applyBookEdits(book, form({ rating: "4.75" }), ctx)).rating).toBe(4.75);
     expect(ok(applyBookEdits(book, form({ rating: "" }), ctx)).rating).toBeNull();
+  });
+});
+
+describe("Goodreads book id", () => {
+  const ctx = { today: "2026-12-18" };
+  test("is digits, saved as given, and blank clears it", () => {
+    const saved = applyBookEdits(book, form({ goodreads_book_id: " 44767458 " }), ctx);
+    expect("book" in saved && saved.book.goodreads_book_id).toBe("44767458");
+    const cleared = applyBookEdits(book, form({ goodreads_book_id: "" }), ctx);
+    expect("book" in cleared && cleared.book.goodreads_book_id).toBeNull();
+    expect(applyBookEdits(book, form({ goodreads_book_id: "44767458-dune" }), ctx)).toHaveProperty(
+      "error",
+    );
   });
 });

@@ -7,6 +7,7 @@ import { BookCover } from "@/components/BookCover";
 import { ReviewBody } from "@/components/ReviewBody";
 import { getBookDetail } from "@/data/books";
 import { getReadingPlan } from "@/data/reading-plans";
+import { getMyShelves } from "@/data/reader-shelves";
 import { getBookReview } from "@/data/reviews";
 import { forecastFinish } from "@/lib/reading-plan";
 import { formatDate, formatRating, statusText } from "@/lib/book-display";
@@ -18,6 +19,7 @@ import { MetadataLookupCard } from "./MetadataLookupCard";
 import { SeriesLookupCard } from "./SeriesLookupCard";
 import { ReadHistoryCard, ReadingDaysCard, SpeedCard } from "./BookInsights";
 import { ReadHistoryEditor } from "./ReadHistoryEditor";
+import { BookShelves } from "./BookShelves";
 import { PacePlanner } from "./PacePlanner";
 import { ReviewEditor } from "./ReviewEditor";
 import { RereadComparisonCard } from "@/components/RereadComparisonCard";
@@ -53,6 +55,7 @@ export default async function BookPage({ params, searchParams }: PageProps<"/boo
     .reduce((n, s) => n + (s.pages_read && s.pages_read > 0 ? s.pages_read : 0), 0);
   const series = seriesMetadata(book);
   const review = tab === "review" ? await getBookReview(book.id) : null;
+  const myShelves = tab === "details" && editable ? await getMyShelves() : null;
   // The planner is for your own book while you're reading it.
   const plan =
     tab === "details" && editable && book.status === "reading"
@@ -81,6 +84,18 @@ export default async function BookPage({ params, searchParams }: PageProps<"/boo
               ? ` · First published ${book.original_published_year}`
               : ""}
             {book.edition_key ? " · Matched edition" : " · Edition not verified"}
+            {book.goodreads_book_id && (
+              <>
+                {" · "}
+                <a
+                  href={`https://www.goodreads.com/book/show/${encodeURIComponent(book.goodreads_book_id)}`}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                >
+                  Goodreads ↗
+                </a>
+              </>
+            )}
           </div>
           <div className="detail-pills">
             <span className={`status-pill ${book.status}`}>{statusText(book.status)}</span>
@@ -152,6 +167,13 @@ export default async function BookPage({ params, searchParams }: PageProps<"/boo
               plan={plan}
               forecast={forecastFinish(book, sessions, plan, today)}
               today={today}
+            />
+          )}
+          {myShelves && (
+            <BookShelves
+              bookId={book.id}
+              shelves={myShelves.shelves}
+              onShelves={myShelves.shelvesByBook[book.id] ?? []}
             />
           )}
           <BookActions

@@ -141,6 +141,8 @@ export type GoodreadsBook = {
   read_history: ImportedHistory;
   /** Goodreads "Read Count"; dropped before saving (see prepareGoodreadsImport). */
   _grReadCount: number;
+  /** Goodreads "Book Id": the reader's own record of it, never the shared catalog. */
+  goodreads_book_id: string | null;
   /** Goodreads "My Review": imported as a private review, never as a note. */
   review: ImportedReview | null;
   notes: string;
@@ -251,6 +253,7 @@ export function parseGoodreads(
         current_page: status === "finished" && page_count ? page_count : 0,
         read_history: history,
         _grReadCount: readCount,
+        goodreads_book_id: goodreadsBookId(r["Book Id"]),
         review: goodreadsReview(r["My Review"], r.Spoiler),
         notes: r["Private Notes"]?.trim() || "",
         shelf_order: existingCount + i + 1,
@@ -316,6 +319,14 @@ export function mergeGoodreadsBook<E extends BookInput>(existing: E, imported: B
   return out as E;
 }
 
+/** A Goodreads "Book Id" (digits), or null. */
+export function goodreadsBookId(value: unknown): string | null {
+  const id = String(value ?? "").trim();
+  return /^[0-9]{1,20}$/.test(id) ? id : null;
+}
+
+const grId = (book: unknown) => (book as { goodreads_book_id?: string | null }).goodreads_book_id;
+
 export function prepareGoodreadsImport<E extends BookInput>(
   importRows: (BookInput & { _grReadCount?: number; review?: ImportedReview | null })[],
   existingBooks: E[],
@@ -331,11 +342,18 @@ export function prepareGoodreadsImport<E extends BookInput>(
       skipped.push(row);
       continue;
     }
-    const already = existingBooks.find((b) => sameBook(b, row));
+    // The Goodreads id is the surest match; then ISBN, then title and author.
+    const id = grId(row);
+    const already =
+      (id ? existingBooks.find((b) => grId(b) === id) : undefined) ??
+      existingBooks.find((b) => sameBook(b, row));
     // eslint-disable-next-line @typescript-eslint/no-unused-vars
     const { _grReadCount, review, ...safeRow } = row;
     if (already) {
       const merged = mergeGoodreadsBook(already, safeRow);
+      // Fill a blank Goodreads id, unless another of the reader's books has it.
+      if (!grId(already) && id && !existingBooks.some((b) => grId(b) === id))
+        (merged as { goodreads_book_id?: string | null }).goodreads_book_id = id;
       if (JSON.stringify(merged) !== JSON.stringify(already)) updates.push(merged);
       all.push(merged);
       if (review) reviews.push({ book: already, existing: already, review });

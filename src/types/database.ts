@@ -381,6 +381,81 @@ export type Database = {
         };
         Relationships: [];
       };
+      reader_shelf_books: {
+        Row: {
+          added_at: string;
+          book_id: string;
+          shelf_id: string;
+          user_id: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          added_at?: string;
+          book_id: string;
+          shelf_id: string;
+          user_id?: string;
+        };
+        Update: {
+          added_at?: string;
+          book_id?: string;
+          shelf_id?: string;
+          user_id?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "reader_shelf_books_book_id_fkey";
+            columns: ["book_id"];
+            isOneToOne: false;
+            referencedRelation: "library_books";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "reader_shelf_books_book_id_fkey";
+            columns: ["book_id"];
+            isOneToOne: false;
+            referencedRelation: "user_books";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "reader_shelf_books_shelf_id_fkey";
+            columns: ["shelf_id"];
+            isOneToOne: false;
+            referencedRelation: "reader_shelves";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
+      reader_shelves: {
+        Row: {
+          created_at: string;
+          description: string | null;
+          id: string;
+          name: string;
+          updated_at: string;
+          user_id: string;
+          visibility: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          created_at?: string;
+          description?: string | null;
+          id?: string;
+          name: string;
+          updated_at?: string;
+          user_id?: string;
+          visibility?: string;
+        };
+        Update: {
+          created_at?: string;
+          description?: string | null;
+          id?: string;
+          name?: string;
+          updated_at?: string;
+          user_id?: string;
+          visibility?: string;
+        };
+        Relationships: [];
+      };
       reading_circles: {
         Row: {
           created_at: string;
@@ -700,6 +775,7 @@ export type Database = {
           finished_on: string | null;
           genres: string[];
           goodreads_added_on: string | null;
+          goodreads_book_id: string | null;
           height_mm_override: number | null;
           id: string;
           original_published_year_override: number | null;
@@ -738,6 +814,7 @@ export type Database = {
           finished_on?: string | null;
           genres?: string[];
           goodreads_added_on?: string | null;
+          goodreads_book_id?: string | null;
           height_mm_override?: number | null;
           id?: string;
           original_published_year_override?: number | null;
@@ -775,6 +852,7 @@ export type Database = {
           finished_on?: string | null;
           genres?: string[];
           goodreads_added_on?: string | null;
+          goodreads_book_id?: string | null;
           height_mm_override?: number | null;
           id?: string;
           original_published_year_override?: number | null;
@@ -871,6 +949,7 @@ export type Database = {
           format: string | null;
           genres: string[];
           goodreads_added_on: string | null;
+          goodreads_book_id: string | null;
           height_mm: number | null;
           id: string;
           isbn: string | null;
@@ -973,6 +1052,10 @@ export type Database = {
       };
       in_reading_circle: { Args: { p_circle_id: string }; Returns: boolean };
       join_reading_circle: { Args: { p_invite_code: string }; Returns: string };
+      move_shelf_books: {
+        Args: { p_book_ids: string[]; p_from: string; p_to: string };
+        Returns: number;
+      };
       my_friendships: {
         Args: Record<PropertyKey, never>;
         Returns: {
