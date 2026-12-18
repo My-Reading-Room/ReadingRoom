@@ -10,7 +10,12 @@ lock table public.user_books, public.reading_sessions in share row exclusive mod
 
 -- Snapshot of every value the view must reproduce (section 6, step 8).
 create temp table catalog_before on commit drop as
-select id, user_id, title, author, public.normalize_isbn13(isbn) as isbn, nullif(asin, '') as asin,
+-- Only real ISBNs (978/979). A store EAN such as a Barnes & Noble ebook id
+-- ("294…") passes the check digit but isn't an ISBN; that book gets a private
+-- edition instead (found by the prod-copy rehearsal on 2026-12-18: one book).
+select id, user_id, title, author,
+       case when public.normalize_isbn13(isbn) ~ '^97[89]' then public.normalize_isbn13(isbn) end as isbn,
+       nullif(asin, '') as asin,
        nullif(work_key, '') as work_key, nullif(edition_key, '') as edition_key, description,
        published_year, publisher, page_count, height_mm, thickness_mm, cover_url, binding,
        edition_year, original_published_year, series_name, series_number, series_total,
