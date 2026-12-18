@@ -49,6 +49,7 @@ export const PERSONAL_FIELDS = [
   "tbr_added_on",
   "read_history",
   "goodreads_added_on",
+  "goodreads_book_id",
   "genres",
 ] as const satisfies readonly (keyof UserBook & keyof UserBookRow)[];
 

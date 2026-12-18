@@ -29,6 +29,7 @@ const EDITABLE_COLUMNS = [
   "binding",
   "isbn",
   "asin",
+  "goodreads_book_id",
   "cover_url",
   "edition_key",
   "work_key",
@@ -74,6 +75,7 @@ const FORM_FIELDS: (keyof BookEditForm)[] = [
   "current_page",
   "isbn",
   "asin",
+  "goodreads_book_id",
   "cover_url",
   "publisher",
   "binding",
@@ -104,6 +106,17 @@ export async function saveBook(
     today: clientToday(formData.get("today")),
   });
   if ("error" in result) return { error: result.error };
+  const goodreadsId = result.book.goodreads_book_id;
+  if (goodreadsId && goodreadsId !== owned.book.goodreads_book_id) {
+    const { data: other } = await owned.supabase
+      .from("user_books")
+      .select("id")
+      .eq("user_id", owned.userId)
+      .eq("goodreads_book_id", goodreadsId)
+      .neq("id", owned.book.id)
+      .maybeSingle();
+    if (other) return { error: "Another book in your library already has that Goodreads ID." };
+  }
 
   const { error } = await saveBookChanges(
     owned.supabase,

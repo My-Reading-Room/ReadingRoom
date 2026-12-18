@@ -43,3 +43,42 @@ describe("Goodreads reviews", () => {
     expect(fresh.additions).toContain(fresh.reviews[0].book);
   });
 });
+
+describe("Goodreads book ids", () => {
+  const rows = parseGoodreads(
+    [
+      "Book Id,Title,Author,ISBN13,Exclusive Shelf",
+      "111,Renamed On Goodreads,Frank Herbert,,read",
+      "222,Jurassic Park,Michael Crichton,,read",
+      "333,The Hobbit,J.R.R. Tolkien,,to-read",
+    ].join("\n"),
+    { userId: "u1", uuid: () => "id" },
+  );
+  test("are read from Book Id", () => {
+    expect(rows.map((r) => r.goodreads_book_id)).toEqual(["111", "222", "333"]);
+  });
+  test("match an existing book first, even under a different title", () => {
+    const dune = { id: "b1", title: "Dune", author: "Frank Herbert", goodreads_book_id: "111" };
+    const plan = prepareGoodreadsImport(rows, [dune]);
+    expect(plan.additions.map((b) => b.title)).not.toContain("Renamed On Goodreads");
+  });
+  test("fill a blank id; an id another book holds matches that book instead", () => {
+    const park = { id: "b2", title: "Jurassic Park", author: "Michael Crichton" };
+    const hobbit = { id: "b3", title: "The Hobbit", author: "J.R.R. Tolkien" };
+    const other = {
+      id: "b4",
+      title: "Something Else",
+      author: "Someone",
+      goodreads_book_id: "333",
+    };
+    const plan = prepareGoodreadsImport(rows, [park, hobbit, other]);
+    const byId = (id: string) =>
+      plan.all.find((b) => (b as { id?: string }).id === id) as
+        { goodreads_book_id?: string | null } | undefined;
+    expect(byId("b2")?.goodreads_book_id).toBe("222");
+    // Row 333 is the book that already has Goodreads id 333, not the same-titled Hobbit.
+    expect(byId("b4")?.goodreads_book_id).toBe("333");
+    expect(byId("b3")).toBeUndefined();
+    expect(plan.additions).toHaveLength(1);
+  });
+});

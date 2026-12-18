@@ -1,13 +1,15 @@
 "use client";
 
-import { useMemo } from "react";
+import { useMemo, useState } from "react";
 
 import { useLibraryFilters } from "@/hooks/useLibraryFilters";
 import { ACTIVITY_LABELS } from "@/lib/book-display";
 import { availableGenres, filterLibraryBooks } from "@/lib/library-view";
 import type { LibraryBook } from "@/data/library";
+import type { ReaderShelf } from "@/data/reader-shelves";
 
 import { BookCard } from "./BookCard";
+import { BulkShelfBar } from "./BulkShelfBar";
 import { LibraryTable } from "./LibraryTable";
 
 const SHELVES: [id: string, label: string][] = [
@@ -19,8 +21,21 @@ const SHELVES: [id: string, label: string][] = [
   ["favorites", "♥ Favorites"],
 ];
 
-export function LibraryView({ books }: { books: LibraryBook[] }) {
+export function LibraryView({
+  books,
+  shelves,
+  shelvesByBook = {},
+}: {
+  books: LibraryBook[];
+  /** Your own shelves; left out on a friend's library (shelves are private). */
+  shelves?: ReaderShelf[];
+  shelvesByBook?: Record<string, string[]>;
+}) {
   const { filters, update, toggleSort } = useLibraryFilters();
+  const [selecting, setSelecting] = useState(false);
+  const [selected, setSelected] = useState<Set<string>>(new Set());
+  // A shelf in the URL that no longer exists falls back to all books.
+  const currentShelf = shelves?.find((s) => s.id === filters.list) ?? null;
   const genres = useMemo(() => availableGenres(books), [books]);
   // A genre in the URL that no longer exists falls back to all genres.
   const genre = ["all", "__uncategorized__", ...genres].includes(filters.genre)
@@ -40,6 +55,16 @@ export function LibraryView({ books }: { books: LibraryBook[] }) {
       }),
     [books, filters, genre],
   );
+  const shown = currentShelf
+    ? list.filter((b) => shelvesByBook[b.id]?.includes(currentShelf.id))
+    : list;
+  const toggle = (id: string) =>
+    setSelected((prev) => {
+      const next = new Set(prev);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
+      return next;
+    });
 
   return (
     <>
@@ -90,13 +115,42 @@ export function LibraryView({ books }: { books: LibraryBook[] }) {
             </option>
           ))}
         </select>
+        {!!shelves?.length && (
+          <select
+            className="select"
+            aria-label="Filter library by one of your shelves"
+            value={currentShelf?.id ?? "all"}
+            onChange={(e) => update({ list: e.target.value })}
+          >
+            <option value="all">All my shelves</option>
+            {shelves.map((s) => (
+              <option key={s.id} value={s.id}>
+                {s.name} ({s.bookCount})
+              </option>
+            ))}
+          </select>
+        )}
       </div>
 
       <div className="library-view-row">
         <span className="text-sm muted" role="status">
-          Showing <strong>{list.length}</strong> of {books.length} books
+          Showing <strong>{shown.length}</strong> of {books.length} books
+          {currentShelf ? ` · on “${currentShelf.name}”` : ""}
           {genre !== "all" ? ` · ${genre === "__uncategorized__" ? "Uncategorized" : genre}` : ""}
         </span>
+        {shelves && (
+          <button
+            type="button"
+            className={`btn sm ${selecting ? "selected" : ""}`}
+            aria-pressed={selecting}
+            onClick={() => {
+              setSelecting(!selecting);
+              setSelected(new Set());
+            }}
+          >
+            {selecting ? "Done selecting" : "Select books"}
+          </button>
+        )}
         <div className="library-view-toggle" role="group" aria-label="Library display mode">
           {(["cards", "table"] as const).map((view) => (
             <button
@@ -112,24 +166,62 @@ export function LibraryView({ books }: { books: LibraryBook[] }) {
         </div>
       </div>
 
-      {list.length === 0 ? (
+      {selecting && (
+        <div className="toolbar">
+          <button
+            type="button"
+            className="btn sm"
+            onClick={() => setSelected(new Set(shown.map((b) => b.id)))}
+          >
+            Select all {shown.length} shown
+          </button>
+          <button type="button" className="btn sm" onClick={() => setSelected(new Set())}>
+            Clear selection
+          </button>
+        </div>
+      )}
+
+      {shown.length === 0 ? (
         <div className="empty-state">
           <strong>No books here</strong>
           <p className="text-sm muted">Try a different genre, shelf, mode, or search term.</p>
         </div>
+      ) : selecting ? (
+        // Selecting always uses cards: each card gets a checkbox.
+        <div className="book-grid">
+          {shown.map((book) => (
+            <div key={book.id} className={`book-select ${selected.has(book.id) ? "selected" : ""}`}>
+              <input
+                type="checkbox"
+                aria-label={`Select ${book.title}`}
+                checked={selected.has(book.id)}
+                onChange={() => toggle(book.id)}
+              />
+              <BookCard book={book} />
+            </div>
+          ))}
+        </div>
       ) : filters.view === "table" ? (
         <LibraryTable
-          books={list}
+          books={shown}
           sort={filters.sort}
           sortDirection={filters.sortDirection}
           onSort={toggleSort}
         />
       ) : (
         <div className="book-grid">
-          {list.map((book) => (
+          {shown.map((book) => (
             <BookCard key={book.id} book={book} />
           ))}
         </div>
+      )}
+      {selecting && shelves && (
+        <BulkShelfBar
+          selected={[...selected]}
+          shelves={shelves}
+          currentShelf={currentShelf}
+          onDone={() => setSelected(new Set())}
+        />
       )}
     </>
   );
