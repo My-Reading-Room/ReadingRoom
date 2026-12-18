@@ -53,18 +53,6 @@ const nextConfig: NextConfig = {
           },
         ],
       },
-      {
-        // The self-hosted OCR worker (#8) skips the page proxy, so give it its own
-        // strict policy: code, WebAssembly and data only from this origin.
-        source: "/tesseract/:path*",
-        headers: [
-          {
-            key: "Content-Security-Policy",
-            value:
-              "default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; connect-src 'self'; worker-src 'self'",
-          },
-        ],
-      },
     ];
   },
 };

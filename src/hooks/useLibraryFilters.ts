@@ -5,6 +5,8 @@ import { useCallback, useMemo } from "react";
 
 export type LibraryFilters = {
   shelf: string;
+  /** One of the reader's own shelves ("My shelves"), or "all". */
+  list: string;
   mode: string;
   genre: string;
   query: string;
@@ -15,6 +17,7 @@ export type LibraryFilters = {
 
 const DEFAULTS: LibraryFilters = {
   shelf: "all",
+  list: "all",
   mode: "all",
   genre: "all",
   query: "",
@@ -25,6 +28,7 @@ const DEFAULTS: LibraryFilters = {
 
 const KEYS: Record<keyof LibraryFilters, string> = {
   shelf: "shelf",
+  list: "list",
   mode: "mode",
   genre: "genre",
   query: "q",
@@ -47,6 +51,7 @@ export function useLibraryFilters() {
       (params.get(KEYS[key]) ?? DEFAULTS[key]) as LibraryFilters[K];
     return {
       shelf: read("shelf"),
+      list: read("list"),
       mode: read("mode"),
       genre: read("genre"),
       query: read("query"),

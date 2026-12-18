@@ -243,10 +243,6 @@ export function AddBooks() {
               />
             </div>
           </div>
-          <p className="notice warn">
-            To track chapters you&apos;ll need exact chapter page boundaries for this particular
-            edition. Chapter lengths are never inferred.
-          </p>
           {addCatalog.state.error && (
             <div className="notice error" role="alert">
               {addCatalog.state.error}

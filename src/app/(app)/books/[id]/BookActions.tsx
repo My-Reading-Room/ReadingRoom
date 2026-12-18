@@ -69,8 +69,7 @@ export function BookActions({ bookId, title, favorite, canReread }: Props) {
       {confirming === "delete" && (
         <div className="notice error confirm-box" role="alertdialog" aria-label="Confirm delete">
           <p>
-            Remove <strong>{title}</strong> and all its reading sessions and chapter mappings? This
-            cannot be undone.
+            Remove <strong>{title}</strong> and all its reading sessions? This cannot be undone.
           </p>
           <div className="toolbar">
             <button

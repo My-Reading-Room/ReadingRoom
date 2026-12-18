@@ -14,12 +14,21 @@ import {
 import { seriesMetadata } from "@/lib/series-insights";
 import { clientToday } from "@/utils/client-date";
 import { lookupSeriesOnServer, seriesChanges } from "@/utils/series-catalog-server";
+import { providerIds, providerMeta } from "@/lib/book-write";
+import { fetchCatalogBook } from "@/lib/catalog";
+import type { UserBook } from "@/lib/types";
+import { catalogServer } from "@/utils/catalog-server";
+import { addBook, saveBook, type ProviderBook } from "@/utils/supabase/book-writes";
 import { requireUser } from "@/utils/supabase/server";
 
 export type AddState = { error?: string };
 
-/** A catalog result chosen in the browser: only bibliographic fields, bounded. */
-const catalogEdition = z
+/**
+ * A catalog result chosen in the browser. Only its identifiers are used: the
+ * server fetches the book again, so nothing the browser sends reaches the
+ * shared catalog (#19, docs/CATALOG_SPLIT.md section 3).
+ */
+const catalogRef = z
   .object({
     kind: z.enum(["work", "edition"]),
     source: z.enum(["openlibrary", "googlebooks"]).optional(),
@@ -29,30 +38,13 @@ const catalogEdition = z
       .regex(/^(\/books\/OL\d+M|google:[\w-]{1,40})$/)
       .optional()
       .or(z.literal("")),
-    work_key: z
-      .string()
-      .regex(/^\/works\/OL\d+W$/)
-      .optional()
-      .or(z.literal("")),
-    title: z.string().trim().min(1).max(500),
-    author: z.string().max(300).default(""),
-    isbn: z.string().max(20).optional(),
-    description: z.string().max(10_000).optional(),
-    publisher: z.string().max(300).optional(),
-    binding: z.string().max(80).nullish(),
-    page_count: z.number().int().positive().max(100_000).nullish(),
-    published_year: z.number().int().min(1000).max(2100).nullish(),
-    edition_year: z.number().int().min(1000).max(2100).nullish(),
-    original_published_year: z.number().int().min(1000).max(2100).nullish(),
-    cover_url: z.string().max(2048).optional(),
-    genres: z.array(z.string().max(60)).max(20).optional(),
   })
   .strip();
 
 async function context() {
   const { supabase, claims } = await requireUser();
   const { data, count } = await supabase
-    .from("user_books")
+    .from("library_books")
     .select("title,author,isbn", { count: "exact" })
     .eq("user_id", claims.sub);
   return { supabase, userId: claims.sub, existing: data ?? [], order: (count ?? 0) + 1 };
@@ -61,11 +53,17 @@ async function context() {
 async function insertAndOpen(
   ctx: Awaited<ReturnType<typeof context>>,
   result: AddResult,
+  provider: ProviderBook | null = null,
 ): Promise<AddState> {
   if ("error" in result) return { error: result.error };
   // user_id always comes from the session (set by toLibraryBook from ctx.userId).
-  const { error } = await ctx.supabase.from("user_books").insert(result.book);
-  if (error) return { error: "Could not add the book. Try again." };
+  const { error } = await addBook(
+    ctx.supabase,
+    ctx.userId,
+    result.book as Partial<UserBook> & { id: string },
+    provider,
+  );
+  if (error) return { error };
   revalidatePath("/library");
   // Legacy enrichOneSeriesOnAdd: once the response is sent, fill blank series
   // fields from List Of Books (when configured). Adding never waits on it.
@@ -73,7 +71,7 @@ async function insertAndOpen(
   after(async () => {
     try {
       const { data: book } = await ctx.supabase
-        .from("user_books")
+        .from("library_books")
         .select("*")
         .eq("id", id)
         .eq("user_id", ctx.userId)
@@ -85,12 +83,8 @@ async function insertAndOpen(
       );
       if (!details || details === "unconfigured") return;
       const changes = seriesChanges(book, details);
-      if (changes)
-        await ctx.supabase
-          .from("user_books")
-          .update(changes)
-          .eq("id", id)
-          .eq("user_id", ctx.userId);
+      // Found by title or series name, so kept as this reader's overrides.
+      if (changes) await saveBook(ctx.supabase, ctx.userId, book, changes);
     } catch {
       // The book is already added; series details can be looked up later.
     }
@@ -99,19 +93,24 @@ async function insertAndOpen(
 }
 
 export async function addCatalogBook(_prev: AddState, formData: FormData): Promise<AddState> {
-  let edition;
+  let ref;
   try {
-    edition = catalogEdition.safeParse(JSON.parse(String(formData.get("edition") ?? "")));
+    ref = catalogRef.safeParse(JSON.parse(String(formData.get("edition") ?? "")));
   } catch {
     return { error: "Choose a book from the search results." };
   }
-  if (!edition.success)
+  if (!ref.success)
     return {
       error: "That catalog result couldn't be used. Try another edition or add it manually.",
     };
+  const edition = await fetchCatalogBook(ref.data, catalogServer().googleKey);
+  if (!edition)
+    return {
+      error: "That edition couldn't be loaded from the catalog. Try again or add it manually.",
+    };
   const ctx = await context();
   const result = newCatalogBook(
-    edition.data,
+    edition,
     {
       status: String(formData.get("status") ?? "tbr"),
       pages: String(formData.get("pages") ?? "").trim(),
@@ -123,7 +122,7 @@ export async function addCatalogBook(_prev: AddState, formData: FormData): Promi
       order: ctx.order,
     },
   );
-  return insertAndOpen(ctx, result);
+  return insertAndOpen(ctx, result, { ids: providerIds(edition), meta: providerMeta(edition) });
 }
 
 const MANUAL_FIELDS: (keyof ManualBookInput)[] = [

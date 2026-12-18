@@ -141,9 +141,61 @@ export type GoodreadsBook = {
   read_history: ImportedHistory;
   /** Goodreads "Read Count"; dropped before saving (see prepareGoodreadsImport). */
   _grReadCount: number;
+  /** Goodreads "Book Id": the reader's own record of it, never the shared catalog. */
+  goodreads_book_id: string | null;
+  /** Goodreads "My Review": imported as a private review, never as a note. */
+  review: ImportedReview | null;
+  /** The reader's own Goodreads shelves for this book, as My shelves names. */
+  shelves: string[];
   notes: string;
   shelf_order: number;
 };
+
+export type ImportedReview = { body: string; spoiler: boolean };
+
+/**
+ * Goodreads' own shelves, which set a book's status (or ♥) rather than
+ * becoming one of the reader's shelves.
+ */
+const BUILT_IN_SHELVES = new Set([
+  "read",
+  "to-read",
+  "currently-reading",
+  "dnf",
+  "did-not-finish",
+  "favorites",
+  "favourites",
+  "favorite",
+  "favourite",
+]);
+
+/** "christmas-list" → "Christmas list". */
+export function shelfName(goodreadsShelf: string): string {
+  const name = goodreadsShelf.replace(/[-_]+/g, " ").replace(/\s+/g, " ").trim();
+  return name.charAt(0).toUpperCase() + name.slice(1);
+}
+
+/** A book's custom Goodreads shelves ("Bookshelves" column), as My shelves names. */
+export function goodreadsShelves(bookshelves: string | undefined): string[] {
+  const names = String(bookshelves ?? "")
+    .split(",")
+    .map((s) => s.trim().toLowerCase())
+    .filter((s) => s && !BUILT_IN_SHELVES.has(s))
+    .map(shelfName)
+    .filter((s) => s.length <= 80);
+  return [...new Set(names)].slice(0, 50);
+}
+
+/** Goodreads "My Review" and "Spoiler" columns. Line breaks may arrive as <br />. */
+export function goodreadsReview(
+  body: string | undefined,
+  spoiler: string | undefined,
+): ImportedReview | null {
+  const text = String(body ?? "")
+    .replace(/<br\s*\/?>/gi, "\n")
+    .trim();
+  return text ? { body: text, spoiler: /^(true|yes)$/i.test(String(spoiler ?? "").trim()) } : null;
+}
 
 export function parseGoodreads(
   text: unknown,
@@ -236,7 +288,10 @@ export function parseGoodreads(
         current_page: status === "finished" && page_count ? page_count : 0,
         read_history: history,
         _grReadCount: readCount,
-        notes: r["My Review"]?.trim() || r["Private Notes"]?.trim() || "",
+        goodreads_book_id: goodreadsBookId(r["Book Id"]),
+        review: goodreadsReview(r["My Review"], r.Spoiler),
+        shelves: goodreadsShelves(r.Bookshelves),
+        notes: r["Private Notes"]?.trim() || "",
         shelf_order: existingCount + i + 1,
       };
     });
@@ -300,32 +355,115 @@ export function mergeGoodreadsBook<E extends BookInput>(existing: E, imported: B
   return out as E;
 }
 
+/** A Goodreads "Book Id" (digits), or null. */
+export function goodreadsBookId(value: unknown): string | null {
+  const id = String(value ?? "").trim();
+  return /^[0-9]{1,20}$/.test(id) ? id : null;
+}
+
+const grId = (book: unknown) => (book as { goodreads_book_id?: string | null }).goodreads_book_id;
+
+/** What importing one CSV row would do, for the preview. */
+export type ImportEntry<E> = {
+  /** Position in the parsed rows. */
+  index: number;
+  kind: "new" | "update" | "unchanged" | "duplicate";
+  existing: E | null;
+  /** For an update: what it would fill (field labels, "review", shelf names). */
+  fills: string[];
+};
+
+const FILL_LABELS: Record<string, string> = {
+  isbn: "ISBN",
+  cover_url: "cover",
+  published_year: "publication year",
+  edition_year: "edition year",
+  original_published_year: "original year",
+  page_count: "page count",
+  series_name: "series",
+  series_number: "series number",
+  tbr_added_on: "date added to TBR",
+  goodreads_added_on: "date added",
+  goodreads_book_id: "Goodreads ID",
+  started_on: "start date",
+  finished_on: "finish date",
+  read_history: "read history",
+  notes: "private note",
+};
+
 export function prepareGoodreadsImport<E extends BookInput>(
-  importRows: (BookInput & { _grReadCount?: number })[],
+  importRows: (BookInput & {
+    _grReadCount?: number;
+    review?: ImportedReview | null;
+    shelves?: string[];
+  })[],
   existingBooks: E[],
 ) {
   const additions: BookInput[] = [],
     updates: E[] = [],
     all: BookInput[] = [],
-    skipped: BookInput[] = [];
-  for (const row of importRows) {
+    skipped: BookInput[] = [],
+    entries: ImportEntry<E>[] = [],
+    // Each review, and each set of shelves, with the book it belongs to: an addition, or the existing book.
+    reviews: { book: BookInput; existing: E | null; review: ImportedReview }[] = [],
+    shelfLinks: { book: BookInput; existing: E | null; shelves: string[] }[] = [];
+  for (const [index, row] of importRows.entries()) {
     if (all.some((previous) => sameBook(previous, row))) {
       skipped.push(row);
+      entries.push({ index, kind: "duplicate", existing: null, fills: [] });
       continue;
     }
-    const already = existingBooks.find((b) => sameBook(b, row));
+    // The Goodreads id is the surest match; then ISBN, then title and author.
+    const id = grId(row);
+    const already =
+      (id ? existingBooks.find((b) => grId(b) === id) : undefined) ??
+      existingBooks.find((b) => sameBook(b, row));
     // eslint-disable-next-line @typescript-eslint/no-unused-vars
-    const { _grReadCount, ...safeRow } = row;
+    const { _grReadCount, review, shelves = [], ...safeRow } = row;
     if (already) {
       const merged = mergeGoodreadsBook(already, safeRow);
-      if (JSON.stringify(merged) !== JSON.stringify(already)) updates.push(merged);
+      // Fill a blank Goodreads id, unless another of the reader's books has it.
+      if (!grId(already) && id && !existingBooks.some((b) => grId(b) === id))
+        (merged as { goodreads_book_id?: string | null }).goodreads_book_id = id;
+      const before = already as Mergeable,
+        after = merged as Mergeable;
+      const fills = Object.keys(after)
+        .filter((k) => JSON.stringify(after[k] ?? null) !== JSON.stringify(before[k] ?? null))
+        .map((k) => FILL_LABELS[k] ?? k.replace(/_/g, " "));
+      if (fills.length) updates.push(merged);
       all.push(merged);
+      if (review) {
+        reviews.push({ book: already, existing: already, review });
+        fills.push("review (if you don't have one)");
+      }
+      if (shelves.length) {
+        shelfLinks.push({ book: already, existing: already, shelves });
+        fills.push(`shelves: ${shelves.join(", ")}`);
+      }
+      entries.push({
+        index,
+        kind: fills.length ? "update" : "unchanged",
+        existing: already,
+        fills,
+      });
     } else {
       additions.push(safeRow);
       all.push(safeRow);
+      if (review) reviews.push({ book: safeRow, existing: null, review });
+      if (shelves.length) shelfLinks.push({ book: safeRow, existing: null, shelves });
+      entries.push({ index, kind: "new", existing: null, fills: [] });
     }
   }
-  return { additions, updates, all, skipped, existing: all.length - additions.length };
+  return {
+    additions,
+    updates,
+    all,
+    skipped,
+    reviews,
+    shelfLinks,
+    entries,
+    existing: all.length - additions.length,
+  };
 }
 
 const isoPrefix = (v: unknown): IsoDate | null => {

@@ -2,7 +2,7 @@
 -- including ones added later: a new table without RLS fails CI.
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(8);
+select plan(9);
 
 select is(
   (select array_agg(c.relname order by c.relname) from pg_class c join pg_namespace n on n.oid = c.relnamespace
@@ -36,9 +36,17 @@ select is(
 select is(
   (select array_agg(p.proname::text) from pg_proc p join pg_namespace n on n.oid = p.pronamespace
     where n.nspname = 'public' and p.prorettype <> 'trigger'::regtype
+      and p.proname not in (select unnest(array['catalog_resolve_edition']))
       and not has_function_privilege('authenticated', p.oid, 'execute')),
   null,
   'signed-in readers can call every non-trigger function the app uses'
+);
+
+-- The shared catalog's only writer runs with the server's secret key (#19).
+select ok(
+  not has_function_privilege('authenticated', 'public.catalog_resolve_edition(jsonb, jsonb)', 'execute')
+    and has_function_privilege('service_role', 'public.catalog_resolve_edition(jsonb, jsonb)', 'execute'),
+  'only the service role can write the shared catalog'
 );
 
 select is(

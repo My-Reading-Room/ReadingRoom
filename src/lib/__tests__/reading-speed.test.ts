@@ -16,14 +16,14 @@ const sample = [
     activity_mode: "reading",
     duration_minutes: 30,
     pages_read: 21,
-    log_type: "chapters",
+    log_type: "pages",
   },
   {
     user_book_id: "a",
     activity_mode: "audiobook",
     duration_minutes: 60,
     pages_read: 65,
-    log_type: "chapters",
+    log_type: "pages",
   },
   {
     user_book_id: "a",

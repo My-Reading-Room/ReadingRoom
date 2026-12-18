@@ -12,6 +12,7 @@ import { seriesMetadata } from "@/lib/series-insights";
 import type { UserBook } from "@/lib/types";
 import { catalogServer } from "@/utils/catalog-server";
 import { lookupSeriesOnServer, seriesChanges } from "@/utils/series-catalog-server";
+import { saveBook } from "@/utils/supabase/book-writes";
 import { requireUser } from "@/utils/supabase/server";
 
 import type { BookActionState } from "./actions";
@@ -20,7 +21,7 @@ async function ownBook(id: string) {
   if (!z.guid().safeParse(id).success) return null;
   const { supabase, claims } = await requireUser();
   const { data } = await supabase
-    .from("user_books")
+    .from("library_books")
     .select("*")
     .eq("id", id)
     .eq("user_id", claims.sub)
@@ -111,12 +112,12 @@ export async function applyMetadata(
   const changes = Object.fromEntries(
     LOOKUP_COLUMNS.map((k) => [k, merged[k]]),
   ) as Partial<UserBook>;
-  const { error } = await owned.supabase
-    .from("user_books")
-    .update(changes)
-    .eq("id", owned.book.id)
-    .eq("user_id", owned.userId);
-  if (error) return { error: "Could not save the suggestions." };
+  // Sent by the browser, so these stay this reader's overrides (docs/CATALOG_SPLIT.md section 3).
+  const { error } = await saveBook(owned.supabase, owned.userId, owned.book, changes);
+  if (error)
+    return {
+      error: error === "Could not save the book." ? "Could not save the suggestions." : error,
+    };
   revalidatePath(`/books/${owned.book.id}`);
   revalidatePath("/library");
   return { message: "Missing details applied. Your existing values were kept." };
@@ -137,11 +138,8 @@ export async function applySeriesDetails(id: string): Promise<BookActionState> {
   if (!details) return { error: "Series catalog is temporarily unavailable." };
   const changes = seriesChanges(owned.book, details);
   if (!changes) return { message: "No missing series fields to fill." };
-  const { error } = await owned.supabase
-    .from("user_books")
-    .update(changes)
-    .eq("id", owned.book.id)
-    .eq("user_id", owned.userId);
+  // Found by series name or title search, so kept as this reader's overrides.
+  const { error } = await saveBook(owned.supabase, owned.userId, owned.book, changes);
   if (error) return { error: "Could not save series details." };
   revalidatePath(`/books/${owned.book.id}`);
   return { message: "Saved missing series details from List Of Books." };

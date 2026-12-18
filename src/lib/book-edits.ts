@@ -26,6 +26,7 @@ export type BookEditForm = {
   current_page: string;
   isbn: string;
   asin: string;
+  goodreads_book_id: string;
   cover_url: string;
   publisher: string;
   binding: string;
@@ -51,8 +52,6 @@ export type SeriesProposal = {
 
 export type BookEditContext = {
   today: IsoDate;
-  /** Whether exact chapter boundaries exist for this book (they pin its ISBN). */
-  hasChapters: boolean;
   seriesProposal?: SeriesProposal | null;
 };
 
@@ -78,7 +77,7 @@ const trimmed = (value: string) => value.trim();
 export function applyBookEdits<B extends BookInput>(
   book: B,
   form: BookEditForm,
-  { today, hasChapters, seriesProposal = null }: BookEditContext,
+  { today, seriesProposal = null }: BookEditContext,
 ): BookEditResult<B> {
   const fail = (error: string): BookEditResult<B> => ({ ok: false, error });
 
@@ -109,6 +108,7 @@ export function applyBookEdits<B extends BookInput>(
   const originalYear = optionalNumber(form.original_published_year);
   const isbn = normalizeISBN(form.isbn);
   const asin = normalizeASIN(form.asin);
+  const goodreadsId = trimmed(form.goodreads_book_id ?? "");
 
   let imageURL: string | null;
   try {
@@ -120,12 +120,9 @@ export function applyBookEdits<B extends BookInput>(
     return fail("Enter a valid ISBN-10 or ISBN-13 (including its check digit).");
   if (asin && !isValidASIN(asin))
     return fail("An Amazon ASIN must contain exactly 10 letters or digits.");
+  if (goodreadsId && !/^[0-9]{1,20}$/.test(goodreadsId))
+    return fail("A Goodreads book ID is the number in the book's Goodreads link.");
   const changedISBN = isbn !== normalizeISBN(book.isbn);
-  if (changedISBN && hasChapters) {
-    return fail(
-      "This book has exact chapter maps. Remove/reconcile those maps before changing its ISBN so chapter page counts stay accurate.",
-    );
-  }
   if (
     [editionYear, originalYear].some(
       (y) => y !== null && (!Number.isInteger(y) || y < 1500 || y > 2099),
@@ -214,6 +211,7 @@ export function applyBookEdits<B extends BookInput>(
     binding: trimmed(form.binding) || null,
     isbn: isbn || null,
     asin: asin || null,
+    goodreads_book_id: goodreadsId || null,
     cover_url: imageURL,
     edition_key: changedISBN ? null : book.edition_key,
     work_key: changedISBN ? null : book.work_key,

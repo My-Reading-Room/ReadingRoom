@@ -3,43 +3,84 @@ export type Json = string | number | boolean | null | { [key: string]: Json | un
 export type Database = {
   public: {
     Tables: {
-      chapter_boundaries: {
+      book_private_notes: {
         Row: {
-          chapter_label: string | null;
-          chapter_number: number;
-          created_at: string;
-          end_page: number;
-          id: string;
-          start_page: number;
-          user_book_id: string;
+          book_id: string;
+          note: string;
           user_id: string;
         };
         ComputedFields: never;
         Insert: {
-          chapter_label?: string | null;
-          chapter_number: number;
-          created_at?: string;
-          end_page: number;
-          id?: string;
-          start_page: number;
-          user_book_id: string;
+          book_id: string;
+          note: string;
           user_id: string;
         };
         Update: {
-          chapter_label?: string | null;
-          chapter_number?: number;
-          created_at?: string;
-          end_page?: number;
-          id?: string;
-          start_page?: number;
-          user_book_id?: string;
+          book_id?: string;
+          note?: string;
           user_id?: string;
         };
         Relationships: [
           {
-            foreignKeyName: "chapter_boundaries_user_book_id_fkey";
-            columns: ["user_book_id"];
-            isOneToOne: false;
+            foreignKeyName: "book_private_notes_book_id_fkey";
+            columns: ["book_id"];
+            isOneToOne: true;
+            referencedRelation: "library_books";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "book_private_notes_book_id_fkey";
+            columns: ["book_id"];
+            isOneToOne: true;
+            referencedRelation: "user_books";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
+      book_reviews: {
+        Row: {
+          body: string;
+          book_id: string;
+          created_at: string;
+          shared_at: string | null;
+          spoiler: boolean;
+          updated_at: string;
+          user_id: string;
+          visibility: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          body: string;
+          book_id: string;
+          created_at?: string;
+          shared_at?: string | null;
+          spoiler?: boolean;
+          updated_at?: string;
+          user_id: string;
+          visibility?: string;
+        };
+        Update: {
+          body?: string;
+          book_id?: string;
+          created_at?: string;
+          shared_at?: string | null;
+          spoiler?: boolean;
+          updated_at?: string;
+          user_id?: string;
+          visibility?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "book_reviews_book_id_fkey";
+            columns: ["book_id"];
+            isOneToOne: true;
+            referencedRelation: "library_books";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "book_reviews_book_id_fkey";
+            columns: ["book_id"];
+            isOneToOne: true;
             referencedRelation: "user_books";
             referencedColumns: ["id"];
           },
@@ -71,6 +112,190 @@ export type Database = {
             referencedColumns: ["id"];
           },
         ];
+      };
+      editions: {
+        Row: {
+          asin: string | null;
+          author: string;
+          binding: string | null;
+          cover_url: string | null;
+          edition_year: number | null;
+          format: string | null;
+          height_mm: number | null;
+          id: string;
+          isbn13: string | null;
+          page_count: number | null;
+          published_year: number | null;
+          publisher: string | null;
+          thickness_mm: number | null;
+          title: string | null;
+          work_id: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          asin?: string | null;
+          author?: string;
+          binding?: string | null;
+          cover_url?: string | null;
+          edition_year?: number | null;
+          format?: string | null;
+          height_mm?: number | null;
+          id?: string;
+          isbn13?: string | null;
+          page_count?: number | null;
+          published_year?: number | null;
+          publisher?: string | null;
+          thickness_mm?: number | null;
+          title?: string | null;
+          work_id: string;
+        };
+        Update: {
+          asin?: string | null;
+          author?: string;
+          binding?: string | null;
+          cover_url?: string | null;
+          edition_year?: number | null;
+          format?: string | null;
+          height_mm?: number | null;
+          id?: string;
+          isbn13?: string | null;
+          page_count?: number | null;
+          published_year?: number | null;
+          publisher?: string | null;
+          thickness_mm?: number | null;
+          title?: string | null;
+          work_id?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "editions_work_id_fkey";
+            columns: ["work_id"];
+            isOneToOne: false;
+            referencedRelation: "works";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
+      external_ids: {
+        Row: {
+          edition_id: string | null;
+          external_id: string;
+          source: string;
+          work_id: string | null;
+        };
+        ComputedFields: never;
+        Insert: {
+          edition_id?: string | null;
+          external_id: string;
+          source: string;
+          work_id?: string | null;
+        };
+        Update: {
+          edition_id?: string | null;
+          external_id?: string;
+          source?: string;
+          work_id?: string | null;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "external_ids_edition_id_fkey";
+            columns: ["edition_id"];
+            isOneToOne: false;
+            referencedRelation: "editions";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "external_ids_work_id_fkey";
+            columns: ["work_id"];
+            isOneToOne: false;
+            referencedRelation: "works";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
+      friend_invite_codes: {
+        Row: {
+          created_at: string;
+          expires_at: string;
+          id: string;
+          invite_code: string;
+          owner_id: string;
+          redeemed_at: string | null;
+          redeemed_by: string | null;
+        };
+        ComputedFields: never;
+        Insert: {
+          created_at?: string;
+          expires_at?: string;
+          id?: string;
+          invite_code: string;
+          owner_id: string;
+          redeemed_at?: string | null;
+          redeemed_by?: string | null;
+        };
+        Update: {
+          created_at?: string;
+          expires_at?: string;
+          id?: string;
+          invite_code?: string;
+          owner_id?: string;
+          redeemed_at?: string | null;
+          redeemed_by?: string | null;
+        };
+        Relationships: [];
+      };
+      friendships: {
+        Row: {
+          blocked_by: string | null;
+          created_at: string;
+          requested_by: string;
+          state: string;
+          updated_at: string;
+          user_high: string;
+          user_low: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          blocked_by?: string | null;
+          created_at?: string;
+          requested_by: string;
+          state: string;
+          updated_at?: string;
+          user_high: string;
+          user_low: string;
+        };
+        Update: {
+          blocked_by?: string | null;
+          created_at?: string;
+          requested_by?: string;
+          state?: string;
+          updated_at?: string;
+          user_high?: string;
+          user_low?: string;
+        };
+        Relationships: [];
+      };
+      offline_session_receipts: {
+        Row: {
+          book_id: string;
+          operation_id: string;
+          session_id: string;
+          user_id: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          book_id: string;
+          operation_id: string;
+          session_id: string;
+          user_id: string;
+        };
+        Update: {
+          book_id?: string;
+          operation_id?: string;
+          session_id?: string;
+          user_id?: string;
+        };
+        Relationships: [];
       };
       profile_share_invites: {
         Row: {
@@ -156,6 +381,81 @@ export type Database = {
         };
         Relationships: [];
       };
+      reader_shelf_books: {
+        Row: {
+          added_at: string;
+          book_id: string;
+          shelf_id: string;
+          user_id: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          added_at?: string;
+          book_id: string;
+          shelf_id: string;
+          user_id?: string;
+        };
+        Update: {
+          added_at?: string;
+          book_id?: string;
+          shelf_id?: string;
+          user_id?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "reader_shelf_books_book_id_fkey";
+            columns: ["book_id"];
+            isOneToOne: false;
+            referencedRelation: "library_books";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "reader_shelf_books_book_id_fkey";
+            columns: ["book_id"];
+            isOneToOne: false;
+            referencedRelation: "user_books";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "reader_shelf_books_shelf_id_fkey";
+            columns: ["shelf_id"];
+            isOneToOne: false;
+            referencedRelation: "reader_shelves";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
+      reader_shelves: {
+        Row: {
+          created_at: string;
+          description: string | null;
+          id: string;
+          name: string;
+          updated_at: string;
+          user_id: string;
+          visibility: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          created_at?: string;
+          description?: string | null;
+          id?: string;
+          name: string;
+          updated_at?: string;
+          user_id?: string;
+          visibility?: string;
+        };
+        Update: {
+          created_at?: string;
+          description?: string | null;
+          id?: string;
+          name?: string;
+          updated_at?: string;
+          user_id?: string;
+          visibility?: string;
+        };
+        Relationships: [];
+      };
       reading_circles: {
         Row: {
           created_at: string;
@@ -222,20 +522,143 @@ export type Database = {
         };
         Relationships: [];
       };
+      reading_plans: {
+        Row: {
+          activity_mode: string;
+          book_id: string;
+          finish_by: string | null;
+          minutes_per_day: number;
+          updated_at: string;
+          user_id: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          activity_mode?: string;
+          book_id: string;
+          finish_by?: string | null;
+          minutes_per_day: number;
+          updated_at?: string;
+          user_id: string;
+        };
+        Update: {
+          activity_mode?: string;
+          book_id?: string;
+          finish_by?: string | null;
+          minutes_per_day?: number;
+          updated_at?: string;
+          user_id?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "reading_plans_book_id_fkey";
+            columns: ["book_id"];
+            isOneToOne: true;
+            referencedRelation: "library_books";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "reading_plans_book_id_fkey";
+            columns: ["book_id"];
+            isOneToOne: true;
+            referencedRelation: "user_books";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
+      reading_progress_checkpoints: {
+        Row: {
+          previous_page: number;
+          previous_session_id: string | null;
+          session_id: string;
+          user_book_id: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          previous_page: number;
+          previous_session_id?: string | null;
+          session_id: string;
+          user_book_id: string;
+        };
+        Update: {
+          previous_page?: number;
+          previous_session_id?: string | null;
+          session_id?: string;
+          user_book_id?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "reading_progress_checkpoints_previous_session_id_fkey";
+            columns: ["previous_session_id"];
+            isOneToOne: false;
+            referencedRelation: "reading_sessions";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "reading_progress_checkpoints_session_id_fkey";
+            columns: ["session_id"];
+            isOneToOne: true;
+            referencedRelation: "reading_sessions";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "reading_progress_checkpoints_user_book_id_fkey";
+            columns: ["user_book_id"];
+            isOneToOne: false;
+            referencedRelation: "library_books";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "reading_progress_checkpoints_user_book_id_fkey";
+            columns: ["user_book_id"];
+            isOneToOne: false;
+            referencedRelation: "user_books";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
+      reading_session_private_notes: {
+        Row: {
+          note: string;
+          session_id: string;
+          user_id: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          note: string;
+          session_id: string;
+          user_id: string;
+        };
+        Update: {
+          note?: string;
+          session_id?: string;
+          user_id?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "reading_session_private_notes_session_id_fkey";
+            columns: ["session_id"];
+            isOneToOne: true;
+            referencedRelation: "reading_sessions";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
       reading_sessions: {
         Row: {
           activity_mode: string;
           audio_end_minute: number | null;
           audio_start_minute: number | null;
-          chapter_from: number | null;
-          chapter_to: number | null;
           created_at: string;
           duration_minutes: number;
+          edition_id: string;
           end_page: number | null;
+          estimated_pages: number | null;
           id: string;
           log_type: string;
-          notes: string;
           pages_read: number | null;
+          progress_edition_page_count: number | null;
+          progress_end_percent: number | null;
+          progress_start_percent: number | null;
           read_number: number;
           session_date: string;
           start_local_time: string | null;
@@ -248,15 +671,17 @@ export type Database = {
           activity_mode?: string;
           audio_end_minute?: number | null;
           audio_start_minute?: number | null;
-          chapter_from?: number | null;
-          chapter_to?: number | null;
           created_at?: string;
           duration_minutes: number;
+          edition_id: string;
           end_page?: number | null;
+          estimated_pages?: never;
           id?: string;
           log_type: string;
-          notes?: string;
           pages_read?: number | null;
+          progress_edition_page_count?: number | null;
+          progress_end_percent?: number | null;
+          progress_start_percent?: number | null;
           read_number?: number;
           session_date?: string;
           start_local_time?: string | null;
@@ -268,15 +693,17 @@ export type Database = {
           activity_mode?: string;
           audio_end_minute?: number | null;
           audio_start_minute?: number | null;
-          chapter_from?: number | null;
-          chapter_to?: number | null;
           created_at?: string;
           duration_minutes?: number;
+          edition_id?: string;
           end_page?: number | null;
+          estimated_pages?: never;
           id?: string;
           log_type?: string;
-          notes?: string;
           pages_read?: number | null;
+          progress_edition_page_count?: number | null;
+          progress_end_percent?: number | null;
+          progress_start_percent?: number | null;
           read_number?: number;
           session_date?: string;
           start_local_time?: string | null;
@@ -286,6 +713,20 @@ export type Database = {
         };
         Relationships: [
           {
+            foreignKeyName: "reading_sessions_edition_id_fkey";
+            columns: ["edition_id"];
+            isOneToOne: false;
+            referencedRelation: "editions";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "reading_sessions_user_book_id_fkey";
+            columns: ["user_book_id"];
+            isOneToOne: false;
+            referencedRelation: "library_books";
+            referencedColumns: ["id"];
+          },
+          {
             foreignKeyName: "reading_sessions_user_book_id_fkey";
             columns: ["user_book_id"];
             isOneToOne: false;
@@ -293,37 +734,6 @@ export type Database = {
             referencedColumns: ["id"];
           },
         ];
-      };
-      shared_chapter_maps: {
-        Row: {
-          chapter_data: NonNullable<Json>;
-          contributor_id: string;
-          created_at: string;
-          id: string;
-          isbn13: string;
-          page_count: number | null;
-          updated_at: string;
-        };
-        ComputedFields: never;
-        Insert: {
-          chapter_data: NonNullable<Json>;
-          contributor_id: string;
-          created_at?: string;
-          id?: string;
-          isbn13: string;
-          page_count?: number | null;
-          updated_at?: string;
-        };
-        Update: {
-          chapter_data?: NonNullable<Json>;
-          contributor_id?: string;
-          created_at?: string;
-          id?: string;
-          isbn13?: string;
-          page_count?: number | null;
-          updated_at?: string;
-        };
-        Relationships: [];
       };
       shelf_settings: {
         Row: {
@@ -352,23 +762,198 @@ export type Database = {
       };
       user_books: {
         Row: {
+          asin_override: string | null;
+          author_override: string | null;
+          binding_override: string | null;
+          cover_url_override: string | null;
+          created_at: string;
+          current_page: number;
+          description_override: string | null;
+          edition_id: string;
+          edition_year_override: number | null;
+          favorite: boolean;
+          finished_on: string | null;
+          genres: string[];
+          goodreads_added_on: string | null;
+          goodreads_book_id: string | null;
+          height_mm_override: number | null;
+          id: string;
+          original_published_year_override: number | null;
+          page_count_override: number | null;
+          progress_session_id: string | null;
+          published_year_override: number | null;
+          publisher_override: string | null;
+          rating: number | null;
+          read_history: NonNullable<Json>;
+          series_name_override: string | null;
+          series_number_override: number | null;
+          series_source_url_override: string | null;
+          series_total_override: number | null;
+          series_total_source_override: string | null;
+          shelf_order: number;
+          started_on: string | null;
+          status: string;
+          tbr_added_on: string | null;
+          thickness_mm_override: number | null;
+          title_override: string | null;
+          updated_at: string;
+          user_id: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          asin_override?: string | null;
+          author_override?: string | null;
+          binding_override?: string | null;
+          cover_url_override?: string | null;
+          created_at?: string;
+          current_page?: number;
+          description_override?: string | null;
+          edition_id: string;
+          edition_year_override?: number | null;
+          favorite?: boolean;
+          finished_on?: string | null;
+          genres?: string[];
+          goodreads_added_on?: string | null;
+          goodreads_book_id?: string | null;
+          height_mm_override?: number | null;
+          id?: string;
+          original_published_year_override?: number | null;
+          page_count_override?: number | null;
+          progress_session_id?: string | null;
+          published_year_override?: number | null;
+          publisher_override?: string | null;
+          rating?: number | null;
+          read_history?: NonNullable<Json>;
+          series_name_override?: string | null;
+          series_number_override?: number | null;
+          series_source_url_override?: string | null;
+          series_total_override?: number | null;
+          series_total_source_override?: string | null;
+          shelf_order?: number;
+          started_on?: string | null;
+          status?: string;
+          tbr_added_on?: string | null;
+          thickness_mm_override?: number | null;
+          title_override?: string | null;
+          updated_at?: string;
+          user_id: string;
+        };
+        Update: {
+          asin_override?: string | null;
+          author_override?: string | null;
+          binding_override?: string | null;
+          cover_url_override?: string | null;
+          created_at?: string;
+          current_page?: number;
+          description_override?: string | null;
+          edition_id?: string;
+          edition_year_override?: number | null;
+          favorite?: boolean;
+          finished_on?: string | null;
+          genres?: string[];
+          goodreads_added_on?: string | null;
+          goodreads_book_id?: string | null;
+          height_mm_override?: number | null;
+          id?: string;
+          original_published_year_override?: number | null;
+          page_count_override?: number | null;
+          progress_session_id?: string | null;
+          published_year_override?: number | null;
+          publisher_override?: string | null;
+          rating?: number | null;
+          read_history?: NonNullable<Json>;
+          series_name_override?: string | null;
+          series_number_override?: number | null;
+          series_source_url_override?: string | null;
+          series_total_override?: number | null;
+          series_total_source_override?: string | null;
+          shelf_order?: number;
+          started_on?: string | null;
+          status?: string;
+          tbr_added_on?: string | null;
+          thickness_mm_override?: number | null;
+          title_override?: string | null;
+          updated_at?: string;
+          user_id?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "user_books_edition_id_fkey";
+            columns: ["edition_id"];
+            isOneToOne: false;
+            referencedRelation: "editions";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "user_books_progress_session_id_fkey";
+            columns: ["progress_session_id"];
+            isOneToOne: false;
+            referencedRelation: "reading_sessions";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
+      works: {
+        Row: {
+          description: string | null;
+          id: string;
+          original_published_year: number | null;
+          series_name: string | null;
+          series_number: number | null;
+          series_source_url: string | null;
+          series_total: number | null;
+          series_total_source: string | null;
+          title: string | null;
+        };
+        ComputedFields: never;
+        Insert: {
+          description?: string | null;
+          id?: string;
+          original_published_year?: number | null;
+          series_name?: string | null;
+          series_number?: number | null;
+          series_source_url?: string | null;
+          series_total?: number | null;
+          series_total_source?: string | null;
+          title?: string | null;
+        };
+        Update: {
+          description?: string | null;
+          id?: string;
+          original_published_year?: number | null;
+          series_name?: string | null;
+          series_number?: number | null;
+          series_source_url?: string | null;
+          series_total?: number | null;
+          series_total_source?: string | null;
+          title?: string | null;
+        };
+        Relationships: [];
+      };
+    };
+    Views: {
+      library_books: {
+        Row: {
           asin: string | null;
-          author: string;
+          author: string | null;
           binding: string | null;
           cover_url: string | null;
           created_at: string;
           current_page: number;
           description: string | null;
+          edition_id: string;
           edition_key: string | null;
           edition_year: number | null;
           favorite: boolean;
           finished_on: string | null;
+          format: string | null;
           genres: string[];
           goodreads_added_on: string | null;
+          goodreads_book_id: string | null;
           height_mm: number | null;
           id: string;
           isbn: string | null;
-          notes: string;
+          notes: string | null;
           original_published_year: number | null;
           page_count: number | null;
           published_year: number | null;
@@ -385,109 +970,69 @@ export type Database = {
           status: string;
           tbr_added_on: string | null;
           thickness_mm: number | null;
-          title: string;
+          title: string | null;
           updated_at: string;
           user_id: string;
+          work_id: string;
           work_key: string | null;
         };
         ComputedFields: never;
-        Insert: {
-          asin?: string | null;
-          author?: string;
-          binding?: string | null;
-          cover_url?: string | null;
-          created_at?: string;
-          current_page?: number;
-          description?: string | null;
-          edition_key?: string | null;
-          edition_year?: number | null;
-          favorite?: boolean;
-          finished_on?: string | null;
-          genres?: string[];
-          goodreads_added_on?: string | null;
-          height_mm?: number | null;
-          id?: string;
-          isbn?: string | null;
-          notes?: string;
-          original_published_year?: number | null;
-          page_count?: number | null;
-          published_year?: number | null;
-          publisher?: string | null;
-          rating?: number | null;
-          read_history?: NonNullable<Json>;
-          series_name?: string | null;
-          series_number?: number | null;
-          series_source_url?: string | null;
-          series_total?: number | null;
-          series_total_source?: string | null;
-          shelf_order?: number;
-          started_on?: string | null;
-          status?: string;
-          tbr_added_on?: string | null;
-          thickness_mm?: number | null;
-          title: string;
-          updated_at?: string;
-          user_id: string;
-          work_key?: string | null;
-        };
-        Update: {
-          asin?: string | null;
-          author?: string;
-          binding?: string | null;
-          cover_url?: string | null;
-          created_at?: string;
-          current_page?: number;
-          description?: string | null;
-          edition_key?: string | null;
-          edition_year?: number | null;
-          favorite?: boolean;
-          finished_on?: string | null;
-          genres?: string[];
-          goodreads_added_on?: string | null;
-          height_mm?: number | null;
-          id?: string;
-          isbn?: string | null;
-          notes?: string;
-          original_published_year?: number | null;
-          page_count?: number | null;
-          published_year?: number | null;
-          publisher?: string | null;
-          rating?: number | null;
-          read_history?: NonNullable<Json>;
-          series_name?: string | null;
-          series_number?: number | null;
-          series_source_url?: string | null;
-          series_total?: number | null;
-          series_total_source?: string | null;
-          shelf_order?: number;
-          started_on?: string | null;
-          status?: string;
-          tbr_added_on?: string | null;
-          thickness_mm?: number | null;
-          title?: string;
-          updated_at?: string;
-          user_id?: string;
-          work_key?: string | null;
-        };
-        Relationships: [];
+        Relationships: [
+          {
+            foreignKeyName: "editions_work_id_fkey";
+            columns: ["work_id"];
+            isOneToOne: false;
+            referencedRelation: "works";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "user_books_edition_id_fkey";
+            columns: ["edition_id"];
+            isOneToOne: false;
+            referencedRelation: "editions";
+            referencedColumns: ["id"];
+          },
+        ];
       };
-    };
-    Views: {
-      [_ in never]: never;
     };
     Functions: {
+      allowed_cover_url: { Args: { p_url: string }; Returns: boolean };
+      are_friends: { Args: { p_other: string }; Returns: boolean };
+      book_format: { Args: { p_binding: string }; Returns: string };
       can_view_full: { Args: { p_owner: string }; Returns: boolean };
       can_view_profile: { Args: { p_owner: string }; Returns: boolean };
-      chapter_isbn13: { Args: { p_input: string }; Returns: string };
-      create_profile_share_invite: {
-        Args: { p_level: string };
+      catalog_resolve_edition: { Args: { p_ids: Json; p_meta: Json }; Returns: string };
+      create_friend_invite: { Args: Record<PropertyKey, never>; Returns: string };
+      create_reading_circle: { Args: Record<PropertyKey, never>; Returns: string };
+      delete_reading_session: { Args: { p_session_id: string }; Returns: string };
+      edit_reading_session: {
+        Args: {
+          p_checkpoint_page: number;
+          p_expected_updated_at: string;
+          p_session: Json;
+          p_session_id: string;
+        };
         Returns: string;
       };
-      create_reading_circle: {
-        Args: Record<PropertyKey, never>;
+      finish_reading_session: {
+        Args: {
+          p_book_id: string;
+          p_current_page: number;
+          p_expected_updated_at: string;
+          p_finished_local_time: string;
+          p_finished_on: string;
+          p_finished_time_zone: string;
+          p_rating: number;
+          p_review_body: string;
+          p_review_spoiler: boolean;
+          p_review_visibility: string;
+          p_session: Json;
+          p_started_on: string;
+          p_status: string;
+        };
         Returns: string;
       };
-      get_shared_chapter_maps: { Args: { p_isbn13: string }; Returns: Json };
+      friendship_action: { Args: { p_action: string; p_other: string }; Returns: string };
       get_viewable_profile_summaries: {
         Args: { p_year?: number };
         Returns: {
@@ -507,29 +1052,50 @@ export type Database = {
       };
       in_reading_circle: { Args: { p_circle_id: string }; Returns: boolean };
       join_reading_circle: { Args: { p_invite_code: string }; Returns: string };
-      publish_chapter_map: {
-        Args: { p_user_book_id: string };
-        Returns: string;
-      };
-      redeem_profile_share_invite: {
-        Args: { p_code: string };
-        Returns: string;
-      };
-      replace_book_chapter_map: {
-        Args: { p_chapters: Json; p_user_book_id: string };
+      move_shelf_books: {
+        Args: { p_book_ids: string[]; p_from: string; p_to: string };
         Returns: number;
       };
-      set_profile_share_level: {
-        Args: { p_level: string; p_viewer: string };
-        Returns: undefined;
+      my_friendships: {
+        Args: Record<PropertyKey, never>;
+        Returns: {
+          blocked_by: string;
+          created_at: string;
+          display_name: string;
+          other_id: string;
+          requested_by: string;
+          state: string;
+        }[];
       };
-      shares_reading_circle: {
-        Args: { p_other_user_id: string };
-        Returns: boolean;
-      };
-      withdraw_chapter_map: {
-        Args: { p_user_book_id: string };
+      normalize_isbn13: { Args: { p_input: string }; Returns: string };
+      request_friendship: { Args: { p_code: string }; Returns: string };
+      save_read_history_atomic: {
+        Args: { p_book_id: string; p_expected_updated_at: string; p_moves: Json; p_updates: Json };
         Returns: number;
+      };
+      save_reading_session: {
+        Args: {
+          p_book_id: string;
+          p_current_page: number;
+          p_expected_updated_at: string;
+          p_session: Json;
+          p_started_on: string;
+          p_status: string;
+        };
+        Returns: string;
+      };
+      shares_reading_circle: { Args: { p_other_user_id: string }; Returns: boolean };
+      sync_reading_session: {
+        Args: {
+          p_book_id: string;
+          p_current_page: number;
+          p_expected_updated_at: string;
+          p_operation: string;
+          p_session: Json;
+          p_started_on: string;
+          p_status: string;
+        };
+        Returns: string;
       };
     };
     Enums: {
@@ -555,9 +1121,7 @@ export type Tables<
     ? keyof (DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Tables"] &
         DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Views"])
     : never) = never,
-> = DefaultSchemaTableNameOrOptions extends {
-  schema: keyof DatabaseWithoutInternals;
-}
+> = DefaultSchemaTableNameOrOptions extends { schema: keyof DatabaseWithoutInternals }
   ? (DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Tables"] &
       DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Views"])[TableName] extends {
       Row: infer R;
@@ -580,9 +1144,7 @@ export type TablesInsert<
   }
     ? keyof DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Tables"]
     : never) = never,
-> = DefaultSchemaTableNameOrOptions extends {
-  schema: keyof DatabaseWithoutInternals;
-}
+> = DefaultSchemaTableNameOrOptions extends { schema: keyof DatabaseWithoutInternals }
   ? DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Tables"][TableName] extends {
       Insert: infer I;
     }
@@ -604,9 +1166,7 @@ export type TablesUpdate<
   }
     ? keyof DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Tables"]
     : never) = never,
-> = DefaultSchemaTableNameOrOptions extends {
-  schema: keyof DatabaseWithoutInternals;
-}
+> = DefaultSchemaTableNameOrOptions extends { schema: keyof DatabaseWithoutInternals }
   ? DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Tables"][TableName] extends {
       Update: infer U;
     }
@@ -628,9 +1188,7 @@ export type Enums<
   }
     ? keyof DatabaseWithoutInternals[DefaultSchemaEnumNameOrOptions["schema"]]["Enums"]
     : never) = never,
-> = DefaultSchemaEnumNameOrOptions extends {
-  schema: keyof DatabaseWithoutInternals;
-}
+> = DefaultSchemaEnumNameOrOptions extends { schema: keyof DatabaseWithoutInternals }
   ? DatabaseWithoutInternals[DefaultSchemaEnumNameOrOptions["schema"]]["Enums"][EnumName]
   : DefaultSchemaEnumNameOrOptions extends keyof DefaultSchema["Enums"]
     ? DefaultSchema["Enums"][DefaultSchemaEnumNameOrOptions]
@@ -644,9 +1202,7 @@ export type CompositeTypes<
   }
     ? keyof DatabaseWithoutInternals[PublicCompositeTypeNameOrOptions["schema"]]["CompositeTypes"]
     : never) = never,
-> = PublicCompositeTypeNameOrOptions extends {
-  schema: keyof DatabaseWithoutInternals;
-}
+> = PublicCompositeTypeNameOrOptions extends { schema: keyof DatabaseWithoutInternals }
   ? DatabaseWithoutInternals[PublicCompositeTypeNameOrOptions["schema"]]["CompositeTypes"][CompositeTypeName]
   : PublicCompositeTypeNameOrOptions extends keyof DefaultSchema["CompositeTypes"]
     ? DefaultSchema["CompositeTypes"][PublicCompositeTypeNameOrOptions]

@@ -1,9 +1,11 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { z } from "zod";
 
 import { BookCover } from "@/components/BookCover";
 import { getLogData, type LogSession } from "@/data/log";
 import { ACTIVITY_LABELS, formatDate } from "@/lib/book-display";
+import { sessionSummary } from "@/lib/session-summary";
 import type { ActivityMode } from "@/lib/types";
 import { localToday } from "@/utils/local-today";
 
@@ -17,24 +19,6 @@ const modeOf = (s: LogSession) => (s.activity_mode || "reading") as ActivityMode
 const positive = (n: number | null) => (n && n > 0 ? n : 0);
 const fmtTime = (m: number) => (m >= 60 ? `${Math.floor(m / 60)}h ${m % 60}m` : `${m}m`);
 
-function detail(s: LogSession) {
-  const method =
-    s.log_type === "chapters"
-      ? `Chapters ${s.chapter_from}–${s.chapter_to}`
-      : s.log_type === "audio_position"
-        ? `Audio ${s.audio_start_minute}–${s.audio_end_minute} min`
-        : "Pages";
-  const pages =
-    s.pages_read == null
-      ? s.log_type === "audio_position"
-        ? "no page count"
-        : "Pages not recorded"
-      : `${s.pages_read} ${modeOf(s) === "audiobook" ? "page-equivalents" : "pages"}${
-          s.log_type === "pages" && s.end_page != null ? ` · stopped on p. ${s.end_page}` : ""
-        }`;
-  return `${method} · ${s.duration_minutes}m · ${pages}`;
-}
-
 export default async function LogPage({ searchParams }: PageProps<"/log">) {
   const params = await searchParams;
   const today = await localToday();
@@ -43,9 +27,11 @@ export default async function LogPage({ searchParams }: PageProps<"/log">) {
   const show =
     typeof params.show === "string" && params.show in ACTIVITY_LABELS ? params.show : "all";
 
-  const { userId, books, selected, daySessions, bookSessions, chapters } = await getLogData(
+  const edit = z.guid().safeParse(params.edit);
+  const { userId, books, selected, daySessions, bookSessions, editing } = await getLogData(
     date,
     typeof params.book === "string" ? params.book : null,
+    edit.success ? edit.data : null,
   );
 
   const shown = daySessions.filter((s) => show === "all" || modeOf(s) === show);
@@ -56,6 +42,7 @@ export default async function LogPage({ searchParams }: PageProps<"/log">) {
   const audio = shown
     .filter((s) => modeOf(s) === "audiobook")
     .reduce((n, s) => n + positive(s.pages_read), 0);
+  const estimated = shown.reduce((n, s) => n + positive(s.estimated_pages), 0);
   const bookIds = [...new Set(shown.map((s) => s.user_book_id))];
   const titleOf = new Map(books.map((b) => [b.id, b]));
   const showHref = (mode: string) => {
@@ -73,18 +60,32 @@ export default async function LogPage({ searchParams }: PageProps<"/log">) {
       <h1 className="heading">Log Reading</h1>
       <p className="subtitle">
         Label each session as Reading Only, Audiobook Only, or Read + Listen. Enter the page you
-        stopped on, or use exact mapped chapters. Pages are never estimated.
+        stopped on, or an e-reader&apos;s percentage; pages from a percentage are estimated and kept
+        apart from pages you count.
       </p>
+      <p>
+        <Link href="/log/history" className="btn sm">
+          Browse earlier sessions
+        </Link>
+      </p>
+      {params.updated === "1" && !editing && (
+        <p className="notice" role="status">
+          Reading session updated.
+        </p>
+      )}
       <div className="grid2 log-grid">
+        {/* Not keyed on the book version: a save must not remount the form and drop its message. */}
         <LogForm
-          key={`${selected?.id ?? "none"}-${date}`}
+          // Keyed on the requested book, not the resolved one: finishing the default
+          // book changes the default, and a remount would drop the confirmation.
+          key={`${editing?.id ?? (typeof params.book === "string" ? params.book : "default")}-${date}`}
           userId={userId}
           books={books}
           selected={selected}
           bookSessions={bookSessions}
-          chapters={chapters}
           date={date}
           today={today}
+          editing={editing}
         />
         <section className="card">
           <h2 className="section-title">{formatDate(date)}</h2>
@@ -104,6 +105,7 @@ export default async function LogPage({ searchParams }: PageProps<"/log">) {
           </div>
           <p className="tiny">
             {physical} physical pages · {audio} audiobook page-equivalents
+            {estimated ? ` · ~${estimated} estimated pages (percentage logs)` : ""}
           </p>
           <nav className="toolbar log-filter" aria-label="Filter sessions by reading mode">
             <span className="tiny">
@@ -145,6 +147,9 @@ export default async function LogPage({ searchParams }: PageProps<"/log">) {
                       <div className="tiny">
                         {fmtTime(records.reduce((n, s) => n + positive(s.duration_minutes), 0))} ·{" "}
                         {records.reduce((n, s) => n + positive(s.pages_read), 0)} pages progressed
+                        {records.some((s) => s.estimated_pages != null)
+                          ? ` · ~${records.reduce((n, s) => n + positive(s.estimated_pages), 0)} estimated`
+                          : ""}
                       </div>
                       {records.map((s) => (
                         <div key={s.id} className="inline session-line">
@@ -154,8 +159,15 @@ export default async function LogPage({ searchParams }: PageProps<"/log">) {
                           <span>
                             {s.start_local_time ? `${s.start_local_time.slice(0, 5)} · ` : ""}
                             {s.read_number > 1 ? `Reread #${s.read_number - 1} · ` : ""}
-                            {detail(s)}
+                            {sessionSummary(s)}
                           </span>
+                          <Link
+                            href={`${showHref(show)}&edit=${s.id}`}
+                            className="btn text"
+                            aria-label={`Edit ${book.title} reading session`}
+                          >
+                            Edit
+                          </Link>
                           <DeleteSessionButton sessionId={s.id} />
                         </div>
                       ))}

@@ -8,6 +8,7 @@ import { seriesMetadata } from "@/lib/series-insights";
 import { rateLimit } from "@/utils/api/rate-limit";
 import { lookupSeriesOnServer, seriesChanges } from "@/utils/series-catalog-server";
 import { clientToday } from "@/utils/client-date";
+import { saveBook } from "@/utils/supabase/book-writes";
 import { requireUser } from "@/utils/supabase/server";
 
 export type GoalState = { error?: string; message?: string };
@@ -75,7 +76,10 @@ export async function fillSeriesGroup(name: string): Promise<GoalState> {
   const { supabase, claims } = await requireUser();
   const limited = rateLimit(`series-group:${claims.sub}`, { limit: 20, windowMs: 60 * 60_000 });
   if (!limited.ok) return { error: "Too many series lookups. Try again later." };
-  const { data: books } = await supabase.from("user_books").select("*").eq("user_id", claims.sub);
+  const { data: books } = await supabase
+    .from("library_books")
+    .select("*")
+    .eq("user_id", claims.sub);
   const members = (books ?? []).filter(
     (b) => seriesKey(seriesMetadata(b).series_name) === seriesKey(seriesName),
   );
@@ -91,11 +95,8 @@ export async function fillSeriesGroup(name: string): Promise<GoalState> {
   for (const book of members) {
     const changes = seriesChanges(book, details);
     if (!changes) continue;
-    const { error } = await supabase
-      .from("user_books")
-      .update(changes)
-      .eq("id", book.id)
-      .eq("user_id", claims.sub);
+    // Matched by series name, so kept as this reader's overrides (docs/CATALOG_SPLIT.md section 3).
+    const { error } = await saveBook(supabase, claims.sub, book, changes);
     if (!error) saved++;
   }
   revalidatePath("/insights");

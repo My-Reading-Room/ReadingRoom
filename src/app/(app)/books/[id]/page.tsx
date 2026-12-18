@@ -1,18 +1,28 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 
+import { sessionPageProgress } from "@/lib/insights-period";
+
 import { BookCover } from "@/components/BookCover";
+import { ReviewBody } from "@/components/ReviewBody";
 import { getBookDetail } from "@/data/books";
+import { getReadingPlan } from "@/data/reading-plans";
+import { getMyShelves } from "@/data/reader-shelves";
+import { getBookReview } from "@/data/reviews";
+import { forecastFinish } from "@/lib/reading-plan";
 import { formatDate, formatRating, statusText } from "@/lib/book-display";
 import { seriesMetadata } from "@/lib/series-insights";
 
 import { BookActions } from "./BookActions";
 import { BookEditForm } from "./BookEditForm";
-import { ChaptersTab } from "./ChaptersTab";
 import { MetadataLookupCard } from "./MetadataLookupCard";
 import { SeriesLookupCard } from "./SeriesLookupCard";
 import { ReadHistoryCard, ReadingDaysCard, SpeedCard } from "./BookInsights";
 import { ReadHistoryEditor } from "./ReadHistoryEditor";
+import { BookShelves } from "./BookShelves";
+import { EditionSwitch } from "./EditionSwitch";
+import { PacePlanner } from "./PacePlanner";
+import { ReviewEditor } from "./ReviewEditor";
 import { RereadComparisonCard } from "@/components/RereadComparisonCard";
 import { readingPassMetrics, readingPasses } from "@/lib/reading-history";
 import { localToday } from "@/utils/local-today";
@@ -25,11 +35,12 @@ export async function generateMetadata({ params }: PageProps<"/books/[id]">): Pr
 const formatMinutes = (minutes: number) =>
   minutes >= 60 ? `${Math.floor(minutes / 60)}h ${minutes % 60}m` : `${minutes}m`;
 
-const TABS = ["details", "chapters", "history"] as const;
+const TABS = ["details", "history", "review"] as const;
+const TAB_LABELS = { details: "Book details", history: "Read history", review: "Review" };
 type Tab = (typeof TABS)[number];
 
 export default async function BookPage({ params, searchParams }: PageProps<"/books/[id]">) {
-  const { book, editable, sessions, chapters } = await getBookDetail((await params).id);
+  const { book, editable, sessions } = await getBookDetail((await params).id);
   const requested = (await searchParams).tab;
   const tab: Tab = TABS.includes(requested as Tab) ? (requested as Tab) : "details";
   const passCount = readingPasses(book).length;
@@ -39,14 +50,18 @@ export default async function BookPage({ params, searchParams }: PageProps<"/boo
     (n, s) => n + (s.duration_minutes > 0 ? s.duration_minutes : 0),
     0,
   );
-  const pages = sessions.reduce(
-    (n, s) => n + (s.pages_read && s.pages_read > 0 ? s.pages_read : 0),
-    0,
-  );
+  const pages = sessions.reduce((n, s) => n + sessionPageProgress(s).combined, 0);
   const audioPages = sessions
     .filter((s) => s.activity_mode === "audiobook")
     .reduce((n, s) => n + (s.pages_read && s.pages_read > 0 ? s.pages_read : 0), 0);
   const series = seriesMetadata(book);
+  const review = tab === "review" ? await getBookReview(book.id) : null;
+  const myShelves = tab === "details" && editable ? await getMyShelves() : null;
+  // The planner is for your own book while you're reading it.
+  const plan =
+    tab === "details" && editable && book.status === "reading"
+      ? await getReadingPlan(book.id)
+      : null;
 
   return (
     <article className="book-detail">
@@ -70,6 +85,18 @@ export default async function BookPage({ params, searchParams }: PageProps<"/boo
               ? ` · First published ${book.original_published_year}`
               : ""}
             {book.edition_key ? " · Matched edition" : " · Edition not verified"}
+            {book.goodreads_book_id && (
+              <>
+                {" · "}
+                <a
+                  href={`https://www.goodreads.com/book/show/${encodeURIComponent(book.goodreads_book_id)}`}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                >
+                  Goodreads ↗
+                </a>
+              </>
+            )}
           </div>
           <div className="detail-pills">
             <span className={`status-pill ${book.status}`}>{statusText(book.status)}</span>
@@ -92,19 +119,29 @@ export default async function BookPage({ params, searchParams }: PageProps<"/boo
             replace
             scroll={false}
           >
-            {id === "details"
-              ? "Book details"
-              : id === "chapters"
-                ? `Exact chapters (${chapters.length})`
-                : `Read history (${passCount})`}
+            {id === "history" ? `${TAB_LABELS.history} (${passCount})` : TAB_LABELS[id]}
           </Link>
         ))}
       </nav>
 
-      {tab === "chapters" ? (
-        <ChaptersTab book={book} chapters={chapters} editable={editable} />
+      {tab === "review" ? (
+        editable ? (
+          <ReviewEditor bookId={book.id} rating={book.rating} review={review} />
+        ) : review ? (
+          <section className="card">
+            <h2 className="section-title">Their review</h2>
+            <ReviewBody body={review.body} spoiler={review.spoiler} rating={book.rating} />
+          </section>
+        ) : (
+          <p className="notice">No shared review for this book.</p>
+        )
       ) : tab === "history" ? (
         <>
+          <p>
+            <Link className="btn sm" href={`/log/history?book=${book.id}&period=all`}>
+              All reading sessions for this book
+            </Link>
+          </p>
           {passMetrics.length > 1 && (
             <div className="card soft reread-section">
               <h3 className="small-title">Original vs reread · method &amp; time</h3>
@@ -125,12 +162,28 @@ export default async function BookPage({ params, searchParams }: PageProps<"/boo
         </>
       ) : editable ? (
         <>
+          {plan && (
+            <PacePlanner
+              bookId={book.id}
+              plan={plan}
+              forecast={forecastFinish(book, sessions, plan, today)}
+              today={today}
+            />
+          )}
+          {myShelves && (
+            <BookShelves
+              bookId={book.id}
+              shelves={myShelves.shelves}
+              onShelves={myShelves.shelvesByBook[book.id] ?? []}
+            />
+          )}
           <BookActions
             bookId={book.id}
             title={book.title}
             favorite={book.favorite}
             canReread={["finished", "dnf"].includes(book.status)}
           />
+          <EditionSwitch book={book} />
           <div className="book-insights">
             <MetadataLookupCard book={book} />
             <SeriesLookupCard book={book} />

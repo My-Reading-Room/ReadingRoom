@@ -5,12 +5,14 @@ import { useState, useTransition } from "react";
 import { useActionForm } from "@/hooks/useActionForm";
 import { useLocalToday } from "@/hooks/useLocalToday";
 
+import type { FriendRow } from "@/lib/friendship";
+
 import {
-  createInvite,
-  redeemInvite,
+  changeFriendship,
+  createFriendCode,
+  redeemFriendCode,
   saveProfile,
   saveTrackingStart,
-  setShareLevel,
   type SettingsState,
 } from "./actions";
 
@@ -94,29 +96,30 @@ export function TrackingForm({ start, goal }: { start: string; goal: number }) {
   );
 }
 
-export function InviteForms() {
-  const invite = useActionForm<SettingsState>(createInvite, {});
-  const redeem = useActionForm<SettingsState>(redeemInvite, {});
+/**
+ * Friend codes: give yours to someone, or send a request with theirs. A code
+ * only starts a request; nobody sees anything until it is accepted.
+ */
+export function FriendCodeForms() {
+  const invite = useActionForm<SettingsState>(createFriendCode, {});
+  const redeem = useActionForm<SettingsState>(redeemFriendCode, {});
   const [copied, setCopied] = useState(false);
   return (
     <>
       <form onSubmit={invite.onSubmit}>
-        <div className="formfield">
-          <label htmlFor="share-invite-level">What may this person see?</label>
-          <select id="share-invite-level" name="level" className="select" defaultValue="summary">
-            <option value="summary">Summary only · totals, goals and modes, no book titles</option>
-            <option value="full">Full · library, reading logs, bookshelves and Insights</option>
-          </select>
-        </div>
+        <p className="tiny">
+          Give this one-use code to someone you want to be friends with. They use it to send you a
+          request, which you then accept or decline.
+        </p>
         <button className="btn primary form-footer" type="submit" disabled={invite.pending}>
-          Generate one-use invitation
+          Create a friend code
         </button>
       </form>
       {invite.state.code ? (
         <div className="notice">
-          <label htmlFor="share-invite-display">Copy this one-use code (valid for 7 days)</label>
+          <label htmlFor="friend-code-display">Copy this one-use code (valid for 7 days)</label>
           <div className="inline">
-            <input id="share-invite-display" className="input" readOnly value={invite.state.code} />
+            <input id="friend-code-display" className="input" readOnly value={invite.state.code} />
             <button
               type="button"
               className="btn sm"
@@ -139,82 +142,143 @@ export function InviteForms() {
       <div className="cardline" />
       <form onSubmit={redeem.onSubmit}>
         <div className="formfield">
-          <label htmlFor="accept-share-code">Have someone&apos;s invite code?</label>
+          <label htmlFor="friend-code">Have someone&apos;s friend code?</label>
           <div className="inline">
             <input
-              id="accept-share-code"
+              id="friend-code"
               name="code"
               className="input"
-              placeholder="Paste a one-use code"
-              maxLength={64}
+              placeholder="Paste their code"
+              maxLength={32}
+              autoComplete="off"
               required
             />
             <button className="btn" type="submit" disabled={redeem.pending}>
-              Join
+              Send request
             </button>
           </div>
         </div>
         <Result state={redeem.state} />
       </form>
-      <p className="tiny">
-        Sharing is directional: accepting a code lets you view the sender at their chosen level. To
-        let them view your profile, generate a code for them in return.
-      </p>
     </>
   );
 }
 
-/** Change or revoke one person's access. Revoking asks first. */
-export function ShareLevel({
-  viewerId,
-  name,
-  level,
-}: {
-  viewerId: string;
-  name: string;
-  level: string;
-}) {
+const STATUS: Record<string, string> = {
+  incoming: "Wants to be friends",
+  outgoing: "Request sent",
+  accepted: "Friend",
+  blockedByMe: "Blocked",
+  blocked: "Unavailable",
+  declined: "Declined",
+};
+
+/** One relationship and the actions it allows. Unfriending and blocking ask first. */
+export function FriendRelationship({ row, me }: { row: FriendRow; me: string }) {
   const [pending, startTransition] = useTransition();
   const [result, setResult] = useState<SettingsState>({});
-  const [confirmRevoke, setConfirmRevoke] = useState(false);
-  const apply = (value: string) =>
+  const [confirm, setConfirm] = useState<"unfriend" | "block" | null>(null);
+  const incoming = row.state === "pending" && row.requested_by !== me;
+  const outgoing = row.state === "pending" && row.requested_by === me;
+  const blockedByMe = row.state === "blocked" && row.blocked_by === me;
+  const status = incoming
+    ? "incoming"
+    : outgoing
+      ? "outgoing"
+      : blockedByMe
+        ? "blockedByMe"
+        : row.state;
+  const apply = (action: string) =>
     startTransition(async () => {
-      setResult(await setShareLevel(viewerId, value));
-      setConfirmRevoke(false);
+      setResult(await changeFriendship(row.other_id, action));
+      setConfirm(null);
     });
+  const name = row.display_name || "Reader";
   return (
     <div className="session-breakdown">
       <div className="inline share-row">
         <strong>{name}</strong>
-        <select
-          className="select share-level"
-          aria-label={`Access level for ${name}`}
-          value={level}
-          disabled={pending}
-          onChange={(e) =>
-            e.target.value === "none" ? setConfirmRevoke(true) : apply(e.target.value)
-          }
-        >
-          <option value="full">Full access</option>
-          <option value="summary">Summary only</option>
-          <option value="none">Revoke access</option>
-        </select>
+        <span className="status-pill">{STATUS[status]}</span>
       </div>
-      {confirmRevoke && (
+      <div className="toolbar form-footer">
+        {incoming && (
+          <>
+            <button
+              type="button"
+              className="btn sm primary"
+              disabled={pending}
+              onClick={() => apply("accept")}
+            >
+              Accept
+            </button>
+            <button
+              type="button"
+              className="btn sm"
+              disabled={pending}
+              onClick={() => apply("decline")}
+            >
+              Decline
+            </button>
+          </>
+        )}
+        {outgoing && (
+          <button
+            type="button"
+            className="btn sm"
+            disabled={pending}
+            onClick={() => apply("cancel")}
+          >
+            Cancel request
+          </button>
+        )}
+        {row.state === "accepted" && (
+          <button
+            type="button"
+            className="btn sm"
+            disabled={pending}
+            onClick={() => setConfirm("unfriend")}
+          >
+            Unfriend
+          </button>
+        )}
+        {(row.state === "accepted" || row.state === "pending") && (
+          <button
+            type="button"
+            className="btn sm danger"
+            disabled={pending}
+            onClick={() => setConfirm("block")}
+          >
+            Block
+          </button>
+        )}
+        {blockedByMe && (
+          <button
+            type="button"
+            className="btn sm"
+            disabled={pending}
+            onClick={() => apply("unblock")}
+          >
+            Unblock
+          </button>
+        )}
+      </div>
+      {confirm && (
         <div className="notice warn confirm-box">
           <p>
-            Revoke {name}&apos;s access to your profile? They lose access immediately; it can&apos;t
-            erase anything they already saved.
+            {confirm === "block" ? "Block" : "Unfriend"} {name}? Neither of you will be able to see
+            the other&apos;s profile from now on
+            {confirm === "block" ? ", and they can't send you requests" : ""}. This can&apos;t erase
+            anything already saved.
           </p>
           <button
             className="btn sm danger"
             type="button"
             disabled={pending}
-            onClick={() => apply("none")}
+            onClick={() => apply(confirm)}
           >
-            Revoke access
+            {confirm === "block" ? "Block" : "Unfriend"}
           </button>{" "}
-          <button className="btn sm" type="button" onClick={() => setConfirmRevoke(false)}>
+          <button className="btn sm" type="button" onClick={() => setConfirm(null)}>
             Cancel
           </button>
         </div>

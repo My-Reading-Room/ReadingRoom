@@ -7,6 +7,32 @@ import type { ActivityMode, BookInput, IsoDate, PassStatus, ReadPass, SessionInp
 
 const VALID = /^\d{4}-\d{2}-\d{2}$/;
 const date = (d: unknown): IsoDate | null => (typeof d === "string" && VALID.test(d) ? d : null);
+/** A valid HH:MM local time, else null. Date-only completions never get a time. */
+export const localFinishTime = (value: unknown): string | null =>
+  typeof value === "string" && /^([01]\d|2[0-3]):[0-5]\d$/.test(value) ? value : null;
+/** A time zone the runtime recognises (e.g. "America/Los_Angeles"), else null. */
+export function finishTimeZone(value: unknown): string | null {
+  if (typeof value !== "string" || !value || value.length > 100) return null;
+  try {
+    new Intl.DateTimeFormat("en-US", { timeZone: value });
+    return value;
+  } catch {
+    return null;
+  }
+}
+/** A pass's finish time, kept only on a dated finish with a valid time and zone. */
+function finishTime(p: RawPass, finishedOn: IsoDate | null) {
+  const time =
+    p.status === "finished" && finishedOn ? localFinishTime(p.finished_local_time) : null;
+  const zone = time ? finishTimeZone(p.finished_time_zone) : null;
+  return time && zone
+    ? {
+        finished_local_time: time,
+        finished_time_zone: zone,
+        finished_time_source: "calculated" as const,
+      }
+    : {};
+}
 const isFinished = (p: ReadPass) =>
   p.status === "finished" && (!!date(p.finished_on) || Number.isInteger(p.finished_year));
 
@@ -20,6 +46,7 @@ export function readingPasses(book: BookInput | null | undefined): ReadPass[] {
     return (book.read_history as RawPass[])
       .filter((p) => p && Number.isInteger(p.number) && (p.number as number) >= 1)
       .map((p) => ({
+        ...finishTime(p, date(p.finished_on)),
         number: p.number as number,
         status: (p.status || "reading") as PassStatus,
         started_on: date(p.started_on),
@@ -111,8 +138,13 @@ export function updateLatestPass<B extends BookInput>(
   if (!Array.isArray(previous?.read_history) || !previous.read_history.length) return updated;
   const history = readingPasses(previous);
   const last = history.at(-1)!;
+  const finishedOn = updated.status === "finished" ? date(updated.finished_on) : null;
+  // A finish time belongs to its finish date; it goes if the date changes.
+  const { finished_local_time, finished_time_zone, finished_time_source, ...rest } = last;
+  const keepTime = finishedOn && finishedOn === last.finished_on;
   history[history.length - 1] = {
-    ...last,
+    ...rest,
+    ...(keepTime ? { finished_local_time, finished_time_zone, finished_time_source } : {}),
     status: updated.status as PassStatus,
     started_on: date(updated.started_on) || last.started_on,
     finished_on: updated.status === "finished" ? date(updated.finished_on) : null,
@@ -152,6 +184,7 @@ export function editReadingHistory<B extends BookInput>(
   if (!book || !Array.isArray(entries) || !entries.length || entries.length > 9999) {
     throw new RangeError("Add at least one reading pass.");
   }
+  const before = readingPasses(book);
   const normalized: ReadPass[] = entries.map((input, index) => {
     const status = String(input.status || "");
     if (!["reading", "finished", "dnf"].includes(status)) {
@@ -192,7 +225,21 @@ export function editReadingHistory<B extends BookInput>(
     if (index < entries.length - 1 && status === "reading") {
       throw new RangeError("Only the most recent read-through may be in progress.");
     }
+    // The editor has no finish-time field: keep a calculated time while its date stands.
+    const earlier = before[index];
+    const keepTime =
+      status === "finished" &&
+      finish &&
+      earlier?.finished_on === finish &&
+      earlier.finished_local_time;
     return {
+      ...(keepTime
+        ? {
+            finished_local_time: earlier.finished_local_time,
+            finished_time_zone: earlier.finished_time_zone,
+            finished_time_source: earlier.finished_time_source,
+          }
+        : {}),
       number: index + 1,
       status: status as PassStatus,
       started_on: start,

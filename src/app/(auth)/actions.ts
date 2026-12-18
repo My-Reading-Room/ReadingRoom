@@ -1,9 +1,13 @@
 "use server";
 
+import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { z } from "zod";
 
+import { RECOVERY_COOKIE, verifyRecoveryProof } from "@/lib/recovery-proof";
+import { rateLimit } from "@/utils/api/rate-limit";
 import { safeRedirectPath } from "@/utils/safe-redirect";
+import { serverEnv } from "@/utils/server-env";
 import { siteUrl } from "@/utils/supabase/env";
 import { createClient } from "@/utils/supabase/server";
 
@@ -82,4 +86,66 @@ export async function signUp(_prev: AuthFormState, formData: FormData): Promise<
   if (data.session) redirect("/");
 
   return { message: "Check your email for a link to confirm your account." };
+}
+
+const resetEmailSchema = z.object({ email: z.email().max(320) });
+const RESET_REQUESTED = "If an account exists for that email, a password reset link is on its way.";
+
+/**
+ * Email a reset link. The reply is the same whether or not the account
+ * exists, and whether or not this email was rate-limited, so it reveals nothing.
+ */
+export async function requestPasswordReset(
+  _prev: AuthFormState,
+  formData: FormData,
+): Promise<AuthFormState> {
+  const parsed = resetEmailSchema.safeParse(Object.fromEntries(formData));
+  if (!parsed.success) return { error: "Enter a valid email address." };
+  const email = parsed.data.email.toLowerCase();
+  // On top of Supabase Auth's own email limits.
+  if (!rateLimit(`password-reset:${email}`, { limit: 3, windowMs: 60 * 60_000 }).ok)
+    return { message: RESET_REQUESTED };
+  const supabase = await createClient();
+  // The redirect must be allowed in the project's Auth URL configuration.
+  await supabase.auth.resetPasswordForEmail(email, {
+    redirectTo: `${siteUrl.replace(/\/$/, "")}/auth/confirm?type=recovery`,
+  });
+  return { message: RESET_REQUESTED };
+}
+
+const newPasswordSchema = z
+  .object({
+    password: z
+      .string()
+      .min(8, "Use at least 8 characters.")
+      .max(256, "Use at most 256 characters."),
+    confirmPassword: z.string().min(1, "Confirm your new password."),
+  })
+  .refine((v) => v.password === v.confirmPassword, {
+    message: "Passwords do not match.",
+    path: ["confirmPassword"],
+  });
+
+/**
+ * Set a new password, only with a fresh proof from a verified reset link
+ * (src/lib/recovery-proof.ts), never from an ordinary session. Afterwards every
+ * session is signed out, including any an attacker might have had.
+ */
+export async function changeRecoveredPassword(
+  _prev: AuthFormState,
+  formData: FormData,
+): Promise<AuthFormState> {
+  const parsed = newPasswordSchema.safeParse(Object.fromEntries(formData));
+  if (!parsed.success) return { error: parsed.error.issues[0]?.message ?? "Check the form." };
+  const key = serverEnv.recoverySigningKey();
+  const [supabase, cookieStore] = await Promise.all([createClient(), cookies()]);
+  const { data } = await supabase.auth.getClaims();
+  const userId = data?.claims?.sub;
+  if (!key || !userId || !verifyRecoveryProof(cookieStore.get(RECOVERY_COOKIE)?.value, userId, key))
+    return { error: "This reset link has expired. Request a new one." };
+  const { error } = await supabase.auth.updateUser({ password: parsed.data.password });
+  if (error) return { error: "Could not update your password. Request a new link and try again." };
+  cookieStore.delete({ name: RECOVERY_COOKIE, path: "/reset-password" });
+  await supabase.auth.signOut({ scope: "global" });
+  redirect("/login?reset=success");
 }

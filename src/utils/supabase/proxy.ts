@@ -1,12 +1,12 @@
 import { createServerClient } from "@supabase/ssr";
 import { type NextRequest, NextResponse } from "next/server";
 
-import type { Database } from "@/types/database";
+import type { AppDatabase } from "@/types/app-database";
 
 import { supabasePublishableKey, supabaseUrl } from "./env";
 
 /** Routes reachable without a session. Everything else requires sign-in. */
-const PUBLIC_PATHS = ["/login", "/signup", "/auth/"];
+const PUBLIC_PATHS = ["/login", "/signup", "/forgot-password", "/auth/"];
 
 function isPublicPath(pathname: string) {
   return PUBLIC_PATHS.some((path) =>
@@ -21,7 +21,7 @@ function isPublicPath(pathname: string) {
 export async function updateSession(request: NextRequest) {
   let response = NextResponse.next({ request });
 
-  const supabase = createServerClient<Database>(supabaseUrl, supabasePublishableKey, {
+  const supabase = createServerClient<AppDatabase>(supabaseUrl, supabasePublishableKey, {
     cookies: {
       getAll() {
         return request.cookies.getAll();

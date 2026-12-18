@@ -3,7 +3,6 @@
 // and HTML-string view tests, which move to React component tests (#12):
 //   - full profile comparison ... (HTML part; data assertions ported below)
 //   - rendered full comparison never includes books from unshared readers (now checked on the data)
-//   - summary-only shares expose only whitelisted annual metrics (HTML part; data assertions ported below)
 //   - the Friends comparison UI is wired and cached for offline shell use
 import { test } from "vitest";
 import assert from "node:assert/strict";
@@ -140,11 +139,7 @@ const opts = {
     { user_id: "bob", year: 2026, books_target: 20, daily_minutes_target: 45 },
   ],
   goalHistory: [],
-  shares: [{ owner_id: "bob", viewer_id: "me", access_level: "full" }],
-  summaries: [
-    { owner_id: "me", year: 2026, total_minutes: 500 },
-    { owner_id: "bob", year: 2026, total_minutes: 300 },
-  ],
+  acceptedFriendIds: ["bob"],
   period: {
     mode: "week" as const,
     start: "2026-11-15",
@@ -155,15 +150,9 @@ const opts = {
   },
 };
 
-test("revoked shares and unrelated shares deny comparison", () => {
-  assert.equal(buildFriendComparison({ ...opts, shares: [] }).access, "none");
-  assert.equal(
-    buildFriendComparison({
-      ...opts,
-      shares: [{ owner_id: "me", viewer_id: "bob", access_level: "full" }],
-    }).access,
-    "none",
-  );
+test("an unfriended or unrelated reader cannot be compared", () => {
+  assert.equal(buildFriendComparison({ ...opts, acceptedFriendIds: [] }).access, "none");
+  assert.equal(buildFriendComparison({ ...opts, acceptedFriendIds: ["eve"] }).access, "none");
   assert.equal(buildFriendComparison({ ...opts, friendId: "me" }).access, "none");
 });
 
@@ -209,19 +198,4 @@ test("full comparison data never includes books or sessions from unshared reader
   const payload = JSON.stringify(buildFriendComparison(opts));
   assert.doesNotMatch(payload, /PRIVATE TITLE SECRET|Private Genre|987|"eve"|"e1"|"forbidden"/);
   assert.match(payload, /The Martian/);
-});
-
-test("summary-only shares expose only whitelisted annual metrics, not session or book data (data)", () => {
-  const d = buildFriendComparison({
-    ...opts,
-    shares: [{ owner_id: "bob", viewer_id: "me", access_level: "summary" }],
-  });
-  assert.equal(d.access, "summary");
-  assert.equal("mine" in d, false);
-  assert.equal("interests" in d, false);
-  assert.deepEqual(Object.keys(d).sort(), ["access", "friend", "other", "own"]);
-  assert.doesNotMatch(
-    JSON.stringify(d),
-    /Dune|The Martian|PRIVATE TITLE|09:00|"pages_read"|"user_book_id"/,
-  );
 });

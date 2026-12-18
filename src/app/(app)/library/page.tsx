@@ -3,6 +3,7 @@ import Link from "next/link";
 import { Suspense } from "react";
 
 import { getOwnLibrary } from "@/data/library";
+import { getMyShelves } from "@/data/reader-shelves";
 
 import { FillMetadataButton } from "./FillMetadataButton";
 import { LibraryView } from "./LibraryView";
@@ -10,7 +11,7 @@ import { LibraryView } from "./LibraryView";
 export const metadata: Metadata = { title: "My Library" };
 
 async function Library() {
-  const books = await getOwnLibrary();
+  const [books, { shelves, shelvesByBook }] = await Promise.all([getOwnLibrary(), getMyShelves()]);
   const favorites = books.filter((b) => b.favorite).length;
   return (
     <>
@@ -25,8 +26,11 @@ async function Library() {
           + Add books
         </Link>
       </div>
-      <LibraryView books={books} />
+      <LibraryView books={books} shelves={shelves} shelvesByBook={shelvesByBook} />
       <div className="toolbar library-tools">
+        <Link className="btn" href="/library/shelves">
+          My shelves
+        </Link>
         <Link className="btn" href="/library/import">
           ⇧ Import Goodreads CSV / JSON
         </Link>

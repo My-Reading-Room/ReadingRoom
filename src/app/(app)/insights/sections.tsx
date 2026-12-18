@@ -175,8 +175,7 @@ export function SpeedPanel({ ctx }: { ctx: InsightsContext }) {
       </div>
       <p className="tiny speed-note">
         Physical reading uses actual pages, audiobook-only uses print-edition page-equivalents, and
-        Read + Listen counts progress and time once. Pages are never estimated from chapter averages
-        or listening time.{" "}
+        Read + Listen counts progress and time once. Pages are never estimated from listening time.{" "}
         {skipped
           ? `${plural(skipped, "session")} excluded because time and page progress were not both recorded.`
           : ""}

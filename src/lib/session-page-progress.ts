@@ -30,7 +30,14 @@ export function sessionPageStart(
     date,
     readNumber,
     currentPass,
-  }: { date?: IsoDate; readNumber?: number; currentPass?: number } = {},
+    editing,
+  }: {
+    date?: IsoDate;
+    readNumber?: number;
+    currentPass?: number;
+    /** The session being edited: it is left out, and same-day order comes from it. */
+    editing?: SessionInput;
+  } = {},
 ): PageStart {
   if (
     !book ||
@@ -45,18 +52,28 @@ export function sessionPageStart(
     .filter(
       (s) =>
         s.user_book_id === book.id &&
+        (!editing?.id || s.id !== editing.id) &&
+        // Time-only and percentage sessions record no page positions.
+        s.log_type !== "time_only" &&
+        s.log_type !== "percent" &&
         Number(s.read_number || 1) === Number(readNumber) &&
         /^\d{4}-\d{2}-\d{2}$/.test(String(s.session_date || "")),
     )
-    .map((s, index) => ({ ...s, session_date: s.session_date as IsoDate, _order: index }))
+    .map((s) => ({ ...s, session_date: s.session_date as IsoDate }))
     .sort(
       (a, b) =>
         a.session_date.localeCompare(b.session_date) ||
         String(a.created_at || "").localeCompare(String(b.created_at || "")) ||
-        a._order - b._order,
+        String(a.id ?? "").localeCompare(String(b.id ?? "")),
     );
-  const previous = rows.filter((s) => s.session_date <= day);
-  const later = rows.filter((s) => s.session_date > day);
+  // Same database order as the session functions: date, then creation, then id.
+  const isLater = (s: SessionInput) => {
+    if (!editing || s.session_date !== day) return String(s.session_date) > day;
+    const created = String(s.created_at ?? "").localeCompare(String(editing.created_at ?? ""));
+    return created > 0 || (created === 0 && String(s.id ?? "") > String(editing.id ?? ""));
+  };
+  const previous = rows.filter((s) => !isLater(s));
+  const later = rows.filter(isLater);
   const nextStartPage = later.length ? pageNumber(later[0].start_page) : null;
   const base = {
     hasLaterSessions: later.length > 0,

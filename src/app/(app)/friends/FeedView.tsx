@@ -29,7 +29,7 @@ const clock = (hhmm?: string | null) =>
       })
     : null;
 
-/** Newest-first activity from you and Full-share friends (legacy renderFriendsFeed). */
+/** Newest-first activity from you and your accepted friends (legacy renderFriendsFeed). */
 export function FeedView({
   feed,
   books,
@@ -45,20 +45,18 @@ export function FeedView({
     <>
       <div className="eyebrow">Your reading community</div>
       <h1 className="heading">Reading Activity</h1>
-      <p className="subtitle">
-        Your reading updates and those of friends sharing Full profiles, together in one feed.
-      </p>
+      <p className="subtitle">Your reading updates and your friends&apos;, together in one feed.</p>
       <div className="friends-feed-wrap">
         <div className="feed-intro">
           <div>
             <h2 className="section-title">You &amp; your friends</h2>
             <p className="section-sub">
-              Newest activity first · Includes your own books and Full-shared friends
+              Newest activity first · Includes your own books and your friends
             </p>
           </div>
           <div className="feed-counts">
             <span>
-              <strong>{feed.fullShareCount}</strong> Friends
+              <strong>{feed.friendCount}</strong> Friends
             </span>
             <span>
               <strong>{feed.total}</strong> {type === "all" ? "Activities" : "Matches"}
@@ -195,12 +193,12 @@ export function FeedView({
         ) : (
           <div className="feed-empty">
             <strong>
-              {type === "all" ? "No shared reading activity yet" : "No events match this filter"}
+              {type === "all" ? "No reading activity yet" : "No events match this filter"}
             </strong>
             <p>
-              {feed.fullShareCount
+              {feed.friendCount
                 ? "Try a different filter, or log a new reading session."
-                : "Log a reading session or invite a friend to share a Full profile in Settings."}
+                : "Log a reading session, or add a friend with a friend code in Settings."}
             </p>
           </div>
         )}

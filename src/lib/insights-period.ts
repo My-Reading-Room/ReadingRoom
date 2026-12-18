@@ -126,6 +126,34 @@ export const pageTotals = (rows: SessionInput[]) => ({
   ),
 });
 
+/**
+ * Pages a session contributes to progress. Measured pages and percentage
+ * estimates are kept apart; a percentage session counts only its estimate.
+ * For progress and goals only: reading speed stays measured-only.
+ */
+export function sessionPageProgress(session: SessionInput): {
+  measured: number;
+  estimated: number;
+  combined: number;
+} {
+  const measured = session.log_type === "percent" ? 0 : Math.max(0, num(session.pages_read));
+  const estimated = session.log_type === "percent" ? Math.max(0, num(session.estimated_pages)) : 0;
+  return { measured, estimated, combined: measured + estimated };
+}
+
+export function combinedPageTotals(rows: SessionInput[]) {
+  return rows.reduce(
+    (totals, session) => {
+      const progress = sessionPageProgress(session);
+      totals.measured += progress.measured;
+      totals.estimated += progress.estimated;
+      totals.combined += progress.combined;
+      return totals;
+    },
+    { measured: 0, estimated: 0, combined: 0 },
+  );
+}
+
 export const formatTime = (minutes: unknown) =>
   `${Math.floor(num(minutes) / 60)}h ${String(Math.round(num(minutes) % 60)).padStart(2, "0")}m`;
 export const formatRatio = (v: number | null | undefined) =>

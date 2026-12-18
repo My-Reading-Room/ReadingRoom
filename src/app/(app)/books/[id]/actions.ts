@@ -9,6 +9,7 @@ import { planReadHistorySave } from "@/lib/read-history-plan";
 import { beginReread } from "@/lib/reading-history";
 import type { UserBook } from "@/lib/types";
 import { clientToday } from "@/utils/client-date";
+import { saveBook as saveBookChanges } from "@/utils/supabase/book-writes";
 import { requireUser } from "@/utils/supabase/server";
 
 export type BookActionState = { error?: string; message?: string };
@@ -28,6 +29,7 @@ const EDITABLE_COLUMNS = [
   "binding",
   "isbn",
   "asin",
+  "goodreads_book_id",
   "cover_url",
   "edition_key",
   "work_key",
@@ -56,7 +58,7 @@ async function ownBook(id: string) {
   if (!parsed.success) return null;
   const { supabase, claims } = await requireUser();
   const { data } = await supabase
-    .from("user_books")
+    .from("library_books")
     .select("*")
     .eq("id", parsed.data)
     .eq("user_id", claims.sub)
@@ -73,6 +75,7 @@ const FORM_FIELDS: (keyof BookEditForm)[] = [
   "current_page",
   "isbn",
   "asin",
+  "goodreads_book_id",
   "cover_url",
   "publisher",
   "binding",
@@ -99,22 +102,29 @@ export async function saveBook(
     FORM_FIELDS.map((k) => [k, String(formData.get(k) ?? "")]),
   ) as BookEditForm;
 
-  const { count } = await owned.supabase
-    .from("chapter_boundaries")
-    .select("id", { count: "exact", head: true })
-    .eq("user_book_id", owned.book.id);
   const result = applyBookEdits(owned.book, form, {
     today: clientToday(formData.get("today")),
-    hasChapters: (count ?? 0) > 0,
   });
   if ("error" in result) return { error: result.error };
+  const goodreadsId = result.book.goodreads_book_id;
+  if (goodreadsId && goodreadsId !== owned.book.goodreads_book_id) {
+    const { data: other } = await owned.supabase
+      .from("user_books")
+      .select("id")
+      .eq("user_id", owned.userId)
+      .eq("goodreads_book_id", goodreadsId)
+      .neq("id", owned.book.id)
+      .maybeSingle();
+    if (other) return { error: "Another book in your library already has that Goodreads ID." };
+  }
 
-  const { error } = await owned.supabase
-    .from("user_books")
-    .update(pick(result.book))
-    .eq("id", owned.book.id)
-    .eq("user_id", owned.userId);
-  if (error) return { error: "Could not save the book. Try again." };
+  const { error } = await saveBookChanges(
+    owned.supabase,
+    owned.userId,
+    owned.book,
+    pick(result.book),
+  );
+  if (error) return { error };
   revalidatePath(`/books/${owned.book.id}`);
   revalidatePath("/library");
   return { message: "Book details saved." };
@@ -145,11 +155,12 @@ export async function startReread(
     return { error: "Finish this book before beginning another read." };
   }
   const reread = beginReread(owned.book, clientToday(formData.get("today")));
-  const { error } = await owned.supabase
-    .from("user_books")
-    .update(pick(reread as UserBook))
-    .eq("id", owned.book.id)
-    .eq("user_id", owned.userId);
+  const { error } = await saveBookChanges(
+    owned.supabase,
+    owned.userId,
+    owned.book,
+    pick(reread as UserBook),
+  );
   if (error) return { error: "Could not start the reread." };
   revalidatePath(`/books/${owned.book.id}`);
   revalidatePath("/library");
@@ -159,7 +170,7 @@ export async function startReread(
 export async function deleteBook(id: string): Promise<BookActionState> {
   const owned = await ownBook(id);
   if (!owned) return { error: "Only the owner can delete this book." };
-  // Sessions and chapter boundaries are removed by ON DELETE CASCADE.
+  // Sessions are removed by ON DELETE CASCADE.
   const { error } = await owned.supabase
     .from("user_books")
     .delete()
@@ -220,30 +231,28 @@ export async function saveReadHistory(
   });
   if ("error" in plan) return { error: plan.error };
 
-  if (!assignmentOnly) {
-    const { error } = await owned.supabase
-      .from("user_books")
-      .update(pick(plan.book as UserBook))
-      .eq("id", owned.book.id)
-      .eq("user_id", owned.userId);
-    if (error) return { error: "Could not save reading history." };
-  }
-  let moved = 0;
-  for (const move of plan.corrections) {
-    // Only the pass number changes; time, pages, mode, notes and dates stay as logged.
-    const { error } = await owned.supabase
-      .from("reading_sessions")
-      .update({ read_number: move.to })
-      .eq("id", move.session.id)
-      .eq("user_id", owned.userId);
-    if (error) {
-      revalidatePath(`/books/${owned.book.id}`);
-      return {
-        error: `Reading history saved but only ${moved} of ${plan.corrections.length} session moves completed. Use "Recheck saved session assignments" to retry.`,
-      };
-    }
-    moved++;
-  }
+  // Passes and session moves are saved together, or not at all.
+  const book = plan.book as UserBook;
+  const { data: moved, error } = await owned.supabase.rpc("save_read_history_atomic", {
+    p_book_id: owned.book.id,
+    p_expected_updated_at: owned.book.updated_at,
+    p_updates: assignmentOnly
+      ? {}
+      : {
+          status: book.status,
+          started_on: book.started_on,
+          finished_on: book.finished_on,
+          read_history: book.read_history,
+        },
+    p_moves: plan.corrections.map((move) => ({
+      session_id: move.session.id,
+      from: move.from,
+      to: move.to,
+    })),
+  });
+  if (error?.code === "40001")
+    return { error: "This book changed in another tab. Reload and try again." };
+  if (error || moved == null) return { error: "Could not save reading history." };
   revalidatePath(`/books/${owned.book.id}`);
   revalidatePath("/library");
   const verb = assignmentOnly ? "checked" : "saved";
