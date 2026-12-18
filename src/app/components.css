@@ -5435,3 +5435,17 @@ dialog.modal::backdrop {
 .book-select.selected .book-card {
   outline: 3px solid var(--color-accent);
 }
+
+/* Edition switch */
+.edition-list {
+  list-style: none;
+  padding: 0;
+  display: grid;
+  gap: 0.5rem;
+  max-height: 24rem;
+  overflow-y: auto;
+}
+.edition-confirm {
+  display: grid;
+  gap: 0.5rem;
+}
