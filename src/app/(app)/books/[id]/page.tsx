@@ -20,6 +20,7 @@ import { SeriesLookupCard } from "./SeriesLookupCard";
 import { ReadHistoryCard, ReadingDaysCard, SpeedCard } from "./BookInsights";
 import { ReadHistoryEditor } from "./ReadHistoryEditor";
 import { BookShelves } from "./BookShelves";
+import { EditionSwitch } from "./EditionSwitch";
 import { PacePlanner } from "./PacePlanner";
 import { ReviewEditor } from "./ReviewEditor";
 import { RereadComparisonCard } from "@/components/RereadComparisonCard";
@@ -182,6 +183,7 @@ export default async function BookPage({ params, searchParams }: PageProps<"/boo
             favorite={book.favorite}
             canReread={["finished", "dnf"].includes(book.status)}
           />
+          <EditionSwitch book={book} />
           <div className="book-insights">
             <MetadataLookupCard book={book} />
             <SeriesLookupCard book={book} />

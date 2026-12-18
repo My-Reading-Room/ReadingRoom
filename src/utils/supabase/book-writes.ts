@@ -10,6 +10,7 @@ import {
   type CatalogIds,
   type CatalogValues,
 } from "@/lib/book-write";
+import { EDITION_FIELDS } from "@/lib/edition-switch";
 import type { UserBook, UserBookRow } from "@/lib/types";
 
 import {
@@ -131,4 +132,37 @@ export async function addBook(
   if (book.notes?.trim() && (await saveNote(supabase, userId, book.id, book.notes)))
     return { error: "The book was added, but its note could not be saved." };
   return {};
+}
+
+/**
+ * Move one of the reader's books to another edition of the same work, chosen
+ * from the catalog and fetched by the server (`provider`). The new edition's
+ * printing details replace any the reader had overridden; their title, author,
+ * series and description stay. Sessions keep the edition they were logged in.
+ */
+export async function switchEdition(
+  supabase: ReaderClient,
+  userId: string,
+  book: UserBook,
+  provider: ProviderBook,
+  currentPage: number,
+): Promise<BookWriteResult & { editionId?: string }> {
+  if (!hasEditionIds(provider.ids)) return { error: "That edition has no catalog identifier." };
+  const editionId = await resolveEdition(provider.ids, provider.meta);
+  if (editionId === book.edition_id) return { error: "Your book is already this edition." };
+  const catalog = (await catalogValues([editionId])).get(editionId) ?? {};
+  const desired: Partial<UserBook> = { ...book };
+  for (const field of EDITION_FIELDS) delete desired[field];
+  const { error } = await supabase
+    .from("user_books")
+    .update({
+      ...overridesFor(desired, catalog),
+      edition_id: editionId,
+      current_page: currentPage,
+    })
+    .eq("id", book.id)
+    .eq("user_id", userId);
+  if (error?.code === "23505") return { error: ALREADY_OWNED };
+  if (error) return { error: "Could not switch the edition." };
+  return { editionId };
 }
