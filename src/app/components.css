@@ -5390,3 +5390,13 @@ dialog.modal::backdrop {
 .review-card {
   margin-bottom: 1rem;
 }
+
+/* Reading pace planner */
+.pace-planner {
+  margin-bottom: 1rem;
+}
+.plan-form {
+  flex-wrap: wrap;
+  align-items: end;
+  gap: 0.75rem;
+}

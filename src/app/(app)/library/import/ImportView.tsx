@@ -84,7 +84,9 @@ export function ImportView({ existing, userId }: { existing: LibraryBook[]; user
     setReport("");
     let added = 0,
       updated = 0,
-      skipped = 0;
+      skipped = 0,
+      reviews = 0,
+      reviewsSkipped = 0;
     const ids: string[] = [];
     try {
       for (let i = 0; i < rows.length; i += IMPORT_BATCH) {
@@ -98,6 +100,8 @@ export function ImportView({ existing, userId }: { existing: LibraryBook[]; user
         added += result.added ?? 0;
         updated += result.updated ?? 0;
         skipped += result.skipped ?? 0;
+        reviews += result.reviews ?? 0;
+        reviewsSkipped += result.reviewsSkipped ?? 0;
         ids.push(...(result.ids ?? []));
       }
     } catch {
@@ -109,7 +113,7 @@ export function ImportView({ existing, userId }: { existing: LibraryBook[]; user
       setSaving(false);
     }
     setReport(
-      `Saved ${added} new book${added === 1 ? "" : "s"}; filled missing CSV fields on ${updated} existing books${skipped ? `; skipped ${skipped} duplicate rows` : ""}. Now looking up missing covers, genres and editions…`,
+      `Saved ${added} new book${added === 1 ? "" : "s"}; filled missing CSV fields on ${updated} existing books${skipped ? `; skipped ${skipped} duplicate rows` : ""}${reviews ? `; saved ${reviews} private review${reviews === 1 ? "" : "s"}` : ""}${reviewsSkipped ? ` (${reviewsSkipped} kept your existing review or were too long)` : ""}. Now looking up missing covers, genres and editions…`,
     );
     setCsv(null);
     const imported = new Set(ids);
@@ -179,6 +183,9 @@ export function ImportView({ existing, userId }: { existing: LibraryBook[]; user
               {rows.length} rows · {plan.additions.length} new · {plan.existing} already in library
               · {plan.updates.length} with missing CSV fields · {plan.skipped.length} duplicate rows
               in export{rereads ? ` · ${rereads} books with rereads detected` : ""}
+              {plan.reviews.length
+                ? ` · ${plan.reviews.length} Goodreads reviews (saved as private reviews; existing reviews are kept)`
+                : ""}
             </div>
             <div className="import-preview">
               {rows.slice(0, 10).map((b, i) => (

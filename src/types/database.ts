@@ -447,6 +447,49 @@ export type Database = {
         };
         Relationships: [];
       };
+      reading_plans: {
+        Row: {
+          activity_mode: string;
+          book_id: string;
+          finish_by: string | null;
+          minutes_per_day: number;
+          updated_at: string;
+          user_id: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          activity_mode?: string;
+          book_id: string;
+          finish_by?: string | null;
+          minutes_per_day: number;
+          updated_at?: string;
+          user_id: string;
+        };
+        Update: {
+          activity_mode?: string;
+          book_id?: string;
+          finish_by?: string | null;
+          minutes_per_day?: number;
+          updated_at?: string;
+          user_id?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "reading_plans_book_id_fkey";
+            columns: ["book_id"];
+            isOneToOne: true;
+            referencedRelation: "library_books";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "reading_plans_book_id_fkey";
+            columns: ["book_id"];
+            isOneToOne: true;
+            referencedRelation: "user_books";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
       reading_progress_checkpoints: {
         Row: {
           previous_page: number;

@@ -6,7 +6,9 @@ import { sessionPageProgress } from "@/lib/insights-period";
 import { BookCover } from "@/components/BookCover";
 import { ReviewBody } from "@/components/ReviewBody";
 import { getBookDetail } from "@/data/books";
+import { getReadingPlan } from "@/data/reading-plans";
 import { getBookReview } from "@/data/reviews";
+import { forecastFinish } from "@/lib/reading-plan";
 import { formatDate, formatRating, statusText } from "@/lib/book-display";
 import { seriesMetadata } from "@/lib/series-insights";
 
@@ -16,6 +18,7 @@ import { MetadataLookupCard } from "./MetadataLookupCard";
 import { SeriesLookupCard } from "./SeriesLookupCard";
 import { ReadHistoryCard, ReadingDaysCard, SpeedCard } from "./BookInsights";
 import { ReadHistoryEditor } from "./ReadHistoryEditor";
+import { PacePlanner } from "./PacePlanner";
 import { ReviewEditor } from "./ReviewEditor";
 import { RereadComparisonCard } from "@/components/RereadComparisonCard";
 import { readingPassMetrics, readingPasses } from "@/lib/reading-history";
@@ -50,6 +53,11 @@ export default async function BookPage({ params, searchParams }: PageProps<"/boo
     .reduce((n, s) => n + (s.pages_read && s.pages_read > 0 ? s.pages_read : 0), 0);
   const series = seriesMetadata(book);
   const review = tab === "review" ? await getBookReview(book.id) : null;
+  // The planner is for your own book while you're reading it.
+  const plan =
+    tab === "details" && editable && book.status === "reading"
+      ? await getReadingPlan(book.id)
+      : null;
 
   return (
     <article className="book-detail">
@@ -138,6 +146,14 @@ export default async function BookPage({ params, searchParams }: PageProps<"/boo
         </>
       ) : editable ? (
         <>
+          {plan && (
+            <PacePlanner
+              bookId={book.id}
+              plan={plan}
+              forecast={forecastFinish(book, sessions, plan, today)}
+              today={today}
+            />
+          )}
           <BookActions
             bookId={book.id}
             title={book.title}

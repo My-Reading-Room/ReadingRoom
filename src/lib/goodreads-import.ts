@@ -141,9 +141,24 @@ export type GoodreadsBook = {
   read_history: ImportedHistory;
   /** Goodreads "Read Count"; dropped before saving (see prepareGoodreadsImport). */
   _grReadCount: number;
+  /** Goodreads "My Review": imported as a private review, never as a note. */
+  review: ImportedReview | null;
   notes: string;
   shelf_order: number;
 };
+
+export type ImportedReview = { body: string; spoiler: boolean };
+
+/** Goodreads "My Review" and "Spoiler" columns. Line breaks may arrive as <br />. */
+export function goodreadsReview(
+  body: string | undefined,
+  spoiler: string | undefined,
+): ImportedReview | null {
+  const text = String(body ?? "")
+    .replace(/<br\s*\/?>/gi, "\n")
+    .trim();
+  return text ? { body: text, spoiler: /^(true|yes)$/i.test(String(spoiler ?? "").trim()) } : null;
+}
 
 export function parseGoodreads(
   text: unknown,
@@ -236,7 +251,8 @@ export function parseGoodreads(
         current_page: status === "finished" && page_count ? page_count : 0,
         read_history: history,
         _grReadCount: readCount,
-        notes: r["My Review"]?.trim() || r["Private Notes"]?.trim() || "",
+        review: goodreadsReview(r["My Review"], r.Spoiler),
+        notes: r["Private Notes"]?.trim() || "",
         shelf_order: existingCount + i + 1,
       };
     });
@@ -301,13 +317,15 @@ export function mergeGoodreadsBook<E extends BookInput>(existing: E, imported: B
 }
 
 export function prepareGoodreadsImport<E extends BookInput>(
-  importRows: (BookInput & { _grReadCount?: number })[],
+  importRows: (BookInput & { _grReadCount?: number; review?: ImportedReview | null })[],
   existingBooks: E[],
 ) {
   const additions: BookInput[] = [],
     updates: E[] = [],
     all: BookInput[] = [],
-    skipped: BookInput[] = [];
+    skipped: BookInput[] = [],
+    // Each review with the book it belongs to: an addition, or the existing book.
+    reviews: { book: BookInput; existing: E | null; review: ImportedReview }[] = [];
   for (const row of importRows) {
     if (all.some((previous) => sameBook(previous, row))) {
       skipped.push(row);
@@ -315,17 +333,19 @@ export function prepareGoodreadsImport<E extends BookInput>(
     }
     const already = existingBooks.find((b) => sameBook(b, row));
     // eslint-disable-next-line @typescript-eslint/no-unused-vars
-    const { _grReadCount, ...safeRow } = row;
+    const { _grReadCount, review, ...safeRow } = row;
     if (already) {
       const merged = mergeGoodreadsBook(already, safeRow);
       if (JSON.stringify(merged) !== JSON.stringify(already)) updates.push(merged);
       all.push(merged);
+      if (review) reviews.push({ book: already, existing: already, review });
     } else {
       additions.push(safeRow);
       all.push(safeRow);
+      if (review) reviews.push({ book: safeRow, existing: null, review });
     }
   }
-  return { additions, updates, all, skipped, existing: all.length - additions.length };
+  return { additions, updates, all, skipped, reviews, existing: all.length - additions.length };
 }
 
 const isoPrefix = (v: unknown): IsoDate | null => {
