@@ -29,3 +29,16 @@ export async function localToday(now = new Date()): Promise<IsoDate> {
   const zone = (await cookies()).get(TIME_ZONE_COOKIE)?.value;
   return (zone && zone.length <= 64 && dateInZone(zone, now)) || now.toISOString().slice(0, 10);
 }
+
+/**
+ * A converter from a timestamp to the reader's local calendar date (same zone
+ * as localToday), for showing when a post or comment was written.
+ */
+export async function localDateOf(): Promise<(timestamp: string) => IsoDate> {
+  const zone = (await cookies()).get(TIME_ZONE_COOKIE)?.value;
+  const valid = zone && zone.length <= 64 && dateInZone(zone) ? zone : null;
+  return (timestamp) => {
+    const at = new Date(timestamp);
+    return (valid && dateInZone(valid, at)) || at.toISOString().slice(0, 10);
+  };
+}

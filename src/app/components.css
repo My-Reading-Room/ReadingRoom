@@ -4372,14 +4372,20 @@ dialog.modal::backdrop {
   margin: 10px 0 20px;
 }
 .friends-view-toggle {
+  /* One row, one equal column per tab. */
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  width: min(420px, 100%);
+  grid-auto-flow: column;
+  grid-auto-columns: 1fr;
+  width: max-content;
+  max-width: 100%;
   margin-bottom: 24px;
 }
 .friends-view-toggle .seg-btn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
   width: 100%;
-  min-height: 42px;
+  white-space: nowrap;
 }
 .friends-feed-wrap {
   max-width: 805px;
@@ -4618,6 +4624,84 @@ dialog.modal::backdrop {
 .feed-post .feed-pass {
   border-radius: 99px;
   font-size: 10px;
+}
+.feed-social {
+  margin-top: 12px;
+  padding-top: 10px;
+  border-top: 1px solid #e8eee6;
+}
+.feed-social-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+.feed-social-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  border: 1px solid #dfe8de;
+  background: #fffefa;
+  color: #4e6655;
+  border-radius: 99px;
+  padding: 4px 11px;
+  font:
+    600 12px/1.4 "DM Sans",
+    sans-serif;
+  cursor: pointer;
+}
+.feed-social-btn:hover {
+  background: #f5f8f3;
+  border-color: #b8d0b8;
+}
+.feed-social-btn.active {
+  background: #edf5ea;
+  border-color: #9fc09f;
+  color: #2f5a3b;
+}
+.feed-social-btn:disabled {
+  opacity: 0.7;
+  cursor: default;
+}
+.feed-social-count {
+  font-weight: 800;
+}
+.feed-social-likers {
+  font-size: 11px;
+  color: #799080;
+}
+.feed-comments {
+  margin-top: 10px;
+  display: grid;
+  gap: 8px;
+}
+.feed-comment {
+  background: #f5f8f3;
+  border-radius: 10px;
+  padding: 8px 11px;
+  font-size: 13px;
+}
+.feed-comment p {
+  margin: 0;
+}
+.feed-comment-body {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  margin: 2px 0 4px !important;
+}
+.feed-comment-confirm {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.feed-comment-form {
+  display: flex;
+  gap: 8px;
+  align-items: flex-end;
+}
+.feed-comment-form .textarea {
+  flex: 1;
+  min-height: 0;
 }
 .feed-privacy {
   margin: 16px 4px 26px;
@@ -5466,4 +5550,95 @@ dialog.modal::backdrop {
   display: flex;
   gap: 0.6rem;
   align-items: center;
+}
+
+/* Reading groups */
+.group-list,
+.group-members {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.group-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+}
+.group-members li {
+  padding: 6px 0;
+  border-bottom: 1px solid #e8eee6;
+}
+.group-members li:last-child {
+  border-bottom: 0;
+  margin-bottom: 10px;
+}
+.group-post-form {
+  display: grid;
+  gap: 8px;
+}
+.group-post-body {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  margin: 10px 0;
+  font-size: 15px;
+  line-height: 1.55;
+}
+
+/* Reading challenges */
+.challenge-form {
+  display: grid;
+  gap: 12px;
+}
+.challenge-card {
+  display: grid;
+  gap: 12px;
+}
+.challenge-side {
+  display: grid;
+  gap: 4px;
+}
+.challenge-bar {
+  height: 8px;
+  border-radius: 99px;
+  background: #e8eee6;
+  overflow: hidden;
+}
+.challenge-bar span {
+  display: block;
+  height: 100%;
+  border-radius: 99px;
+  background: #4f7d5a;
+}
+
+/* Getting started */
+.welcome-progress {
+  margin: 0 0 16px;
+  font-weight: 700;
+  color: #4e6655;
+}
+.welcome-step.done {
+  background: #f5f8f3;
+}
+.welcome-check {
+  display: inline-block;
+  width: 1.2em;
+  color: #4f7d5a;
+}
+.welcome-goals {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 16px 32px;
+}
+.welcome-privacy {
+  margin: 0;
+  padding-left: 18px;
+  display: grid;
+  gap: 6px;
+  font-size: 14px;
+}
+.welcome-skip {
+  margin: 8px 0 32px;
+  text-align: center;
+  font-size: 14px;
 }

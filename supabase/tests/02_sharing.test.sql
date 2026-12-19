@@ -1,7 +1,7 @@
--- Mutual friendships, friend invites and reading circles (#6, #7; Cy's Batch 07).
+-- Mutual friendships and friend invites (#6, #7; Cy's Batch 07).
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(40);
+select plan(38);
 
 -- See 01_cross_user.test.sql; always called after `reset role`.
 create function pg_temp.sign_in(uid uuid) returns void language sql as $$
@@ -121,19 +121,6 @@ reset role;
 select pg_temp.sign_in('cccccccc-0000-4000-8000-000000000003');
 select throws_ok($$ select public.request_friendship(current_setting('t.code_c2')) $$, 'P0001', 'A friendship or request already exists, or this person is unavailable.', 'a blocked reader cannot request again');
 select throws_ok($$ select public.friendship_action('aaaaaaaa-0000-4000-8000-000000000001', 'unblock') $$, 'P0001', 'You have not blocked this reader.', 'only the blocker can unblock');
-
--- ---------------------------------------------------------------------------
--- Reading circles hold at most two readers.
-reset role;
-select pg_temp.sign_in('aaaaaaaa-0000-4000-8000-000000000001');
-select set_config('t.circle', public.create_reading_circle()::text, true);
-reset role;
-select set_config('t.circle_code', (select invite_code from public.reading_circles where id = current_setting('t.circle')::uuid), true);
-select pg_temp.sign_in('bbbbbbbb-0000-4000-8000-000000000002');
-select is(public.join_reading_circle(current_setting('t.circle_code')), current_setting('t.circle')::uuid, 'B joins A''s circle');
-reset role;
-select pg_temp.sign_in('cccccccc-0000-4000-8000-000000000003');
-select throws_ok($$ select public.join_reading_circle(current_setting('t.circle_code')) $$, 'P0001', 'This reading circle is full.', 'a third reader cannot join a circle');
 
 select * from finish();
 rollback;
