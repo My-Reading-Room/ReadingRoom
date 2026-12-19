@@ -2,12 +2,14 @@ import type { Metadata } from "next";
 import Link from "next/link";
 
 import { SelectNav } from "@/components/SelectNav";
+import { getFeedSocial } from "@/data/feed-social";
 import { getFriendsData } from "@/data/friends";
 import { getReviewFeed } from "@/data/reviews";
 import { buildFriendComparison } from "@/lib/friend-comparison";
 import { friendActivityFeed, type FeedEventKind } from "@/lib/friend-feed";
 import { periodSpec } from "@/lib/insights-period";
 import { localToday } from "@/utils/local-today";
+import { requireUser } from "@/utils/supabase/server";
 
 import { ComparisonBody } from "./ComparisonView";
 import { FeedView } from "./FeedView";
@@ -58,10 +60,12 @@ export default async function FriendsPage({ searchParams }: PageProps<"/friends"
   );
 
   if (view === "reviews") {
+    const [reviews, { claims }] = await Promise.all([getReviewFeed(100), requireUser()]);
+    const social = await getFeedSocial(reviews.map((r) => r.book_id));
     return (
       <>
         {toggle}
-        <ReviewFeed reviews={await getReviewFeed(100)} />
+        <ReviewFeed reviews={reviews} social={social} viewerId={claims.sub} />
       </>
     );
   }
@@ -87,10 +91,18 @@ export default async function FriendsPage({ searchParams }: PageProps<"/friends"
         .filter((b) => ids.has(b.id))
         .map((b) => [b.id, { id: b.id, title: b.title, author: b.author, cover_url: b.cover_url }]),
     );
+    const social = await getFeedSocial([...ids].filter((id): id is string => Boolean(id)));
     return (
       <>
         {toggle}
-        <FeedView feed={feed} books={books} type={type} limit={limit} />
+        <FeedView
+          feed={feed}
+          books={books}
+          social={social}
+          viewerId={data.me}
+          type={type}
+          limit={limit}
+        />
       </>
     );
   }
