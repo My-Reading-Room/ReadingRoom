@@ -2,8 +2,10 @@ import type { Metadata } from "next";
 import Link from "next/link";
 
 import { SelectNav } from "@/components/SelectNav";
+import { getChallengeBookChoices, getChallenges } from "@/data/challenges";
 import { getFeedSocial } from "@/data/feed-social";
 import { getFriendsData } from "@/data/friends";
+import { getMyFriends } from "@/data/groups";
 import { getReviewFeed } from "@/data/reviews";
 import { buildFriendComparison } from "@/lib/friend-comparison";
 import { friendActivityFeed, type FeedEventKind } from "@/lib/friend-feed";
@@ -11,6 +13,7 @@ import { periodSpec } from "@/lib/insights-period";
 import { localToday } from "@/utils/local-today";
 import { requireUser } from "@/utils/supabase/server";
 
+import { ChallengesView } from "./ChallengesView";
 import { ComparisonBody } from "./ComparisonView";
 import { FeedView } from "./FeedView";
 import { ReviewFeed } from "./ReviewFeed";
@@ -31,7 +34,10 @@ export default async function FriendsPage({ searchParams }: PageProps<"/friends"
   const today = await localToday();
   const thisYear = Number(today.slice(0, 4));
   const requested = one(params.view);
-  const view = requested === "compare" || requested === "reviews" ? requested : "activity";
+  const view =
+    requested === "compare" || requested === "reviews" || requested === "challenges"
+      ? requested
+      : "activity";
 
   const toggle = (
     <div className="segmented friends-view-toggle" role="group" aria-label="Friends sections">
@@ -50,6 +56,13 @@ export default async function FriendsPage({ searchParams }: PageProps<"/friends"
         Reviews
       </Link>
       <Link
+        href="/friends?view=challenges"
+        className={`seg-btn ${view === "challenges" ? "active" : ""}`}
+        aria-current={view === "challenges" ? "page" : undefined}
+      >
+        Challenges
+      </Link>
+      <Link
         href="/friends?view=compare"
         className={`seg-btn ${view === "compare" ? "active" : ""}`}
         aria-current={view === "compare" ? "page" : undefined}
@@ -66,6 +79,27 @@ export default async function FriendsPage({ searchParams }: PageProps<"/friends"
       <>
         {toggle}
         <ReviewFeed reviews={reviews} social={social} viewerId={claims.sub} />
+      </>
+    );
+  }
+
+  if (view === "challenges") {
+    const [challenges, friends, books, { claims }] = await Promise.all([
+      getChallenges(),
+      getMyFriends(),
+      getChallengeBookChoices(),
+      requireUser(),
+    ]);
+    return (
+      <>
+        {toggle}
+        <ChallengesView
+          challenges={challenges}
+          friends={friends}
+          books={books}
+          viewerId={claims.sub}
+          thisYear={thisYear}
+        />
       </>
     );
   }

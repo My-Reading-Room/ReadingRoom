@@ -4372,14 +4372,18 @@ dialog.modal::backdrop {
   margin: 10px 0 20px;
 }
 .friends-view-toggle {
+  /* One row, one equal column per tab. */
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  width: min(420px, 100%);
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
+  width: min(640px, 100%);
   margin-bottom: 24px;
 }
 .friends-view-toggle .seg-btn {
   width: 100%;
   min-height: 42px;
+  text-align: center;
+  white-space: nowrap;
 }
 .friends-feed-wrap {
   max-width: 805px;
@@ -5577,4 +5581,30 @@ dialog.modal::backdrop {
   margin: 10px 0;
   font-size: 15px;
   line-height: 1.55;
+}
+
+/* Reading challenges */
+.challenge-form {
+  display: grid;
+  gap: 12px;
+}
+.challenge-card {
+  display: grid;
+  gap: 12px;
+}
+.challenge-side {
+  display: grid;
+  gap: 4px;
+}
+.challenge-bar {
+  height: 8px;
+  border-radius: 99px;
+  background: #e8eee6;
+  overflow: hidden;
+}
+.challenge-bar span {
+  display: block;
+  height: 100%;
+  border-radius: 99px;
+  background: #4f7d5a;
 }

@@ -578,6 +578,63 @@ export type Database = {
         };
         Relationships: [];
       };
+      reading_challenges: {
+        Row: {
+          book_author: string | null;
+          book_title: string | null;
+          created_at: string;
+          creator_id: string;
+          ended_at: string | null;
+          ended_by: string | null;
+          id: string;
+          kind: string;
+          opponent_id: string;
+          start_date: string;
+          target: number | null;
+          work_id: string | null;
+          year: number | null;
+        };
+        ComputedFields: never;
+        Insert: {
+          book_author?: string | null;
+          book_title?: string | null;
+          created_at?: string;
+          creator_id: string;
+          ended_at?: string | null;
+          ended_by?: string | null;
+          id?: string;
+          kind: string;
+          opponent_id: string;
+          start_date: string;
+          target?: number | null;
+          work_id?: string | null;
+          year?: number | null;
+        };
+        Update: {
+          book_author?: string | null;
+          book_title?: string | null;
+          created_at?: string;
+          creator_id?: string;
+          ended_at?: string | null;
+          ended_by?: string | null;
+          id?: string;
+          kind?: string;
+          opponent_id?: string;
+          start_date?: string;
+          target?: number | null;
+          work_id?: string | null;
+          year?: number | null;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "reading_challenges_work_id_fkey";
+            columns: ["work_id"];
+            isOneToOne: false;
+            referencedRelation: "works";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
       reading_goal_history: {
         Row: {
           changed_at: string;
@@ -1185,6 +1242,17 @@ export type Database = {
       can_view_profile: { Args: { p_owner: string }; Returns: boolean };
       catalog_resolve_edition: { Args: { p_ids: Json; p_meta: Json }; Returns: string };
       create_friend_invite: { Args: Record<PropertyKey, never>; Returns: string };
+      create_reading_challenge: {
+        Args: {
+          p_book: string;
+          p_kind: string;
+          p_opponent: string;
+          p_start_date: string;
+          p_target: number;
+          p_year: number;
+        };
+        Returns: string;
+      };
       create_reading_group: { Args: { p_name: string }; Returns: string };
       delete_reading_session: { Args: { p_session_id: string }; Returns: string };
       edit_reading_session: {
@@ -1196,6 +1264,7 @@ export type Database = {
         };
         Returns: string;
       };
+      end_reading_challenge: { Args: { p_id: string }; Returns: boolean };
       feed_item_owner: {
         Args: {
           p_book: string;
