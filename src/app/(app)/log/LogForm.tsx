@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
 
@@ -100,7 +101,10 @@ export function LogForm({ userId, books, selected, bookSessions, date, today, ed
     <section className="card">
       <h2 className="section-title">{editing ? "Edit reading session" : "New reading session"}</h2>
       {books.length === 0 ? (
-        <div className="notice warn">Add a book to your library before logging reading.</div>
+        <div className="notice warn">
+          Add a book to your library before logging reading.{" "}
+          <Link href="/library/add?from=log">+ Add a book</Link>
+        </div>
       ) : (
         <form onSubmit={save.onSubmit} className="log-form">
           <input type="hidden" name="bookId" value={selected?.id ?? ""} />
@@ -148,6 +152,9 @@ export function LogForm({ userId, books, selected, bookSessions, date, today, ed
                 >
                   {scope === "all" ? "Back to currently reading" : "Choose another book"}
                 </button>
+                <Link className="btn sm" href="/library/add?from=log">
+                  + Add a new book
+                </Link>
               </div>
               <p className="tiny">
                 {scope === "all"

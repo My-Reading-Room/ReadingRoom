@@ -15,9 +15,9 @@ import { addCatalogBook, addManualBook, type AddState } from "./actions";
 
 type Step = "search" | "editions" | "add";
 
-function ShelfSelect({ id }: { id: string }) {
+function ShelfSelect({ id, initial }: { id: string; initial: string }) {
   return (
-    <select className="select" id={id} name="status" defaultValue="tbr">
+    <select className="select" id={id} name="status" defaultValue={initial}>
       {Object.entries(STATUS_TEXT).map(([value, label]) => (
         <option key={value} value={value}>
           {label}
@@ -27,7 +27,9 @@ function ShelfSelect({ id }: { id: string }) {
   );
 }
 
-export function AddBooks() {
+/** `fromLog`: opened from Log Reading, so the book starts as Currently Reading and returns there. */
+export function AddBooks({ fromLog = false }: { fromLog?: boolean }) {
+  const shelf = fromLog ? "reading" : "tbr";
   const today = useLocalToday();
   const [tab, setTab] = useState<"search" | "manual">("search");
   const [step, setStep] = useState<Step>("search");
@@ -203,6 +205,7 @@ export function AddBooks() {
         <form className="card" onSubmit={addCatalog.onSubmit}>
           <input type="hidden" name="edition" value={JSON.stringify(chosen)} />
           <input type="hidden" name="today" value={today} />
+          {fromLog && <input type="hidden" name="from" value="log" />}
           <div className="detail-top">
             <BookCover
               title={chosen.title}
@@ -228,7 +231,7 @@ export function AddBooks() {
           <div className="formgrid">
             <div className="formfield">
               <label htmlFor="new-book-status">Initial shelf</label>
-              <ShelfSelect id="new-book-status" />
+              <ShelfSelect id="new-book-status" initial={shelf} />
             </div>
             <div className="formfield">
               <label htmlFor="new-book-pages">Edition page count</label>
@@ -270,6 +273,7 @@ export function AddBooks() {
       {tab === "manual" && (
         <form className="card" onSubmit={addManual.onSubmit}>
           <input type="hidden" name="today" value={today} />
+          {fromLog && <input type="hidden" name="from" value="log" />}
           <p className="section-sub">For books missing from the catalog or custom editions.</p>
           <div className="formgrid">
             <div className="formfield">
@@ -325,7 +329,7 @@ export function AddBooks() {
             </div>
             <div className="formfield">
               <label htmlFor="manual-status">Shelf</label>
-              <ShelfSelect id="manual-status" />
+              <ShelfSelect id="manual-status" initial={shelf} />
             </div>
           </div>
           <p className="tiny">

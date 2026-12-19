@@ -50,10 +50,14 @@ async function context() {
   return { supabase, userId: claims.sub, existing: data ?? [], order: (count ?? 0) + 1 };
 }
 
+/** Added from Log Reading: go back there with the new book selected. */
+const fromLog = (formData: FormData) => formData.get("from") === "log";
+
 async function insertAndOpen(
   ctx: Awaited<ReturnType<typeof context>>,
   result: AddResult,
   provider: ProviderBook | null = null,
+  backToLog = false,
 ): Promise<AddState> {
   if ("error" in result) return { error: result.error };
   // user_id always comes from the session (set by toLibraryBook from ctx.userId).
@@ -89,6 +93,10 @@ async function insertAndOpen(
       // The book is already added; series details can be looked up later.
     }
   });
+  if (backToLog) {
+    revalidatePath("/log");
+    redirect(`/log?book=${id}`);
+  }
   redirect(`/books/${id}?added=1`);
 }
 
@@ -122,7 +130,12 @@ export async function addCatalogBook(_prev: AddState, formData: FormData): Promi
       order: ctx.order,
     },
   );
-  return insertAndOpen(ctx, result, { ids: providerIds(edition), meta: providerMeta(edition) });
+  return insertAndOpen(
+    ctx,
+    result,
+    { ids: providerIds(edition), meta: providerMeta(edition) },
+    fromLog(formData),
+  );
 }
 
 const MANUAL_FIELDS: (keyof ManualBookInput)[] = [
@@ -148,5 +161,5 @@ export async function addManualBook(_prev: AddState, formData: FormData): Promis
     existing: ctx.existing,
     order: ctx.order,
   });
-  return insertAndOpen(ctx, result);
+  return insertAndOpen(ctx, result, null, fromLog(formData));
 }

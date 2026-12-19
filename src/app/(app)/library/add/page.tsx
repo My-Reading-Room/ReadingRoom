@@ -5,15 +5,22 @@ import { AddBooks } from "./AddBooks";
 
 export const metadata: Metadata = { title: "Add books" };
 
-export default function AddBooksPage() {
+/** ?from=log: opened from Log Reading, which the new book goes back to. */
+export default async function AddBooksPage({ searchParams }: PageProps<"/library/add">) {
+  const fromLog = (await searchParams).from === "log";
   return (
     <>
-      <Link href="/library" className="back-link">
-        ← My Library
+      <Link href={fromLog ? "/log" : "/library"} className="back-link">
+        {fromLog ? "← Log reading" : "← My Library"}
       </Link>
       <div className="eyebrow">Your collection</div>
       <h1 className="heading">Add books</h1>
-      <AddBooks />
+      {fromLog && (
+        <p className="subtitle">
+          Add the book, and you&apos;ll go straight back to Log reading with it selected.
+        </p>
+      )}
+      <AddBooks fromLog={fromLog} />
     </>
   );
 }
