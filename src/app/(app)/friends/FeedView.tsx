@@ -1,7 +1,9 @@
 import Link from "next/link";
 
 import { BookCover } from "@/components/BookCover";
+import { FeedSocialBar } from "@/components/FeedSocialBar";
 import { formatDate } from "@/lib/book-display";
+import { EMPTY_SOCIAL, feedTargetKey, feedTargetOf, type FeedSocial } from "@/lib/feed-social";
 import type { friendActivityFeed } from "@/lib/friend-feed";
 
 type Feed = ReturnType<typeof friendActivityFeed>;
@@ -33,11 +35,16 @@ const clock = (hhmm?: string | null) =>
 export function FeedView({
   feed,
   books,
+  social,
+  viewerId,
   type,
   limit,
 }: {
   feed: Feed;
   books: Map<string, Book>;
+  /** Likes and comments by feedTargetKey. */
+  social: Map<string, FeedSocial>;
+  viewerId: string;
   type: string;
   limit: number;
 }) {
@@ -116,6 +123,7 @@ export function FeedView({
                 const dayBreak = i === 0 || e.date !== feed.events[i - 1].date;
                 const book = e.bookId ? books.get(e.bookId) : undefined;
                 const time = clock(e.localTime);
+                const target = feedTargetOf(e);
                 return (
                   <div key={`${e.kind}-${e.bookId}-${e.date}-${i}`}>
                     {dayBreak && (
@@ -175,6 +183,14 @@ export function FeedView({
                           </span>
                         )}
                       </footer>
+                      {target && (
+                        <FeedSocialBar
+                          target={target}
+                          social={social.get(feedTargetKey(target)) ?? EMPTY_SOCIAL}
+                          viewerId={viewerId}
+                          ownItem={e.isOwn}
+                        />
+                      )}
                     </article>
                   </div>
                 );

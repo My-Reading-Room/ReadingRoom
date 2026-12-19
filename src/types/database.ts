@@ -213,6 +213,135 @@ export type Database = {
           },
         ];
       };
+      feed_comments: {
+        Row: {
+          body: string;
+          book_id: string;
+          created_at: string;
+          id: string;
+          read_number: number | null;
+          review_id: string | null;
+          session_id: string | null;
+          target_kind: string;
+          user_id: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          body: string;
+          book_id: string;
+          created_at?: string;
+          id?: string;
+          read_number?: number | null;
+          review_id?: string | null;
+          session_id?: string | null;
+          target_kind: string;
+          user_id?: string;
+        };
+        Update: {
+          body?: string;
+          book_id?: string;
+          created_at?: string;
+          id?: string;
+          read_number?: number | null;
+          review_id?: string | null;
+          session_id?: string | null;
+          target_kind?: string;
+          user_id?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "feed_comments_book_id_fkey";
+            columns: ["book_id"];
+            isOneToOne: false;
+            referencedRelation: "library_books";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "feed_comments_book_id_fkey";
+            columns: ["book_id"];
+            isOneToOne: false;
+            referencedRelation: "user_books";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "feed_comments_review_id_fkey";
+            columns: ["review_id"];
+            isOneToOne: false;
+            referencedRelation: "book_reviews";
+            referencedColumns: ["book_id"];
+          },
+          {
+            foreignKeyName: "feed_comments_session_id_fkey";
+            columns: ["session_id"];
+            isOneToOne: false;
+            referencedRelation: "reading_sessions";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
+      feed_likes: {
+        Row: {
+          book_id: string;
+          created_at: string;
+          id: string;
+          read_number: number | null;
+          review_id: string | null;
+          session_id: string | null;
+          target_kind: string;
+          user_id: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          book_id: string;
+          created_at?: string;
+          id?: string;
+          read_number?: number | null;
+          review_id?: string | null;
+          session_id?: string | null;
+          target_kind: string;
+          user_id?: string;
+        };
+        Update: {
+          book_id?: string;
+          created_at?: string;
+          id?: string;
+          read_number?: number | null;
+          review_id?: string | null;
+          session_id?: string | null;
+          target_kind?: string;
+          user_id?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "feed_likes_book_id_fkey";
+            columns: ["book_id"];
+            isOneToOne: false;
+            referencedRelation: "library_books";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "feed_likes_book_id_fkey";
+            columns: ["book_id"];
+            isOneToOne: false;
+            referencedRelation: "user_books";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "feed_likes_review_id_fkey";
+            columns: ["review_id"];
+            isOneToOne: false;
+            referencedRelation: "book_reviews";
+            referencedColumns: ["book_id"];
+          },
+          {
+            foreignKeyName: "feed_likes_session_id_fkey";
+            columns: ["session_id"];
+            isOneToOne: false;
+            referencedRelation: "reading_sessions";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
       friend_invite_codes: {
         Row: {
           created_at: string;
@@ -1012,6 +1141,11 @@ export type Database = {
           p_session: Json;
           p_session_id: string;
         };
+        Returns: string;
+      };
+      feed_social: { Args: { p_book_ids: string[] }; Returns: Json };
+      feed_target_owner: {
+        Args: { p_book: string; p_kind: string; p_read_number: number; p_session: string };
         Returns: string;
       };
       finish_reading_session: {

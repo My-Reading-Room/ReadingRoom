@@ -1,12 +1,23 @@
 import Link from "next/link";
 
 import { BookCover } from "@/components/BookCover";
+import { FeedSocialBar } from "@/components/FeedSocialBar";
 import { ReviewBody } from "@/components/ReviewBody";
 import type { FeedReview } from "@/data/reviews";
 import { formatDate } from "@/lib/book-display";
+import { EMPTY_SOCIAL, feedTargetKey, type FeedSocial } from "@/lib/feed-social";
 
 /** Reviews you and your friends chose to share, newest first. */
-export function ReviewFeed({ reviews }: { reviews: FeedReview[] }) {
+export function ReviewFeed({
+  reviews,
+  social,
+  viewerId,
+}: {
+  reviews: FeedReview[];
+  /** Likes and comments by feedTargetKey. */
+  social: Map<string, FeedSocial>;
+  viewerId: string;
+}) {
   return (
     <>
       <div className="eyebrow">Your reading community</div>
@@ -41,6 +52,14 @@ export function ReviewFeed({ reviews }: { reviews: FeedReview[] }) {
                 <ReviewBody body={r.body} spoiler={r.spoiler} rating={r.book.rating} />
               </div>
             </div>
+            <FeedSocialBar
+              target={{ kind: "review", bookId: r.book_id }}
+              social={
+                social.get(feedTargetKey({ kind: "review", bookId: r.book_id })) ?? EMPTY_SOCIAL
+              }
+              viewerId={viewerId}
+              ownItem={r.mine}
+            />
           </article>
         ))
       )}
