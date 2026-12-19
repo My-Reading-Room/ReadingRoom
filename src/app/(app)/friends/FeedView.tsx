@@ -1,13 +1,10 @@
 import Link from "next/link";
 
-import { BookCover } from "@/components/BookCover";
-import { FeedSocialBar } from "@/components/FeedSocialBar";
-import { formatDate } from "@/lib/book-display";
-import { EMPTY_SOCIAL, feedTargetKey, feedTargetOf, type FeedSocial } from "@/lib/feed-social";
+import { FeedEventList, type FeedBook } from "@/components/FeedEventList";
+import type { FeedSocial } from "@/lib/feed-social";
 import type { friendActivityFeed } from "@/lib/friend-feed";
 
 type Feed = ReturnType<typeof friendActivityFeed>;
-type Book = { id: string; title: string; author: string | null; cover_url: string | null };
 
 const FILTERS = [
   ["all", "All activity"],
@@ -15,22 +12,6 @@ const FILTERS = [
   ["session", "Sessions"],
   ["finished", "Finished"],
 ] as const;
-const initials = (name: string) =>
-  name
-    .split(/\s+/)
-    .slice(0, 2)
-    .map((s) => s[0])
-    .join("")
-    .toUpperCase();
-const clock = (hhmm?: string | null) =>
-  hhmm
-    ? new Date(`2000-01-01T${hhmm}:00Z`).toLocaleTimeString("en-US", {
-        hour: "numeric",
-        minute: "2-digit",
-        timeZone: "UTC",
-      })
-    : null;
-
 /** Newest-first activity from you and your accepted friends (legacy renderFriendsFeed). */
 export function FeedView({
   feed,
@@ -41,7 +22,7 @@ export function FeedView({
   limit,
 }: {
   feed: Feed;
-  books: Map<string, Book>;
+  books: Map<string, FeedBook>;
   /** Likes and comments by feedTargetKey. */
   social: Map<string, FeedSocial>;
   viewerId: string;
@@ -85,117 +66,7 @@ export function FeedView({
         </div>
         {feed.total ? (
           <>
-            <div className="feed-events">
-              {feed.events.map((e, i) => {
-                const word =
-                  e.kind === "started" ? "started" : e.kind === "finished" ? "finished" : "session";
-                const kindName =
-                  e.kind === "started"
-                    ? "Started a book"
-                    : e.kind === "finished"
-                      ? "Finished a book"
-                      : "Reading session";
-                const reread = (e.readNumber ?? 1) > 1;
-                const minutes = Math.round(e.minutes ?? 0);
-                const detail =
-                  e.kind === "started" ? (
-                    reread ? (
-                      "started rereading"
-                    ) : (
-                      "started reading"
-                    )
-                  ) : e.kind === "finished" ? (
-                    reread ? (
-                      "finished a reread of"
-                    ) : (
-                      "finished reading"
-                    )
-                  ) : (
-                    <>
-                      {e.mode === "audiobook"
-                        ? "listened"
-                        : e.mode === "read_listen"
-                          ? "read & listened"
-                          : "read"}{" "}
-                      for <strong>{minutes} minutes</strong>
-                    </>
-                  );
-                const dayBreak = i === 0 || e.date !== feed.events[i - 1].date;
-                const book = e.bookId ? books.get(e.bookId) : undefined;
-                const time = clock(e.localTime);
-                const target = feedTargetOf(e);
-                return (
-                  <div key={`${e.kind}-${e.bookId}-${e.date}-${i}`}>
-                    {dayBreak && (
-                      <h3 className="feed-day-heading">
-                        <span>{formatDate(e.date)}</span>
-                      </h3>
-                    )}
-                    <article
-                      className={`feed-event feed-post kind-${word} ${e.isOwn ? "feed-self" : ""}`}
-                    >
-                      <header className="feed-post-header">
-                        <span className="feed-avatar" aria-hidden="true">
-                          {initials(e.readerName)}
-                        </span>
-                        <div className="feed-post-byline">
-                          <strong>
-                            {e.readerName}
-                            {e.isOwn && <span className="feed-you-tag"> You</span>}
-                          </strong>
-                          <span>{detail}</span>
-                        </div>
-                        <time dateTime={e.date + (e.localTime ? `T${e.localTime}` : "")}>
-                          {formatDate(e.date)}
-                          {time && <span className="feed-clock">{time}</span>}
-                        </time>
-                      </header>
-                      <Link
-                        href={`/books/${e.bookId}`}
-                        className="feed-book"
-                        aria-label={`View ${e.title} in ${e.readerName}'s library`}
-                      >
-                        {book && (
-                          <BookCover
-                            title={book.title}
-                            author={book.author}
-                            coverUrl={book.cover_url}
-                            size="small"
-                          />
-                        )}
-                        <span className="feed-book-info">
-                          <small className="feed-book-eyebrow">{kindName}</small>
-                          <strong>{e.title}</strong>
-                          <small>{e.author || "Author not recorded"}</small>
-                        </span>
-                        <span className="feed-open" aria-hidden="true">
-                          ›
-                        </span>
-                      </Link>
-                      <footer className="feed-post-footer">
-                        <span className={`feed-kind-pill ${word}`}>{kindName}</span>
-                        {reread && (
-                          <span className="feed-pass">Reread #{(e.readNumber ?? 1) - 1}</span>
-                        )}
-                        {e.kind === "finished" && Number.isFinite(e.rating) && (
-                          <span className="feed-post-rating">
-                            Current rating: <strong>{Number(e.rating).toFixed(2)} ★</strong>
-                          </span>
-                        )}
-                      </footer>
-                      {target && (
-                        <FeedSocialBar
-                          target={target}
-                          social={social.get(feedTargetKey(target)) ?? EMPTY_SOCIAL}
-                          viewerId={viewerId}
-                          ownItem={e.isOwn}
-                        />
-                      )}
-                    </article>
-                  </div>
-                );
-              })}
-            </div>
+            <FeedEventList events={feed.events} books={books} social={social} viewerId={viewerId} />
             {feed.hasMore && (
               <Link
                 className="btn block feed-more"

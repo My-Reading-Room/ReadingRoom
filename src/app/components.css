@@ -5545,3 +5545,36 @@ dialog.modal::backdrop {
   gap: 0.6rem;
   align-items: center;
 }
+
+/* Reading groups */
+.group-list,
+.group-members {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.group-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+}
+.group-members li {
+  padding: 6px 0;
+  border-bottom: 1px solid #e8eee6;
+}
+.group-members li:last-child {
+  border-bottom: 0;
+  margin-bottom: 10px;
+}
+.group-post-form {
+  display: grid;
+  gap: 8px;
+}
+.group-post-body {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  margin: 10px 0;
+  font-size: 15px;
+  line-height: 1.55;
+}

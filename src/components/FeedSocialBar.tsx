@@ -74,8 +74,7 @@ export function FeedSocialBar({
           {social.comments.map((c) => (
             <div className="feed-comment" key={c.id}>
               <p>
-                <strong>{c.name}</strong>{" "}
-                <span className="tiny">{formatDate(c.createdAt.slice(0, 10))}</span>
+                <strong>{c.name}</strong> <span className="tiny">{formatDate(c.date)}</span>
               </p>
               <p className="feed-comment-body">{c.body}</p>
               {(c.userId === viewerId || ownItem) &&

@@ -8,6 +8,12 @@ import { requireUser } from "@/utils/supabase/server";
 
 export type SocialActionResult = { error?: string };
 
+// Likes and comments show on the Friends feed and on group pages.
+function refresh() {
+  revalidatePath("/friends");
+  revalidatePath("/groups", "layout");
+}
+
 // RLS decides who may like or comment (anyone who can see the item); these
 // actions only validate the input and say what went wrong.
 
@@ -26,8 +32,10 @@ export async function setLike(target: unknown, liked: boolean): Promise<SocialAc
       .from("feed_likes")
       .delete()
       .eq("user_id", claims.sub)
-      .eq("target_kind", columns.target_kind)
-      .eq("book_id", columns.book_id);
+      .eq("target_kind", columns.target_kind);
+    query = columns.post_id
+      ? query.eq("post_id", columns.post_id)
+      : query.eq("book_id", columns.book_id!);
     query = columns.session_id
       ? query.eq("session_id", columns.session_id)
       : query.is("session_id", null);
@@ -37,7 +45,7 @@ export async function setLike(target: unknown, liked: boolean): Promise<SocialAc
     const { error } = await query;
     if (error) return { error: "Could not remove your like." };
   }
-  revalidatePath("/friends");
+  refresh();
   return {};
 }
 
@@ -51,7 +59,7 @@ export async function addComment(target: unknown, body: unknown): Promise<Social
     .from("feed_comments")
     .insert({ ...feedTargetColumns(t), body: parsed.body });
   if (error) return { error: "Could not post your comment." };
-  revalidatePath("/friends");
+  refresh();
   return {};
 }
 
@@ -66,6 +74,6 @@ export async function deleteComment(id: unknown): Promise<SocialActionResult> {
     .eq("id", commentId.data)
     .select("id");
   if (error || !data?.length) return { error: "Could not delete that comment." };
-  revalidatePath("/friends");
+  refresh();
   return {};
 }

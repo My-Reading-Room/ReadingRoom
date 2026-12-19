@@ -1,6 +1,6 @@
 // Likes and comments on feed items. A feed item isn't a row: it's a session,
-// a started or finished reading pass, or a review, so a like or comment points
-// at it by that source (see the feed_likes migration).
+// a started or finished reading pass, a review or a group post, so a like or
+// comment points at it by that source (see the feed_likes migration).
 
 import { z } from "zod";
 
@@ -11,7 +11,8 @@ export const COMMENT_MAX = 1000;
 export type FeedTarget =
   | { kind: "session"; bookId: string; sessionId: string }
   | { kind: "started" | "finished"; bookId: string; readNumber: number }
-  | { kind: "review"; bookId: string };
+  | { kind: "review"; bookId: string }
+  | { kind: "group_post"; postId: string };
 
 export type FeedLike = { userId: string; name: string };
 export type FeedComment = {
@@ -20,6 +21,8 @@ export type FeedComment = {
   name: string;
   body: string;
   createdAt: string;
+  /** The reader's local date it was written (YYYY-MM-DD). */
+  date: string;
 };
 export type FeedSocial = { likes: FeedLike[]; comments: FeedComment[] };
 
@@ -27,6 +30,7 @@ export const EMPTY_SOCIAL: FeedSocial = { likes: [], comments: [] };
 
 /** One string per item, for looking up its likes and comments. */
 export function feedTargetKey(t: FeedTarget): string {
+  if (t.kind === "group_post") return `group_post:${t.postId}:`;
   const ref = t.kind === "session" ? t.sessionId : t.kind === "review" ? "" : t.readNumber;
   return `${t.kind}:${t.bookId}:${ref}`;
 }
@@ -45,7 +49,8 @@ export function feedTargetOf(e: Pick<FeedEvent, "kind" | "bookId" | "sessionId" 
 export function feedTargetColumns(t: FeedTarget) {
   return {
     target_kind: t.kind,
-    book_id: t.bookId,
+    book_id: t.kind === "group_post" ? null : t.bookId,
+    post_id: t.kind === "group_post" ? t.postId : null,
     session_id: t.kind === "session" ? t.sessionId : null,
     review_id: t.kind === "review" ? t.bookId : null,
     read_number: t.kind === "started" || t.kind === "finished" ? t.readNumber : null,
@@ -60,6 +65,7 @@ const targetSchema = z.discriminatedUnion("kind", [
     readNumber: z.number().int().min(1).max(1000),
   }),
   z.object({ kind: z.literal("review"), bookId: z.guid() }),
+  z.object({ kind: z.literal("group_post"), postId: z.guid() }),
 ]);
 
 /** Validate a target sent from the browser. */
@@ -78,7 +84,8 @@ export function parseComment(body: unknown): { body: string } | { error: string 
 
 type Row = {
   target_kind: FeedTarget["kind"];
-  book_id: string;
+  book_id: string | null;
+  post_id?: string | null;
   session_id: string | null;
   read_number: number | null;
   user_id: string;
@@ -86,12 +93,15 @@ type Row = {
 };
 
 const rowKey = (r: Row) =>
-  `${r.target_kind}:${r.book_id}:${r.target_kind === "session" ? r.session_id : (r.read_number ?? "")}`;
+  r.target_kind === "group_post"
+    ? `group_post:${r.post_id}:`
+    : `${r.target_kind}:${r.book_id}:${r.target_kind === "session" ? r.session_id : (r.read_number ?? "")}`;
 
 /** Group feed_social()'s rows by item. The viewer shows as "You". */
 export function groupFeedSocial(
   raw: { likes?: Row[]; comments?: (Row & { id: string; body: string; created_at: string })[] },
   viewerId: string,
+  localDate: (timestamp: string) => string = (t) => t.slice(0, 10),
 ): Map<string, FeedSocial> {
   const out = new Map<string, FeedSocial>();
   const at = (key: string) => {
@@ -108,6 +118,7 @@ export function groupFeedSocial(
       name: nameOf(r),
       body: r.body,
       createdAt: r.created_at,
+      date: localDate(r.created_at),
     });
   return out;
 }
