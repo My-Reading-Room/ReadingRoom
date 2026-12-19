@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense } from "react";
 
+import { IDLE_DAYS } from "@/lib/session-policy";
 import { safeRedirectPath } from "@/utils/safe-redirect";
 
 import { signIn } from "../actions";
@@ -13,16 +14,23 @@ type LoginSearchParams = Promise<{
   next?: string | string[];
   error?: string | string[];
   reset?: string | string[];
+  expired?: string | string[];
 }>;
 
 async function LoginForm({ searchParams }: { searchParams: LoginSearchParams }) {
-  const { next, error, reset } = await searchParams;
+  const { next, error, reset, expired } = await searchParams;
 
   return (
     <>
       {error === "link" && (
         <div className="notice error" role="alert">
           That link is invalid or has expired. Sign in, or request a new link.
+        </div>
+      )}
+      {expired === "1" && (
+        <div className="notice" role="status">
+          You were signed out after {IDLE_DAYS} days without using the app. Sign in again to
+          continue.
         </div>
       )}
       {reset === "success" && (

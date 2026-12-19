@@ -3,6 +3,7 @@
 import { useCallback, useState, useTransition } from "react";
 
 import { signOut } from "@/app/(app)/actions";
+import { signOutEverywhere } from "@/app/(app)/settings/actions";
 import { deviceHasPendingLogs } from "@/lib/offline-reading-log";
 
 /**
@@ -13,8 +14,10 @@ import { deviceHasPendingLogs } from "@/lib/offline-reading-log";
  *
  * Clearing the device also deletes reading logs queued offline, so when any
  * are waiting the first call only sets `confirmLoss`; call it again to proceed.
+ *
+ * `everywhere` signs out every device (revokes all sessions, #18), not just this one.
  */
-export function useSignOut() {
+export function useSignOut({ everywhere = false }: { everywhere?: boolean } = {}) {
   const [pending, startTransition] = useTransition();
   const [confirmLoss, setConfirmLoss] = useState(false);
 
@@ -33,13 +36,13 @@ export function useSignOut() {
     }
     startTransition(async () => {
       try {
-        await signOut();
+        await (everywhere ? signOutEverywhere() : signOut());
       } finally {
         await clearDeviceData();
         window.location.replace("/login");
       }
     });
-  }, [confirmLoss]);
+  }, [confirmLoss, everywhere]);
 
   return { signOut: run, pending, confirmLoss, cancel: () => setConfirmLoss(false) };
 }

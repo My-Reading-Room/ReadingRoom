@@ -1,11 +1,13 @@
 "use server";
 
+import { createClient as createStatelessClient } from "@supabase/supabase-js";
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 
 import { rateLimit } from "@/utils/api/rate-limit";
 import { clientToday } from "@/utils/client-date";
-import { requireUser } from "@/utils/supabase/server";
+import { supabasePublishableKey, supabaseUrl } from "@/utils/supabase/env";
+import { requireUser, requireVerifiedUser } from "@/utils/supabase/server";
 
 export type SettingsState = { error?: string; message?: string; code?: string };
 
@@ -57,7 +59,7 @@ export async function saveTrackingStart(
 
 /** A one-use, seven-day code. Redeeming it sends a request; it never grants access. */
 export async function createFriendCode(): Promise<SettingsState> {
-  const { supabase } = await requireUser();
+  const { supabase } = await requireVerifiedUser();
   const { data, error } = await supabase.rpc("create_friend_invite");
   if (error || !data) return { error: "Could not create a friend code. Try again later." };
   return { message: "Friend code created. It works once, for 7 days.", code: data };
@@ -73,8 +75,8 @@ export async function redeemFriendCode(
 ): Promise<SettingsState> {
   const code = String(formData.get("code") ?? "").trim();
   if (!/^[a-fA-F0-9]{32}$/.test(code)) return { error: "Enter a valid friend code." };
-  const { supabase, claims } = await requireUser();
-  const limited = rateLimit(`request-friend:${claims.sub}`, { limit: 10, windowMs: 15 * 60_000 });
+  const { supabase, user } = await requireVerifiedUser();
+  const limited = rateLimit(`request-friend:${user.id}`, { limit: 10, windowMs: 15 * 60_000 });
   if (!limited.ok)
     return {
       error: `Too many attempts. Try again in ${Math.ceil(limited.retryAfterSeconds / 60)} minutes.`,
@@ -92,7 +94,7 @@ export async function changeFriendship(otherId: string, action: string): Promise
   const other = z.guid().safeParse(otherId);
   const parsed = z.enum(FRIEND_ACTIONS).safeParse(action);
   if (!other.success || !parsed.success) return { error: "Choose a valid action." };
-  const { supabase } = await requireUser();
+  const { supabase } = await requireVerifiedUser();
   const { error } = await supabase.rpc("friendship_action", {
     p_other: other.data,
     p_action: parsed.data,
@@ -110,4 +112,81 @@ export async function changeFriendship(otherId: string, action: string): Promise
       unblock: "Unblocked.",
     }[parsed.data],
   };
+}
+
+const passwordSchema = z
+  .object({
+    currentPassword: z.string().min(1, "Enter your current password.").max(256),
+    password: z
+      .string()
+      .min(8, "Use at least 8 characters.")
+      .max(256, "Use at most 256 characters."),
+    confirmPassword: z.string().min(1, "Confirm your new password."),
+  })
+  .refine((v) => v.password === v.confirmPassword, {
+    message: "New passwords do not match.",
+    path: ["confirmPassword"],
+  })
+  .refine((v) => v.password !== v.currentPassword, {
+    message: "Choose a password different from your current one.",
+    path: ["password"],
+  });
+
+/**
+ * Change your password from Settings (#18). Needs the current password, then
+ * signs out every other device; this one stays signed in. Rate-limited so the
+ * form can't be used to guess the current password.
+ */
+export async function changePassword(
+  _prev: SettingsState,
+  formData: FormData,
+): Promise<SettingsState> {
+  const parsed = passwordSchema.safeParse(Object.fromEntries(formData));
+  if (!parsed.success) return { error: parsed.error.issues[0]?.message ?? "Check the form." };
+  const { supabase, user } = await requireVerifiedUser();
+  const limited = rateLimit(`change-password:${user.id}`, { limit: 5, windowMs: 15 * 60_000 });
+  if (!limited.ok)
+    return {
+      error: `Too many attempts. Try again in ${Math.ceil(limited.retryAfterSeconds / 60)} minutes.`,
+    };
+  if (!user.email) return { error: "This account has no email to check the password against." };
+  // Check the current password on a throwaway client, so this device's own
+  // session cookies aren't touched. Its session is revoked by "others" below.
+  const checker = createStatelessClient(supabaseUrl, supabasePublishableKey, {
+    auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false },
+  });
+  const { data: fresh, error: wrong } = await checker.auth.signInWithPassword({
+    email: user.email,
+    password: parsed.data.currentPassword,
+  });
+  if (wrong || fresh.user?.id !== user.id || !fresh.session)
+    return { error: "Your current password is incorrect." };
+  // Change it on that seconds-old session: with Supabase's "Secure password
+  // change" on, only a recently signed-in session may change a password
+  // without an emailed code, and this device's session may be days old.
+  // current_password satisfies "require current password" if that's ever on.
+  const { error } = await checker.auth.updateUser({
+    password: parsed.data.password,
+    current_password: parsed.data.currentPassword,
+  });
+  if (error) return { error: "Could not change your password. Try again." };
+  // Supabase ends every other session when a password changes, this device's
+  // included, so this device carries on with the fresh session (new cookies).
+  const { error: adopt } = await supabase.auth.setSession({
+    access_token: fresh.session.access_token,
+    refresh_token: fresh.session.refresh_token,
+  });
+  if (adopt) return { message: "Password changed. Sign in again with your new password." };
+  await supabase.auth.signOut({ scope: "others" });
+  return { message: "Password changed. Every other device has been signed out." };
+}
+
+/**
+ * Sign out of every device, this one included (#18). Revokes every refresh
+ * token; other devices lose access within one access-token lifetime (up to an
+ * hour), and at once for anything that checks with requireVerifiedUser().
+ */
+export async function signOutEverywhere(): Promise<void> {
+  const { supabase } = await requireVerifiedUser();
+  await supabase.auth.signOut({ scope: "global" });
 }
