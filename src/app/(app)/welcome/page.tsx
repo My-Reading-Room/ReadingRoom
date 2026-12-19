@@ -148,6 +148,11 @@ export default async function WelcomePage() {
           </li>
         </ul>
       </section>
+      {!allDone && (
+        <p className="welcome-skip">
+          <Link href="/insights">Skip for now and go to the app →</Link>
+        </p>
+      )}
     </>
   );
 }
