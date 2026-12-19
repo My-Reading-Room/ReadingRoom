@@ -86,33 +86,6 @@ export type Database = {
           },
         ];
       };
-      circle_members: {
-        Row: {
-          circle_id: string;
-          joined_at: string;
-          user_id: string;
-        };
-        ComputedFields: never;
-        Insert: {
-          circle_id: string;
-          joined_at?: string;
-          user_id: string;
-        };
-        Update: {
-          circle_id?: string;
-          joined_at?: string;
-          user_id?: string;
-        };
-        Relationships: [
-          {
-            foreignKeyName: "circle_members_circle_id_fkey";
-            columns: ["circle_id"];
-            isOneToOne: false;
-            referencedRelation: "reading_circles";
-            referencedColumns: ["id"];
-          },
-        ];
-      };
       editions: {
         Row: {
           asin: string | null;
@@ -216,9 +189,10 @@ export type Database = {
       feed_comments: {
         Row: {
           body: string;
-          book_id: string;
+          book_id: string | null;
           created_at: string;
           id: string;
+          post_id: string | null;
           read_number: number | null;
           review_id: string | null;
           session_id: string | null;
@@ -228,9 +202,10 @@ export type Database = {
         ComputedFields: never;
         Insert: {
           body: string;
-          book_id: string;
+          book_id?: string | null;
           created_at?: string;
           id?: string;
+          post_id?: string | null;
           read_number?: number | null;
           review_id?: string | null;
           session_id?: string | null;
@@ -239,9 +214,10 @@ export type Database = {
         };
         Update: {
           body?: string;
-          book_id?: string;
+          book_id?: string | null;
           created_at?: string;
           id?: string;
+          post_id?: string | null;
           read_number?: number | null;
           review_id?: string | null;
           session_id?: string | null;
@@ -261,6 +237,13 @@ export type Database = {
             columns: ["book_id"];
             isOneToOne: false;
             referencedRelation: "user_books";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "feed_comments_post_id_fkey";
+            columns: ["post_id"];
+            isOneToOne: false;
+            referencedRelation: "reading_group_posts";
             referencedColumns: ["id"];
           },
           {
@@ -281,9 +264,10 @@ export type Database = {
       };
       feed_likes: {
         Row: {
-          book_id: string;
+          book_id: string | null;
           created_at: string;
           id: string;
+          post_id: string | null;
           read_number: number | null;
           review_id: string | null;
           session_id: string | null;
@@ -292,9 +276,10 @@ export type Database = {
         };
         ComputedFields: never;
         Insert: {
-          book_id: string;
+          book_id?: string | null;
           created_at?: string;
           id?: string;
+          post_id?: string | null;
           read_number?: number | null;
           review_id?: string | null;
           session_id?: string | null;
@@ -302,9 +287,10 @@ export type Database = {
           user_id?: string;
         };
         Update: {
-          book_id?: string;
+          book_id?: string | null;
           created_at?: string;
           id?: string;
+          post_id?: string | null;
           read_number?: number | null;
           review_id?: string | null;
           session_id?: string | null;
@@ -324,6 +310,13 @@ export type Database = {
             columns: ["book_id"];
             isOneToOne: false;
             referencedRelation: "user_books";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "feed_likes_post_id_fkey";
+            columns: ["post_id"];
+            isOneToOne: false;
+            referencedRelation: "reading_group_posts";
             referencedColumns: ["id"];
           },
           {
@@ -585,28 +578,6 @@ export type Database = {
         };
         Relationships: [];
       };
-      reading_circles: {
-        Row: {
-          created_at: string;
-          created_by: string;
-          id: string;
-          invite_code: string;
-        };
-        ComputedFields: never;
-        Insert: {
-          created_at?: string;
-          created_by: string;
-          id?: string;
-          invite_code?: string;
-        };
-        Update: {
-          created_at?: string;
-          created_by?: string;
-          id?: string;
-          invite_code?: string;
-        };
-        Relationships: [];
-      };
       reading_goal_history: {
         Row: {
           changed_at: string;
@@ -648,6 +619,88 @@ export type Database = {
           daily_minutes_target?: number;
           user_id?: string;
           year?: number;
+        };
+        Relationships: [];
+      };
+      reading_group_members: {
+        Row: {
+          added_at: string;
+          group_id: string;
+          user_id: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          added_at?: string;
+          group_id: string;
+          user_id: string;
+        };
+        Update: {
+          added_at?: string;
+          group_id?: string;
+          user_id?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "reading_group_members_group_id_fkey";
+            columns: ["group_id"];
+            isOneToOne: false;
+            referencedRelation: "reading_groups";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
+      reading_group_posts: {
+        Row: {
+          body: string;
+          created_at: string;
+          group_id: string;
+          id: string;
+          user_id: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          body: string;
+          created_at?: string;
+          group_id: string;
+          id?: string;
+          user_id?: string;
+        };
+        Update: {
+          body?: string;
+          created_at?: string;
+          group_id?: string;
+          id?: string;
+          user_id?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "reading_group_posts_group_id_fkey";
+            columns: ["group_id"];
+            isOneToOne: false;
+            referencedRelation: "reading_groups";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
+      reading_groups: {
+        Row: {
+          created_at: string;
+          id: string;
+          name: string;
+          owner_id: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          created_at?: string;
+          id?: string;
+          name: string;
+          owner_id: string;
+        };
+        Update: {
+          created_at?: string;
+          id?: string;
+          name?: string;
+          owner_id?: string;
         };
         Relationships: [];
       };
@@ -1132,7 +1185,7 @@ export type Database = {
       can_view_profile: { Args: { p_owner: string }; Returns: boolean };
       catalog_resolve_edition: { Args: { p_ids: Json; p_meta: Json }; Returns: string };
       create_friend_invite: { Args: Record<PropertyKey, never>; Returns: string };
-      create_reading_circle: { Args: Record<PropertyKey, never>; Returns: string };
+      create_reading_group: { Args: { p_name: string }; Returns: string };
       delete_reading_session: { Args: { p_session_id: string }; Returns: string };
       edit_reading_session: {
         Args: {
@@ -1143,11 +1196,17 @@ export type Database = {
         };
         Returns: string;
       };
-      feed_social: { Args: { p_book_ids: string[] }; Returns: Json };
-      feed_target_owner: {
-        Args: { p_book: string; p_kind: string; p_read_number: number; p_session: string };
+      feed_item_owner: {
+        Args: {
+          p_book: string;
+          p_kind: string;
+          p_post: string;
+          p_read_number: number;
+          p_session: string;
+        };
         Returns: string;
       };
+      feed_social: { Args: { p_book_ids: string[]; p_post_ids?: string[] }; Returns: Json };
       finish_reading_session: {
         Args: {
           p_book_id: string;
@@ -1184,8 +1243,8 @@ export type Database = {
           year: number;
         }[];
       };
-      in_reading_circle: { Args: { p_circle_id: string }; Returns: boolean };
-      join_reading_circle: { Args: { p_invite_code: string }; Returns: string };
+      is_group_member: { Args: { p_group: string }; Returns: boolean };
+      is_group_owner: { Args: { p_group: string }; Returns: boolean };
       move_shelf_books: {
         Args: { p_book_ids: string[]; p_from: string; p_to: string };
         Returns: number;
@@ -1201,7 +1260,10 @@ export type Database = {
           state: string;
         }[];
       };
+      my_reading_groups: { Args: Record<PropertyKey, never>; Returns: Json };
       normalize_isbn13: { Args: { p_input: string }; Returns: string };
+      reading_group_activity: { Args: { p_group: string }; Returns: Json };
+      reading_group_details: { Args: { p_group: string }; Returns: Json };
       request_friendship: { Args: { p_code: string }; Returns: string };
       save_read_history_atomic: {
         Args: { p_book_id: string; p_expected_updated_at: string; p_moves: Json; p_updates: Json };
@@ -1218,7 +1280,7 @@ export type Database = {
         };
         Returns: string;
       };
-      shares_reading_circle: { Args: { p_other_user_id: string }; Returns: boolean };
+      shares_group: { Args: { p_other: string }; Returns: boolean };
       sync_reading_session: {
         Args: {
           p_book_id: string;

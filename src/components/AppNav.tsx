@@ -24,6 +24,14 @@ const ICONS: Record<string, React.ReactNode> = {
       <path d="M23 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75" />
     </>
   ),
+  groups: (
+    <>
+      <circle cx="12" cy="7" r="3" />
+      <circle cx="5" cy="10" r="2.2" />
+      <circle cx="19" cy="10" r="2.2" />
+      <path d="M7 20v-1.5a5 5 0 0 1 10 0V20M1.5 19v-1a3.5 3.5 0 0 1 4.5-3.35M22.5 19v-1a3.5 3.5 0 0 0-4.5-3.35" />
+    </>
+  ),
   library: (
     <>
       <path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20V3H6.5A2.5 2.5 0 0 0 4 5.5z" />
@@ -67,6 +75,7 @@ const TOP = [
   ["insights", "/insights", "Insights"],
   ["recaps", "/recaps", "Replay"],
   ["friends", "/friends", "Friends"],
+  ["groups", "/groups", "Groups"],
   ["library", "/library", "My Library"],
   ["log", "/log", "Log Reading"],
   ["shelf", "/shelf", "Bookshelf"],

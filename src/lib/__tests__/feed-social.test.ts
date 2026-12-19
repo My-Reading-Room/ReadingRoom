@@ -47,7 +47,20 @@ describe("feed targets", () => {
       session_id: null,
       review_id: BOOK,
       read_number: null,
+      post_id: null,
     });
+  });
+  test("a group post has a post id and no book", () => {
+    expect(feedTargetColumns({ kind: "group_post", postId: SESSION })).toEqual({
+      target_kind: "group_post",
+      book_id: null,
+      post_id: SESSION,
+      session_id: null,
+      review_id: null,
+      read_number: null,
+    });
+    expect(parseFeedTarget({ kind: "group_post", postId: SESSION })).not.toBeNull();
+    expect(parseFeedTarget({ kind: "group_post", bookId: BOOK })).toBeNull();
   });
   test("only well-formed targets are accepted from the browser", () => {
     expect(parseFeedTarget({ kind: "started", bookId: BOOK, readNumber: 1 })).not.toBeNull();
@@ -64,11 +77,12 @@ describe("groupFeedSocial", () => {
     { kind: "started", bookId: BOOK, readNumber: 1 },
     { kind: "finished", bookId: BOOK, readNumber: 2 },
     { kind: "review", bookId: BOOK },
+    { kind: "group_post", postId: SESSION },
   ];
   test("rows land under the same key the feed looks up", () => {
     const grouped = groupFeedSocial({ likes: targets.map((t) => row(t, FRIEND, "Ben")) }, ME);
     for (const t of targets) expect(grouped.get(feedTargetKey(t))?.likes).toHaveLength(1);
-    expect(grouped.size).toBe(4);
+    expect(grouped.size).toBe(5);
   });
   test("the viewer is You; a missing name is Reader", () => {
     const t = targets[1];
@@ -84,6 +98,20 @@ describe("groupFeedSocial", () => {
     const social = grouped.get(feedTargetKey(t))!;
     expect(social.likes.map((l) => l.name)).toEqual(["You", "Reader"]);
     expect(social.comments[0]).toMatchObject({ id: "c1", name: "Ben", body: "Nice" });
+  });
+  test("comment dates use the reader's local date when given", () => {
+    const t = targets[0];
+    const comment = {
+      ...row(t, FRIEND, "Ben"),
+      id: "c1",
+      body: "Late",
+      created_at: "2026-12-19T03:00:00Z",
+    };
+    expect(
+      groupFeedSocial({ comments: [comment] }, ME).get(feedTargetKey(t))!.comments[0].date,
+    ).toBe("2026-12-19");
+    const evening = groupFeedSocial({ comments: [comment] }, ME, () => "2026-12-18");
+    expect(evening.get(feedTargetKey(t))!.comments[0].date).toBe("2026-12-18");
   });
 });
 
