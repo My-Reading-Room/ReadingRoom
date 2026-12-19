@@ -1,6 +1,11 @@
 import { redirect } from "next/navigation";
 
-/** Like the legacy app, the reading room opens on Insights. */
-export default function HomePage() {
-  redirect("/insights");
+import { hasNoBooks } from "@/data/welcome";
+
+/**
+ * Like the legacy app, the reading room opens on Insights. A reader with no
+ * books yet gets the getting-started page instead.
+ */
+export default async function HomePage() {
+  redirect((await hasNoBooks()) ? "/welcome" : "/insights");
 }
