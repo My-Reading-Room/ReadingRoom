@@ -3,10 +3,18 @@ import Link from "next/link";
 
 import { LogoutButton } from "@/components/LogoutButton";
 import { getSettingsData } from "@/data/settings";
+import { IDLE_DAYS } from "@/lib/session-policy";
 import { profileTrackingStart } from "@/lib/tracking-start";
 import { localToday } from "@/utils/local-today";
 
-import { FriendCodeForms, FriendRelationship, ProfileForm, TrackingForm } from "./SettingsForms";
+import {
+  FriendCodeForms,
+  FriendRelationship,
+  PasswordForm,
+  ProfileForm,
+  SignOutEverywhereButton,
+  TrackingForm,
+} from "./SettingsForms";
 
 export const metadata: Metadata = { title: "Settings" };
 
@@ -37,10 +45,20 @@ export default async function SettingsPage() {
             goal={profile.tracking_start_goal_minutes ?? 30}
           />
           <div className="cardline" />
+          <div className="cardline" />
+          <h3 className="small-title">Password</h3>
+          <PasswordForm />
+          <div className="cardline" />
           <div className="text-sm muted">Signed in as {email}</div>
-          <div className="form-footer">
+          <div className="form-footer toolbar">
             <LogoutButton />
+            <SignOutEverywhereButton />
           </div>
+          <p className="tiny">
+            You stay signed in on a device until you log out, or after {IDLE_DAYS} days without
+            using the app. &ldquo;Log out of all devices&rdquo; ends every session; other devices
+            lose access within an hour.
+          </p>
         </section>
         <section className="card">
           <h2 className="section-title">Add a friend</h2>

@@ -73,6 +73,14 @@ docs/               design system, legacy handoff notes, release notes, design r
 
 - Authorization lives in Postgres RLS. The browser only ever holds the **publishable** key.
 - On the server, identify the user with `requireUser()` / `supabase.auth.getClaims()`, never `getSession()`.
+  For account-level changes (password, signing out everywhere, friendships) use
+  `requireVerifiedUser()`, which asks the Auth server whether the session still exists.
+- **Sessions (#18):** a device stays signed in until you log out, or until 30 days pass
+  without using the app (`src/lib/session-policy.ts`, enforced in `src/utils/supabase/proxy.ts`
+  with an httpOnly `rr_last_active` cookie, because Supabase's inactivity timeout needs a paid plan).
+  Settings has "Log out of all devices" (revokes every session) and "Change password" (needs the
+  current password; signs out every other device). A revoked session can still use its access
+  token until it expires (JWT lifetime, 1 hour) everywhere except `requireVerifiedUser()` actions.
 - Never put the Supabase secret (service_role) key in a `NEXT_PUBLIC_` variable or in client code.
 - Never use `"use cache"` on data read with the user's cookies.
 - Redirect targets from user input go through `safeRedirectPath()`.

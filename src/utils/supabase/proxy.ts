@@ -1,6 +1,7 @@
 import { createServerClient } from "@supabase/ssr";
 import { type NextRequest, NextResponse } from "next/server";
 
+import { checkActivity, LAST_ACTIVE_COOKIE, lastActiveCookieOptions } from "@/lib/session-policy";
 import type { AppDatabase } from "@/types/app-database";
 
 import { supabasePublishableKey, supabaseUrl } from "./env";
@@ -42,8 +43,38 @@ export async function updateSession(request: NextRequest) {
   // Do not run code between createServerClient and getClaims(); it is what
   // refreshes an expired access token and writes the new cookies above.
   const { data } = await supabase.auth.getClaims();
-  const signedIn = Boolean(data?.claims);
+  let signedIn = Boolean(data?.claims);
   const { pathname } = request.nextUrl;
+
+  // 30 days without using the app signs this device out (#18, src/lib/session-policy.ts).
+  let idleSignedOut = false;
+  let stamp: string | null = null;
+  const sessionId = typeof data?.claims?.session_id === "string" ? data.claims.session_id : null;
+  if (signedIn && sessionId) {
+    const check = checkActivity(
+      request.cookies.get(LAST_ACTIVE_COOKIE)?.value,
+      sessionId,
+      Date.now(),
+    );
+    if (check.kind === "expired") {
+      // Revokes this device's refresh token and clears the auth cookies (setAll above).
+      await supabase.auth.signOut({ scope: "local" });
+      signedIn = false;
+      idleSignedOut = true;
+      response.cookies.delete(LAST_ACTIVE_COOKIE);
+    } else if (check.kind === "stamp") {
+      stamp = check.value;
+    }
+  }
+  const withStamp = (res: NextResponse) => {
+    if (stamp)
+      res.cookies.set(
+        LAST_ACTIVE_COOKIE,
+        stamp,
+        lastActiveCookieOptions(request.nextUrl.protocol === "https:"),
+      );
+    return res;
+  };
 
   if (!signedIn && pathname.startsWith("/api/")) {
     // APIs answer with a status code, not an HTML redirect to the sign-in page.
@@ -58,6 +89,7 @@ export async function updateSession(request: NextRequest) {
     url.pathname = "/login";
     url.search = "";
     if (pathname !== "/") url.searchParams.set("next", pathname);
+    if (idleSignedOut) url.searchParams.set("expired", "1");
     return redirect(url, response);
   }
 
@@ -65,7 +97,7 @@ export async function updateSession(request: NextRequest) {
     const url = request.nextUrl.clone();
     url.pathname = "/";
     url.search = "";
-    return redirect(url, response);
+    return withStamp(redirect(url, response));
   }
 
   if (signedIn) {
@@ -74,7 +106,7 @@ export async function updateSession(request: NextRequest) {
     response.headers.set("Cache-Control", "private, no-store");
   }
 
-  return response;
+  return withStamp(response);
 }
 
 const CACHE_HEADERS = ["cache-control", "expires", "pragma"];

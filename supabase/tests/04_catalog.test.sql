@@ -118,7 +118,7 @@ select isnt(
   'books without identifiers are never merged'
 );
 select is(
-  (select title from public.editions where id = public.catalog_resolve_edition('{"isbn":"9780374169916"}', '{}')),
+  (select title from public.editions where id = public.catalog_resolve_edition('{"isbn":"9798999999993"}', '{}')),
   null, 'an identifier without provider data creates an edition with no text'
 );
 select is(

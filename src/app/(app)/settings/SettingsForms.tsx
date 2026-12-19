@@ -1,14 +1,16 @@
 "use client";
 
-import { useState, useTransition } from "react";
+import { useEffect, useRef, useState, useTransition } from "react";
 
 import { useActionForm } from "@/hooks/useActionForm";
 import { useLocalToday } from "@/hooks/useLocalToday";
+import { useSignOut } from "@/hooks/useSignOut";
 
 import type { FriendRow } from "@/lib/friendship";
 
 import {
   changeFriendship,
+  changePassword,
   createFriendCode,
   redeemFriendCode,
   saveProfile,
@@ -285,5 +287,74 @@ export function FriendRelationship({ row, me }: { row: FriendRow; me: string }) 
       )}
       <Result state={result} />
     </div>
+  );
+}
+
+/** Change your password; other devices are signed out (#18). */
+export function PasswordForm() {
+  const { state, pending, onSubmit } = useActionForm<SettingsState>(changePassword, {});
+  const form = useRef<HTMLFormElement>(null);
+  // Clear the password fields after a change; the message stays (no remount).
+  useEffect(() => {
+    if (state.message) form.current?.reset();
+  }, [state]);
+  const field = (name: string, label: string, autoComplete: string) => (
+    <div className="formfield">
+      <label htmlFor={`setting-${name}`}>{label}</label>
+      <input
+        id={`setting-${name}`}
+        name={name}
+        type="password"
+        className="input"
+        autoComplete={autoComplete}
+        minLength={name === "currentPassword" ? undefined : 8}
+        maxLength={256}
+        required
+      />
+    </div>
+  );
+  return (
+    <form ref={form} onSubmit={onSubmit}>
+      {field("currentPassword", "Current password", "current-password")}
+      {field("password", "New password", "new-password")}
+      {field("confirmPassword", "Confirm new password", "new-password")}
+      <button className="btn form-footer" type="submit" disabled={pending}>
+        {pending ? "Changing…" : "Change password"}
+      </button>
+      <Result state={state} />
+    </form>
+  );
+}
+
+/** Sign out of every device, this one too (#18), after an in-page confirmation. */
+export function SignOutEverywhereButton() {
+  const [confirming, setConfirming] = useState(false);
+  const { signOut, pending, confirmLoss, cancel } = useSignOut({ everywhere: true });
+  if (confirmLoss)
+    return (
+      <span className="notice warn" role="alert">
+        Reading logs saved offline on this device haven&apos;t synced yet. Logging out deletes them.{" "}
+        <button type="button" className="btn sm danger" onClick={signOut} disabled={pending}>
+          Log out anyway
+        </button>{" "}
+        <button type="button" className="btn sm" onClick={cancel}>
+          Stay signed in
+        </button>
+      </span>
+    );
+  return confirming ? (
+    <span className="inline">
+      <span className="tiny">Sign out on every phone and computer, including this one?</span>
+      <button type="button" className="btn sm danger" onClick={signOut} disabled={pending}>
+        {pending ? "Logging out…" : "Log out everywhere"}
+      </button>
+      <button type="button" className="btn sm" onClick={() => setConfirming(false)}>
+        Cancel
+      </button>
+    </span>
+  ) : (
+    <button type="button" className="btn sm" onClick={() => setConfirming(true)}>
+      Log out of all devices
+    </button>
   );
 }
