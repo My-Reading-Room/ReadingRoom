@@ -4375,14 +4375,16 @@ dialog.modal::backdrop {
   /* One row, one equal column per tab. */
   display: grid;
   grid-auto-flow: column;
-  grid-auto-columns: minmax(0, 1fr);
-  width: min(640px, 100%);
+  grid-auto-columns: 1fr;
+  width: max-content;
+  max-width: 100%;
   margin-bottom: 24px;
 }
 .friends-view-toggle .seg-btn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
   width: 100%;
-  min-height: 42px;
-  text-align: center;
   white-space: nowrap;
 }
 .friends-feed-wrap {

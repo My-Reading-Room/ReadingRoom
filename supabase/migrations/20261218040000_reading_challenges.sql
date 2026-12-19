@@ -1,7 +1,7 @@
 -- Reading challenges (Cy's PR #51 competitions, cut down): one friend against
 -- another, started as soon as it's made. Two kinds:
---   books_per_year  first to finish `target` books in `year` (the yearly
---                   goal's count: a book finished that year counts once)
+--   books_per_year  first to finish `target` books in `year`, counting only
+--                   books finished from the start date (each book once)
 --   same_book       first to finish the same work, each in their own copy
 -- Progress isn't stored. The app works it out from both readers' books,
 -- which friends can already read (can_view_full), so nothing new is shared.
@@ -23,7 +23,7 @@ create table public.reading_challenges (
   -- before they have it (they can't read the catalog row until then).
   book_title text check (pg_catalog.char_length(book_title) <= 500),
   book_author text check (pg_catalog.char_length(book_author) <= 500),
-  -- The creator's local date when it was made: a same-book finish counts from here.
+  -- The creator's local date when it was made: finishes count from here.
   start_date date not null,
   created_at timestamptz not null default now(),
   ended_at timestamptz,

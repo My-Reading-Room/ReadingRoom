@@ -73,28 +73,31 @@ export function ChallengeForm({
         ))}
       </div>
       {kind === "books_per_year" ? (
-        <div className="toolbar">
-          <div className="formfield">
-            <label htmlFor="challenge-target">First to</label>
-            <input
-              id="challenge-target"
-              className="input"
-              name="target"
-              type="number"
-              min={1}
-              max={TARGET_MAX}
-              defaultValue={12}
-              required
-            />
+        <>
+          <div className="toolbar">
+            <div className="formfield">
+              <label htmlFor="challenge-target">First to</label>
+              <input
+                id="challenge-target"
+                className="input"
+                name="target"
+                type="number"
+                min={1}
+                max={TARGET_MAX}
+                defaultValue={12}
+                required
+              />
+            </div>
+            <div className="formfield">
+              <label htmlFor="challenge-year">books in</label>
+              <select id="challenge-year" className="select" name="year" defaultValue={thisYear}>
+                <option value={thisYear}>{thisYear}</option>
+                <option value={thisYear + 1}>{thisYear + 1}</option>
+              </select>
+            </div>
           </div>
-          <div className="formfield">
-            <label htmlFor="challenge-year">books in</label>
-            <select id="challenge-year" className="select" name="year" defaultValue={thisYear}>
-              <option value={thisYear}>{thisYear}</option>
-              <option value={thisYear + 1}>{thisYear + 1}</option>
-            </select>
-          </div>
-        </div>
+          <p className="tiny">Only books you each finish from today count.</p>
+        </>
       ) : books.length ? (
         <div className="formfield">
           <label htmlFor="challenge-book">Race to finish</label>

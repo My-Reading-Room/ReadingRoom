@@ -55,17 +55,39 @@ describe("yearlySide", () => {
         { number: 2, status: "finished", started_on: "2026-05-01", finished_on: "2026-06-01" },
       ],
     };
-    const side = yearlySide([reread, finished("b2", "2026-03-10")], 2026, 2);
+    const side = yearlySide([reread, finished("b2", "2026-03-10")], 2026, 2, "2026-01-01");
     expect(side).toEqual({ kind: "books_per_year", count: 2, reachedOn: "2026-03-10" });
   });
   test("finishes from other years don't count, and the target can be unmet", () => {
-    expect(yearlySide([finished("b1", "2025-12-31")], 2026, 1)).toMatchObject({
+    expect(yearlySide([finished("b1", "2025-12-31")], 2026, 1, "2025-12-01")).toMatchObject({
       count: 0,
       reachedOn: null,
     });
   });
-  test("books finished earlier in the year count, before the challenge started", () => {
-    expect(yearlySide([finished("b1", "2026-01-05")], 2026, 1).reachedOn).toBe("2026-01-05");
+  test("only finishes from the challenge's start count; a reread after it does", () => {
+    const before = finished("b1", "2026-05-31");
+    const startDay = finished("b2", "2026-06-01");
+    const reread = {
+      id: "b3",
+      status: "finished",
+      read_history: [
+        { number: 1, status: "finished", started_on: "2026-01-01", finished_on: "2026-02-01" },
+        { number: 2, status: "finished", started_on: "2026-06-02", finished_on: "2026-06-20" },
+      ],
+    };
+    expect(yearlySide([before, startDay, reread], 2026, 2, "2026-06-01")).toEqual({
+      kind: "books_per_year",
+      count: 2,
+      reachedOn: "2026-06-20",
+    });
+  });
+  test("a year-only finish can't be placed after the start, so it doesn't count", () => {
+    const yearOnly = {
+      id: "b1",
+      status: "finished",
+      read_history: [{ number: 1, status: "finished", finished_on: null, finished_year: 2026 }],
+    };
+    expect(yearlySide([yearOnly], 2026, 1, "2026-06-01").count).toBe(0);
   });
 });
 
@@ -101,8 +123,8 @@ describe("bookSide", () => {
 
 describe("challengeStandings", () => {
   test("first to the target wins; it's over once decided", () => {
-    const mine = [finished("m1", "2026-02-01"), finished("m2", "2026-04-01")];
-    const theirs = [finished("t1", "2026-01-01"), finished("t2", "2026-03-01")];
+    const mine = [finished("m1", "2026-06-02"), finished("m2", "2026-06-04")];
+    const theirs = [finished("t1", "2026-06-01"), finished("t2", "2026-06-03")];
     expect(challengeStandings(yearly, mine, theirs, "2026-07-01")).toMatchObject({
       winner: "them",
       over: true,

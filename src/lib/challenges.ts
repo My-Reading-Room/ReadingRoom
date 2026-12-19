@@ -1,7 +1,8 @@
 // Reading challenges between two friends. Nothing is stored about progress:
 // standings are worked out from both readers' books each time.
-//   books_per_year  first to finish `target` books in `year`; a book counts
-//                   once however often it's reread (as completedBooksInYear)
+//   books_per_year  first to finish `target` books in `year`, counting only
+//                   finishes from the day the challenge started; a book
+//                   counts once however often it's reread
 //   same_book       first to finish the work after the challenge started,
 //                   each in their own copy (any edition)
 
@@ -63,14 +64,27 @@ const finishDates = (book: BookInput, inYear?: number) =>
     })
     .filter((f) => inYear === undefined || f.year === inYear);
 
-/** A reader's finished books in a year and the day they reached `target`. */
-export function yearlySide(books: ChallengeBook[], year: number, target: number): YearlySide {
-  // Each book once, on its first finish that year. A year-only finish counts
-  // from Jan 1, since its day isn't known.
+/**
+ * A reader's books finished in `year` on or after `startDate`, and the day
+ * they reached `target`.
+ */
+export function yearlySide(
+  books: ChallengeBook[],
+  year: number,
+  target: number,
+  startDate: IsoDate,
+): YearlySide {
+  // Each book once, on its first qualifying finish. A year-only finish has no
+  // day, so it can't be placed after the start and doesn't count.
   const days = books
-    .map((b) => finishDates(b, year))
-    .filter((f) => f.length)
-    .map((f) => f.map((x) => x.day ?? `${year}-01-01`).sort((a, b) => a.localeCompare(b))[0])
+    .map(
+      (b) =>
+        finishDates(b, year)
+          .map((x) => x.day)
+          .filter((d): d is string => Boolean(d) && d! >= startDate)
+          .sort((x, y) => x.localeCompare(y))[0],
+    )
+    .filter((d): d is string => Boolean(d))
     .sort((a, b) => a.localeCompare(b));
   return {
     kind: "books_per_year",
@@ -138,8 +152,8 @@ export function challengeStandings(
   if (c.kind === "books_per_year") {
     const year = Number(c.year);
     const target = Number(c.target);
-    const me = yearlySide(myBooks, year, target);
-    const them = yearlySide(theirBooks, year, target);
+    const me = yearlySide(myBooks, year, target, c.start_date);
+    const them = yearlySide(theirBooks, year, target, c.start_date);
     const winner = firstOf(me.reachedOn, them.reachedOn);
     return { me, them, winner, over: Boolean(winner || c.ended_at || today > `${year}-12-31`) };
   }
