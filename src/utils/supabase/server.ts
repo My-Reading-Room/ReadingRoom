@@ -52,3 +52,21 @@ export async function requireUser() {
 
   return { supabase, claims: data.claims };
 }
+
+/**
+ * Like requireUser(), but asks the Auth server whether the user and session
+ * still exist (getUser() is a network round trip). getClaims() only checks the
+ * token's signature, so a session revoked by "log out of all devices" keeps
+ * working until its access token expires (up to an hour). Use this for
+ * account-level changes: passwords, signing out everywhere, friendships (#18).
+ */
+export async function requireVerifiedUser() {
+  const supabase = await createClient();
+  const { data, error } = await supabase.auth.getUser();
+
+  if (error || !data?.user) {
+    redirect("/login");
+  }
+
+  return { supabase, user: data.user };
+}
