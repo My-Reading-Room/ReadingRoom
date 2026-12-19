@@ -155,13 +155,28 @@ export async function changePassword(
   const checker = createStatelessClient(supabaseUrl, supabasePublishableKey, {
     auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false },
   });
-  const { error: wrong } = await checker.auth.signInWithPassword({
+  const { data: fresh, error: wrong } = await checker.auth.signInWithPassword({
     email: user.email,
     password: parsed.data.currentPassword,
   });
-  if (wrong) return { error: "Your current password is incorrect." };
-  const { error } = await supabase.auth.updateUser({ password: parsed.data.password });
+  if (wrong || fresh.user?.id !== user.id || !fresh.session)
+    return { error: "Your current password is incorrect." };
+  // Change it on that seconds-old session: with Supabase's "Secure password
+  // change" on, only a recently signed-in session may change a password
+  // without an emailed code, and this device's session may be days old.
+  // current_password satisfies "require current password" if that's ever on.
+  const { error } = await checker.auth.updateUser({
+    password: parsed.data.password,
+    current_password: parsed.data.currentPassword,
+  });
   if (error) return { error: "Could not change your password. Try again." };
+  // Supabase ends every other session when a password changes, this device's
+  // included, so this device carries on with the fresh session (new cookies).
+  const { error: adopt } = await supabase.auth.setSession({
+    access_token: fresh.session.access_token,
+    refresh_token: fresh.session.refresh_token,
+  });
+  if (adopt) return { message: "Password changed. Sign in again with your new password." };
   await supabase.auth.signOut({ scope: "others" });
   return { message: "Password changed. Every other device has been signed out." };
 }
