@@ -40,6 +40,7 @@ export async function saveAnnualGoal(_prev: GoalState, formData: FormData): Prom
   );
   if (error) return { error: "Could not save the annual goal." };
   revalidatePath("/insights");
+  revalidatePath("/welcome");
   return { message: "Annual reading goal saved." };
 }
 
@@ -60,6 +61,7 @@ export async function saveDailyGoal(_prev: GoalState, formData: FormData): Promi
     );
   if (error) return { error: "Could not save the daily goal." };
   revalidatePath("/insights");
+  revalidatePath("/welcome");
   return {
     message: "Daily reading-time goal saved from today forward. Earlier dates stay unchanged.",
   };

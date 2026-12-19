@@ -95,9 +95,13 @@ const BOTTOM = [
 const isActive = (pathname: string, href: string) =>
   pathname === href || pathname.startsWith(`${href}/`);
 
-/** Top navigation on wide screens; a bottom tab bar on phones (legacy .bottom-nav). */
+/**
+ * Top navigation on wide screens; a bottom tab bar on phones (legacy .bottom-nav).
+ * Hidden on the getting-started page, which links to everything it needs.
+ */
 export function AppNav() {
   const pathname = usePathname();
+  if (pathname === "/welcome") return null;
   return (
     <>
       <nav className="top-nav" aria-label="Main">

@@ -21,6 +21,7 @@ export default async function SettingsPage() {
       <h1 className="heading">Settings</h1>
       <p className="subtitle">
         Your library is private. Only friends who accepted a request can see it, and only to read.
+        New here? <Link href="/welcome">Open the getting-started checklist</Link>.
       </p>
 
       <div className="grid2">
