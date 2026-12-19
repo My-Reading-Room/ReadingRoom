@@ -89,6 +89,7 @@ const BOTTOM = [
   ["log", "/log", "Log"],
   ["recaps", "/recaps", "Replay"],
   ["friends", "/friends", "Friends"],
+  ["groups", "/groups", "Groups"],
   ["settings", "/settings", "Settings"],
 ] as const;
 
