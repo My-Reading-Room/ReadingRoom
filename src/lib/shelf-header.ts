@@ -31,11 +31,7 @@ export const STACK_NOTE: Record<string, string> = {
   dnf: "set aside",
 };
 
-/**
- * Books being read first, then everything else in its saved shelf order.
- * Separate from shelfDisplayOrder() (favorites first), which the saved
- * positions on the Bookshelf page depend on.
- */
+/** Books being read first, then everything else in its saved shelf order. */
 export function headerShelfOrder<B extends ShelfBook>(books: B[]): B[] {
   const reading = (b: B) => (b.status === "reading" ? 0 : 1);
   return [...books].sort(

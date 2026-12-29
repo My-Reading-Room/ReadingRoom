@@ -9,7 +9,7 @@ export const LEGACY_REDIRECTS: Redirect[] = [
   { source: "/library/add", destination: "/books/add", permanent: false },
   { source: "/library/import", destination: "/books/add?section=import", permanent: false },
   { source: "/library/shelves", destination: "/books/add?section=shelves", permanent: false },
-  { source: "/shelf", destination: "/books?view=arrange", permanent: false },
+  { source: "/shelf", destination: "/books", permanent: false },
   { source: "/recaps", destination: "/insights/replay", permanent: false },
   {
     source: "/friends",

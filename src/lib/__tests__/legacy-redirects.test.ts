@@ -35,7 +35,7 @@ test("old library and shelf addresses open Every book and Add a book", () => {
   assert.equal(follow("/library/add?from=log"), "/books/add?from=log");
   assert.equal(follow("/library/import"), "/books/add?section=import");
   assert.equal(follow("/library/shelves"), "/books/add?section=shelves");
-  assert.equal(follow("/shelf"), "/books?view=arrange");
+  assert.equal(follow("/shelf"), "/books");
 });
 
 test("/recaps opens Replay under Insights and keeps kind and end", () => {

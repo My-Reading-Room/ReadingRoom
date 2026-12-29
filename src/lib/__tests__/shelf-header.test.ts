@@ -14,7 +14,6 @@ import {
   spineTitle,
   type HeaderBook,
 } from "@/lib/shelf-header";
-import { shelfDisplayOrder } from "@/lib/shelf";
 
 const book = (over: Partial<HeaderBook>): HeaderBook => ({
   id: over.title ?? "x",
@@ -41,13 +40,6 @@ test("header puts books being read first, then saved order", () => {
   assert.deepEqual(
     headerShelfOrder(books).map((b) => b.title),
     ["Dune", "Ulysses", "Dracula", "Emma"],
-  );
-});
-
-test("header order leaves the Bookshelf page order (favorites first) unchanged", () => {
-  assert.deepEqual(
-    shelfDisplayOrder(books).map((b) => b.title),
-    ["Dracula", "Ulysses", "Dune", "Emma"],
   );
 });
 

@@ -83,7 +83,8 @@ Loaded with `next/font` in `src/app/layout.tsx`, so the fonts are served from ou
 | `TodayCandle` | `src/components/` | Goal candle; the caption beside it states the numbers |
 | `WeekStack` | `src/app/(app)/today/` | This week's minutes stacked by book, values written as text |
 
-Shelf rules (order, size, colour, symbol, wording) are pure functions in
+There is no drag-to-arrange view (removed 2026-12-29); `user_books.shelf_order` is kept and
+still orders the shelf. Shelf rules (order, size, colour, symbol, wording) are pure functions in
 `src/lib/shelf-header.ts`. The shelf loads only its 12 columns (`getShelfBooks()`), inside
 `<Suspense>`, and every action that changes something it shows calls `revalidateShelf()`.
 
@@ -94,7 +95,7 @@ Shelf rules (order, size, colour, symbol, wording) are pure functions in
 | `/` | Today, or Welcome when the library is empty |
 | `/today` | Today |
 | `/insights`, `/insights/habits`, `/pace`, `/books`, `/replay` | Insights in five sections; filters in the address (`useInsightFilters`) |
-| `/books` (`?view=arrange`) | Every book: list and bulk shelving, or arrange the shelf |
+| `/books` | Every book: list, filters and bulk shelving |
 | `/books/add` (`?section=import`, `shelves`) | Add a book, import, your shelves |
 | `/books/[id]`, `/books/[id]/edit` | A book; editing it |
 | `/log`, `/log/timer?book=`, `/log/history` | Log reading, the stopwatch, the reading journal |
@@ -126,5 +127,5 @@ components, now on tokens) → `paint.css` → `shelf-nav.css` → `today.css` �
 
 Kept as they were, in the new colours and fonts: changing a book's edition, writing a review,
 putting a book on one of your shelves from its page, correcting the dates of an earlier
-reading, scanning a barcode, the Arrange the shelf view, and the inner cards of Insights'
+reading, scanning a barcode, and the inner cards of Insights'
 Habits, Pace and Books sections. Painted covers are saved on the canvas for later.
