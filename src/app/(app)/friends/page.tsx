@@ -47,14 +47,16 @@ export default async function FriendsPage({ searchParams }: PageProps<"/friends"
     <>
       <FriendsHeader title="What everyone is reading" />
       <div className="friends-layout">
-        <FeedView
-          feed={feed}
-          books={books}
-          social={social}
-          viewerId={data.me}
-          type={type}
-          limit={limit}
-        />
+        <div className="friends-main">
+          <FeedView
+            feed={feed}
+            books={books}
+            social={social}
+            viewerId={data.me}
+            type={type}
+            limit={limit}
+          />
+        </div>
         <FriendsPanel data={data} />
       </div>
     </>

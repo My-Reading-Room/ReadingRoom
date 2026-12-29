@@ -161,3 +161,25 @@
 .btn-link[aria-pressed="true"] {
   text-decoration-style: solid;
 }
+
+/* Buttons and text links step down on smaller screens, never below a 44px target. */
+@media (max-width: 760px) {
+  .btn-paint {
+    min-height: 46px;
+    padding: 0 20px;
+    font-size: 17px;
+  }
+  .btn-link {
+    font-size: 16px;
+  }
+  .page-title {
+    font-size: clamp(30px, 8vw, 40px);
+  }
+}
+@media (max-width: 400px) {
+  .btn-paint {
+    min-height: 44px;
+    padding: 0 16px;
+    font-size: 16px;
+  }
+}

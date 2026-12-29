@@ -679,3 +679,42 @@
   display: inline-flex;
   background: none;
 }
+
+/* Narrower laptops and tablets: the mark alone (the words stay for screen
+   readers), "Log" instead of "Log reading", and a smaller menu. */
+.shelf-log-short {
+  display: none;
+}
+@media (max-width: 1100px) {
+  .shelf-brand-words {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+    white-space: nowrap;
+  }
+  .shelf-log-long {
+    display: none;
+  }
+  .shelf-log-short {
+    display: inline;
+  }
+  .shelf-header-bar {
+    gap: 6px 24px;
+  }
+  .shelf-nav {
+    gap: 0 20px;
+  }
+  .shelf-nav a {
+    font-size: 18px;
+  }
+}
+@media (max-width: 900px) {
+  .shelf-nav a {
+    font-size: 17px;
+  }
+  .shelf-nav {
+    gap: 0 16px;
+  }
+}

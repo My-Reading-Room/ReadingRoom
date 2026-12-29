@@ -83,6 +83,13 @@
   padding: 0 28px;
   font-size: 19px;
 }
+@media (max-width: 760px) {
+  .today-actions .btn-paint {
+    min-height: 46px;
+    padding: 0 22px;
+    font-size: 17px;
+  }
+}
 .today-goal {
   flex: none;
   display: flex;
@@ -139,9 +146,16 @@
   margin: 0;
   color: var(--color-muted);
 }
+/* Scrolls sideways on narrow screens instead of squeezing the bars. */
+.week-stack-scroll {
+  overflow-x: auto;
+  margin: 0 -4px;
+  padding: 0 4px 6px;
+}
 .week-stack-chart {
   position: relative;
   height: 290px;
+  min-width: 460px;
 }
 .week-stack-goal {
   position: absolute;
@@ -174,7 +188,7 @@
   position: relative;
   padding: 0 5px 3px;
   font: 26px/1 var(--font-hand);
-  background: var(--color-background);
+  background: transparent;
 }
 .week-stack-togo {
   width: 96%;
@@ -301,9 +315,20 @@
   margin: 6px 0 2px;
 }
 
+/* The candle only fits beside the headline; once it would drop to its own
+   line it is left out (the minutes are in the week's stack and on Insights). */
+@media (max-width: 940px) {
+  .today-goal {
+    display: none;
+  }
+}
+
 @media (max-width: 760px) {
   .today {
     gap: 36px;
+  }
+  .week-stack-head p {
+    display: none;
   }
   .today-hero {
     gap: 20px;

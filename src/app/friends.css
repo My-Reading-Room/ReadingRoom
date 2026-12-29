@@ -6,9 +6,14 @@
   gap: 32px 48px;
   align-items: flex-start;
 }
-.friends-layout > :first-child {
+.friends-main {
   flex: 999 1 520px;
   min-width: 0;
+}
+/* Beside the friends panel the feed fills its column and lines up with the title. */
+.friends-main .friends-feed-wrap {
+  max-width: none;
+  margin: 0;
 }
 .friends-panel {
   flex: 1 1 260px;

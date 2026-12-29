@@ -142,6 +142,10 @@ export const SHELF_FILTERS = [
   ["favorites", "Favorites"],
 ] as const;
 export type ShelfFilter = (typeof SHELF_FILTERS)[number][0];
+/** The header shows only these, so search and the links keep one line. */
+export const HEADER_FILTERS = SHELF_FILTERS.filter(([id]) =>
+  ["all", "tbr", "finished"].includes(id),
+);
 
 const FILTER_TESTS: Record<ShelfFilter, (b: HeaderBook) => boolean> = {
   all: () => true,

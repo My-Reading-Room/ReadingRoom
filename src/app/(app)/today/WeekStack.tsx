@@ -67,56 +67,58 @@ export function WeekStack({
             </li>
           ))}
       </ul>
-      <div className="week-stack-chart" aria-hidden="true">
-        <div className="week-stack-goal" style={{ bottom: 46 + px(target) }}>
-          <span>{target} minute goal</span>
-        </div>
-        <div className="week-stack-bars">
-          {days.map((d) => (
-            <div key={d.date} className="week-stack-day">
-              {d.minutes > 0 && !(d.isToday && d.minutes < target) && (
-                <span className="week-stack-value">{shortDuration(d.minutes)}</span>
-              )}
-              {d.isToday && d.minutes < target && (
-                <div
-                  className="week-stack-togo"
-                  style={{ height: Math.max(28, px(target - d.minutes)) }}
-                >
-                  {target - d.minutes}m to go
-                </div>
-              )}
-              {[...d.segments].reverse().map((s, i, all) => {
-                // Today's unfinished bar carries its own total, like the design.
-                const label = d.isToday && d.minutes < target && i === all.length - 1;
-                return (
+      <div className="week-stack-scroll">
+        <div className="week-stack-chart" aria-hidden="true">
+          <div className="week-stack-goal" style={{ bottom: 46 + px(target) }}>
+            <span>{target} minute goal</span>
+          </div>
+          <div className="week-stack-bars">
+            {days.map((d) => (
+              <div key={d.date} className="week-stack-day">
+                {d.minutes > 0 && !(d.isToday && d.minutes < target) && (
+                  <span className="week-stack-value">{shortDuration(d.minutes)}</span>
+                )}
+                {d.isToday && d.minutes < target && (
                   <div
-                    key={s.bookId}
-                    className="week-stack-seg"
-                    style={
-                      {
-                        "--seg": color(s.bookId),
-                        height: Math.max(label ? 26 : 6, px(s.minutes)),
-                        color:
-                          bookOrder.indexOf(s.bookId) === 0
-                            ? "var(--color-ink-on-gold)"
-                            : "var(--color-cream)",
-                        // Lower books sit a touch wider, like a real stack.
-                        width: `${100 - (d.segments.length - 1 - i) * 3}%`,
-                      } as React.CSSProperties
-                    }
+                    className="week-stack-togo"
+                    style={{ height: Math.max(28, px(target - d.minutes)) }}
                   >
-                    {label && <span>{shortDuration(d.minutes)}</span>}
+                    {target - d.minutes}m to go
                   </div>
-                );
-              })}
-            </div>
-          ))}
-        </div>
-        <div className="week-stack-plank" />
-        <div className="week-stack-labels">
-          {days.map((d) =>
-            d.isToday ? <strong key={d.date}>Today</strong> : <span key={d.date}>{d.label}</span>,
-          )}
+                )}
+                {[...d.segments].reverse().map((s, i, all) => {
+                  // Today's unfinished bar carries its own total, like the design.
+                  const label = d.isToday && d.minutes < target && i === all.length - 1;
+                  return (
+                    <div
+                      key={s.bookId}
+                      className="week-stack-seg"
+                      style={
+                        {
+                          "--seg": color(s.bookId),
+                          height: Math.max(label ? 26 : 6, px(s.minutes)),
+                          color:
+                            bookOrder.indexOf(s.bookId) === 0
+                              ? "var(--color-ink-on-gold)"
+                              : "var(--color-cream)",
+                          // Lower books sit a touch wider, like a real stack.
+                          width: `${100 - (d.segments.length - 1 - i) * 3}%`,
+                        } as React.CSSProperties
+                      }
+                    >
+                      {label && <span>{shortDuration(d.minutes)}</span>}
+                    </div>
+                  );
+                })}
+              </div>
+            ))}
+          </div>
+          <div className="week-stack-plank" />
+          <div className="week-stack-labels">
+            {days.map((d) =>
+              d.isToday ? <strong key={d.date}>Today</strong> : <span key={d.date}>{d.label}</span>,
+            )}
+          </div>
         </div>
       </div>
       <div className="week-stack-legend">

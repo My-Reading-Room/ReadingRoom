@@ -10,8 +10,8 @@ import type { ShelfChromeData } from "@/data/shelf";
 import {
   filterShelf,
   headerShelfOrder,
+  HEADER_FILTERS,
   SHELF_BOARD,
-  SHELF_FILTERS,
   shelfFilterCount,
   showsCover,
   spineLabel,
@@ -71,7 +71,7 @@ export function ShelfHeader({ books, prefs, name, avatar, loading }: ShelfChrome
             {/* The words name the link, so the mark beside them is decorative. */}
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img src="/brand/logo-on-dark.svg" alt="" width={49} height={34} />
-            <span>
+            <span className="shelf-brand-words">
               reading <em>room.</em>
             </span>
           </Link>
@@ -86,7 +86,9 @@ export function ShelfHeader({ books, prefs, name, avatar, loading }: ShelfChrome
             })}
           </nav>
           <Link className="btn-paint gold shelf-log" href="/log">
-            Log reading
+            {/* "Log" on narrower screens so the avatar never wraps; one is always hidden. */}
+            <span className="shelf-log-long">Log reading</span>
+            <span className="shelf-log-short">Log</span>
           </Link>
           <Link
             className="shelf-me"
@@ -157,7 +159,7 @@ export function ShelfHeader({ books, prefs, name, avatar, loading }: ShelfChrome
 
       <div className="shelf-tools">
         <div className="shelf-filters" role="group" aria-label="Show on the shelf">
-          {SHELF_FILTERS.map(([id, label]) => (
+          {HEADER_FILTERS.map(([id, label]) => (
             <button
               key={id}
               type="button"
