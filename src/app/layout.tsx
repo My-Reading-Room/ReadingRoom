@@ -35,7 +35,13 @@ export const metadata: Metadata = {
   title: { default: "My Reading Room", template: "%s · My Reading Room" },
   description:
     "A private, shared reading room for books, reading sessions, and custom bookshelves.",
-  icons: { icon: "/icon.svg", apple: "/icon-192.png" },
+  icons: {
+    icon: [
+      { url: "/favicon.ico", sizes: "48x48" },
+      { url: "/favicon.svg", type: "image/svg+xml" },
+    ],
+    apple: "/apple-touch-icon.png",
+  },
   appleWebApp: { capable: true, title: "Reading Room", statusBarStyle: "default" },
 };
 

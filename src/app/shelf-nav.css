@@ -52,6 +52,9 @@
   gap: 6px 36px;
 }
 .shelf-brand {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
   color: var(--color-cream);
   text-decoration: none;
   font: 28px/1 var(--font-heading);

@@ -33,7 +33,11 @@ export default function AuthLayout({ children }: LayoutProps<"/">) {
       <div className="auth-side">
         <div className="auth-card">
           <p className="auth-brand">
-            reading <em>room.</em>
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img src="/brand/logo.svg" alt="" width={84} height={58} />
+            <span>
+              reading <em>room.</em>
+            </span>
           </p>
           {children}
         </div>

@@ -68,7 +68,12 @@ export function ShelfHeader({ books, prefs, name, avatar, loading }: ShelfChrome
       <div className="shelf-header-wall paint-wall">
         <div className="shelf-header-bar">
           <Link className="shelf-brand" href="/">
-            reading <em>room.</em>
+            {/* The words name the link, so the mark beside them is decorative. */}
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img src="/brand/logo-on-dark.svg" alt="" width={49} height={34} />
+            <span>
+              reading <em>room.</em>
+            </span>
           </Link>
           <nav className="shelf-nav" aria-label="Main">
             {MAIN_NAV.map(({ href, label }) => {

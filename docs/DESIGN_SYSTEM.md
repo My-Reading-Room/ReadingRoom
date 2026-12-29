@@ -70,7 +70,17 @@ Loaded with `next/font` in `src/app/layout.tsx`, so the fonts are served from ou
   `public/textures/paper-grain.webp` on `:root`, `public/textures/wall.webp` on `.paint-wall`.
 - Painted controls keep a real border in Windows High Contrast (`forced-colors`).
 
-## 5. Shared pieces
+## 5. Logo
+
+The mark is an open book with a door in the middle. App icons live in `public/`
+(`favicon.ico`, `favicon.svg`, `apple-touch-icon.png`, `icon-192/512.png`,
+`icon-maskable-192/512.png`, `icon.svg`), wired up in `src/app/layout.tsx` and
+`src/app/manifest.ts`. For pages, use `public/brand/logo.svg` on paper and
+`public/brand/logo-on-dark.svg` on the green wall; it sits beside the "reading room." words,
+which name the link, so its alt text is empty. The source set (one-colour versions too) is
+kept outside the repo. When the icons change, raise `VERSION` in `public/sw.js`.
+
+## 6. Shared pieces
 
 | Piece | Where | Notes |
 | --- | --- | --- |
@@ -88,7 +98,7 @@ still orders the shelf. Shelf rules (order, size, colour, symbol, wording) are p
 `src/lib/shelf-header.ts`. The shelf loads only its 12 columns (`getShelfBooks()`), inside
 `<Suspense>`, and every action that changes something it shows calls `revalidateShelf()`.
 
-## 6. Pages
+## 7. Pages
 
 | Address | Page |
 | --- | --- |
@@ -107,13 +117,13 @@ still orders the shelf. Shelf rules (order, size, colour, symbol, wording) are p
 Old addresses (`/library…`, `/shelf`, `/recaps`, `/friends?view=`) redirect temporarily (307)
 via `src/lib/legacy-redirects.ts`, keeping their query strings.
 
-## 7. CSS files
+## 8. CSS files
 
 `design-tokens.css` → `globals.css` (base, forms, auth) → `components.css` (older shared
 components, now on tokens) → `paint.css` → `shelf-nav.css` → `today.css` → `book.css` →
 `log.css` → `insights.css` → `friends.css`. New page styles go in the file for that area.
 
-## 8. Accessibility checklist (every page)
+## 9. Accessibility checklist (every page)
 
 - Works at 375px, 768px and 1280px wide with no sideways page scrolling.
 - Every button and link is at least 44px tall.
@@ -123,7 +133,7 @@ components, now on tokens) → `paint.css` → `shelf-nav.css` → `today.css` �
 - Chart values appear as text, not only as bar height or shade.
 - `[hidden]` always hides, whatever a component's `display` rule says.
 
-## 9. Not yet drawn
+## 10. Not yet drawn
 
 Kept as they were, in the new colours and fonts: changing a book's edition, writing a review,
 putting a book on one of your shelves from its page, correcting the dates of an earlier
