@@ -37,7 +37,13 @@ button:disabled {
 }
 
 a {
-  color: var(--color-primary);
+  color: var(--color-link);
+}
+
+/* One visible focus ring everywhere (WCAG 2.4.7); components may add offset. */
+:focus-visible {
+  outline: 3px solid var(--color-focus);
+  outline-offset: 3px;
 }
 
 img {
@@ -84,7 +90,7 @@ img {
 
 .brand em {
   font-style: normal;
-  color: #ad875e;
+  color: var(--color-line);
 }
 
 .top-actions {
@@ -95,7 +101,7 @@ img {
 
 .top-sub {
   font-size: 11px;
-  color: #9aa79b;
+  color: var(--color-muted);
 }
 
 .page {
@@ -105,7 +111,7 @@ img {
 }
 
 .eyebrow {
-  color: #a68255;
+  color: var(--color-line);
   text-transform: uppercase;
   letter-spacing: 2px;
   font-size: 10px;
@@ -116,7 +122,7 @@ img {
 .heading {
   font: 500 39px/1.04 var(--font-heading);
   letter-spacing: -1.1px;
-  color: #254331;
+  color: var(--color-primary-dark);
   margin: 0 0 9px;
 }
 
@@ -129,9 +135,9 @@ img {
 
 /* Controls */
 .btn {
-  background: white;
-  border: 1px solid #d6e0d5;
-  color: #3f654b;
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  color: var(--color-primary-dark);
   padding: 10px 14px;
   border-radius: var(--radius-control);
   font-size: 12px;
@@ -145,17 +151,18 @@ img {
 }
 
 .btn:hover {
-  background: #f0f5ec;
+  background: var(--color-surface-sunk);
 }
 
 .btn.primary {
   background: var(--color-primary);
-  color: white;
+  color: var(--color-cream);
   border-color: var(--color-primary);
 }
 
 .btn.primary:hover {
-  background: #447457;
+  background: var(--color-link);
+  border-color: var(--color-link);
 }
 
 .btn.sm {
@@ -169,34 +176,34 @@ img {
 }
 
 .input {
-  background: white;
-  border: 1px solid #d8e1d6;
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
   border-radius: var(--radius-control);
   padding: 10px 11px;
   min-height: 40px;
   width: 100%;
   font-size: 12px;
-  color: #293f32;
+  color: var(--color-primary-dark);
 }
 
 .input:focus {
-  border-color: #83aa88;
-  outline: 2px solid #d1e5d2;
+  border-color: var(--color-line-soft);
+  outline: 2px solid var(--color-focus);
   outline-offset: 0;
 }
 
 .formfield label {
   display: block;
   font-size: 11px;
-  color: #66816e;
+  color: var(--color-muted);
   font-weight: 750;
   margin-bottom: 6px;
 }
 
 .notice {
-  background: #e9f3e9;
-  color: #3c6747;
-  border: 1px solid #cce0cb;
+  background: var(--color-surface-sunk);
+  color: var(--color-primary-dark);
+  border: 1px solid var(--color-border);
   border-radius: var(--radius-chip);
   padding: var(--space-3);
   font-size: 12px;
@@ -204,9 +211,9 @@ img {
 }
 
 .notice.error {
-  background: #fff0ee;
-  color: #9e5650;
-  border-color: #f0d0ca;
+  background: var(--color-danger-light);
+  color: var(--color-danger);
+  border-color: var(--color-danger-light);
 }
 
 /* Auth pages */
@@ -216,12 +223,14 @@ img {
   align-items: center;
   justify-content: center;
   padding: 22px;
-  background: radial-gradient(circle at 20% 20%, #dfeadb, transparent 55%), #f9f7f1;
+  background:
+    radial-gradient(circle at 20% 20%, var(--color-surface-sunk), transparent 55%),
+    var(--color-surface);
 }
 
 .auth-card {
   width: min(430px, 100%);
-  background: white;
+  background: var(--color-surface);
   padding: 30px;
   border: 1px solid var(--color-border);
   border-radius: 18px;

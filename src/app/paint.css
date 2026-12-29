@@ -1,0 +1,133 @@
+/* Painted look: shared paper, wall and brush-edge classes for the 2026 redesign.
+   Filters (#paint, #cut, #wall) live in src/components/PaintFilters.tsx. They sit on
+   a ::before layer behind the words, never on text, which would blur. Large areas use
+   the pre-rendered tiles in public/textures/ instead of live filters (smooth scrolling). */
+
+/* On :root (not body) so the grain also covers the area below short pages. */
+:root {
+  background: var(--color-background) url("/textures/paper-grain.webp") repeat;
+}
+
+/* The filter <svg> must stay rendered (display:none disables its filters). */
+.paint-filters {
+  position: absolute;
+  width: 0;
+  height: 0;
+  overflow: hidden;
+}
+
+/* Green wall panel (header, phone nav). Pair with cream text (10.0 contrast). */
+.paint-wall {
+  background: var(--color-primary-dark) url("/textures/wall.webp") repeat;
+  color: var(--color-cream);
+}
+
+/* Any element with a painted patch behind its content; set --paint to recolour. */
+.paint-bg {
+  position: relative;
+  isolation: isolate;
+}
+.paint-bg::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background: var(--paint, var(--color-primary));
+  border-radius: var(--radius-paint);
+  filter: url(#paint);
+}
+
+/* Painted buttons: clay (default), gold and danger. Works on <button> and <a>. */
+.btn-paint {
+  --paint: var(--color-primary);
+  position: relative;
+  isolation: isolate;
+  min-height: 52px;
+  padding: 0 26px;
+  border: 0;
+  background: none;
+  color: var(--color-cream);
+  font: 600 19px/1.2 var(--font-body);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-2);
+  text-decoration: none;
+}
+.btn-paint::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background: var(--paint);
+  border-radius: var(--radius-paint);
+  filter: url(#paint);
+}
+.btn-paint:hover::before {
+  filter: url(#paint) brightness(0.92);
+}
+.btn-paint.gold {
+  --paint: var(--color-accent);
+  color: var(--color-ink-on-gold);
+}
+.btn-paint.danger {
+  --paint: var(--color-danger);
+}
+.btn-paint:disabled::before {
+  filter: url(#paint) grayscale(0.6);
+}
+
+/* Quiet text action: underlined link colour, still a 44px target. */
+.btn-link {
+  min-height: 44px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--color-link);
+  font: 600 18px/1.2 var(--font-body);
+  text-decoration: underline;
+  text-decoration-thickness: 2px;
+  text-underline-offset: 5px;
+  display: inline-flex;
+  align-items: center;
+}
+
+/* Painted progress: rough track with a brush-stroke fill. Set width on the fill. */
+.paint-track {
+  position: relative;
+  height: 16px;
+}
+.paint-track::before {
+  content: "";
+  position: absolute;
+  inset: 3px 0;
+  background: var(--color-border);
+  border-radius: 6px;
+  filter: url(#cut);
+}
+.paint-fill {
+  position: absolute;
+  inset: 0 auto 0 0;
+  background: var(--color-primary);
+  border-radius: 6px;
+  filter: url(#paint);
+}
+
+/* Short handwritten notes ("18 of 30 minutes read"): 24px minimum to stay legible. */
+.hand-note {
+  font-family: var(--font-hand);
+  font-size: max(24px, 1em);
+  line-height: 1.05;
+  color: var(--color-line);
+}
+
+/* Windows High Contrast drops backgrounds, so painted controls need a real border. */
+@media (forced-colors: active) {
+  .btn-paint,
+  .paint-bg {
+    border: 2px solid ButtonText;
+  }
+  .paint-fill {
+    background: Highlight;
+  }
+}
