@@ -10,6 +10,7 @@ import "./globals.css";
 import "./components.css";
 import "./paint.css";
 import "./shelf-nav.css";
+import "./today.css";
 
 // next/font downloads these at build time and serves them from our own origin
 // (the CSP only allows font-src 'self'). Roles: docs/DESIGN_SYSTEM.md.

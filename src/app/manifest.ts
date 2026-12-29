@@ -7,7 +7,7 @@ export default function manifest(): MetadataRoute.Manifest {
     name: "My Reading Room",
     short_name: "Reading Room",
     description: "Private shared reading tracker, bookshelves and insights.",
-    start_url: "/insights",
+    start_url: "/",
     scope: "/",
     display: "standalone",
     background_color: "#f5efdf",

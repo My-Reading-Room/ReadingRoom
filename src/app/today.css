@@ -1,0 +1,343 @@
+/* Today page (src/app/(app)/today/). */
+
+.today {
+  display: flex;
+  flex-direction: column;
+  gap: 52px;
+  padding-top: 12px;
+  font-size: 18px;
+  line-height: 1.45;
+  color: var(--color-text);
+}
+.today h2 {
+  margin: 0;
+  font: 29px/1.1 var(--font-heading);
+  color: var(--color-primary-dark);
+}
+.today-muted {
+  margin: 0;
+  color: var(--color-muted);
+}
+
+.today-hero {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 36px 60px;
+}
+.today-cover {
+  flex: none;
+  width: 270px;
+  transform: rotate(-3deg);
+  filter: drop-shadow(6px 8px 0 rgb(38 53 43 / 0.22));
+  text-decoration: none;
+}
+.today-cover .cover,
+.today-also-cover .cover,
+.today-suggest .cover {
+  width: 100%;
+  height: auto;
+}
+.today-cover .cover-title {
+  font-size: 36px;
+}
+.today-cover .cover-author {
+  font-size: 13px;
+}
+.today-main {
+  flex: 1 1 440px;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 22px;
+}
+.today-title {
+  margin: 0;
+  font: clamp(40px, 6.2vw, 78px) / 0.98 var(--font-heading);
+  letter-spacing: -0.015em;
+  color: var(--color-primary-dark);
+  text-wrap: balance;
+}
+.today-progress {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  max-width: 560px;
+}
+.today-progress-line {
+  margin: 0;
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  font-size: 21px;
+}
+.today-actions {
+  margin-top: 12px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px 30px;
+}
+.today-actions .btn-paint {
+  min-height: 56px;
+  padding: 0 32px;
+  font-size: 21px;
+}
+.today-goal {
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+}
+.today-goal .hand-note {
+  margin: 0;
+  font-size: 27px;
+  text-align: center;
+}
+.today-suggest ul {
+  list-style: none;
+  margin: 10px 0 0;
+  padding: 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 18px;
+}
+.today-suggest li {
+  width: 96px;
+}
+.today-suggest a {
+  display: block;
+  text-decoration: none;
+}
+
+.today-lower {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 48px 64px;
+}
+.week-stack {
+  flex: 999 1 540px;
+  min-width: 0;
+  margin: 0;
+}
+.week-stack-head {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 4px 20px;
+}
+.week-stack-head h2 {
+  font-size: 36px;
+}
+.week-stack-head p {
+  margin: 0;
+  color: var(--color-muted);
+}
+.week-stack-chart {
+  position: relative;
+  height: 290px;
+}
+.week-stack-goal {
+  position: absolute;
+  left: 0;
+  right: 0;
+  border-top: 2.2px dashed #9c6a24;
+}
+.week-stack-goal span {
+  position: absolute;
+  right: 0;
+  bottom: 4px;
+  font: 24px/1 var(--font-hand);
+  color: #80551a;
+}
+.week-stack-bars {
+  position: absolute;
+  inset: 0 0 46px;
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 14px;
+}
+.week-stack-day {
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  align-items: center;
+  min-width: 0;
+}
+.week-stack-value {
+  position: relative;
+  padding: 0 5px 3px;
+  font: 26px/1 var(--font-hand);
+  background: var(--color-background);
+}
+.week-stack-togo {
+  width: 96%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border: 2px dashed #6b5a3f;
+  border-bottom: 0;
+  border-radius: 4px 6px 0 0;
+  font-size: 16px;
+  font-weight: 600;
+  text-align: center;
+}
+.week-stack-seg {
+  position: relative;
+  isolation: isolate;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 17px;
+  font-weight: 700;
+}
+/* Paint behind the bar, not on its label. */
+.week-stack-seg::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background: var(--seg);
+  border-radius: 4px 8px 5px 3px;
+  filter: url(#paint);
+}
+.week-stack-plank {
+  position: absolute;
+  left: -4px;
+  right: -4px;
+  bottom: 32px;
+  height: 13px;
+  border-radius: 4px;
+  background: #8a5a34;
+  filter: url(#paint);
+}
+.week-stack-labels {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 14px;
+  text-align: center;
+  font-size: 17px;
+  line-height: 24px;
+  color: var(--color-muted);
+}
+.week-stack-labels strong {
+  color: var(--color-link);
+}
+.week-stack-legend {
+  margin-top: 12px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 24px;
+}
+.week-stack-legend > span {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.week-stack-swatch {
+  width: 22px;
+  height: 12px;
+  border-radius: 2px 4px 3px 2px;
+}
+.week-stack-legend .btn-link {
+  margin-left: auto;
+}
+
+.today-side {
+  flex: 1 1 300px;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+.today-side > * + * {
+  position: relative;
+  margin-top: 24px;
+  padding-top: 24px;
+}
+/* A hand-inked rule between the side items. */
+.today-side > * + *::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 10px;
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 1000 12' preserveAspectRatio='none'%3E%3Cpath d='M2 7C120 2 210 10 340 6S560 3 690 7 880 4 998 6' fill='none' stroke='%235b4a36' stroke-width='2.2' vector-effect='non-scaling-stroke'/%3E%3C/svg%3E")
+    no-repeat center / 100% 100%;
+}
+.today-side-item p {
+  margin: 6px 0 0;
+  color: var(--color-muted);
+}
+.today-friend.hand-note {
+  margin: 0;
+  font-size: 30px;
+  color: var(--color-link);
+}
+.today-also {
+  display: flex;
+  gap: 24px;
+  align-items: center;
+}
+.today-also-cover {
+  flex: none;
+  width: 112px;
+  transform: rotate(2.5deg);
+  filter: drop-shadow(6px 8px 0 rgb(38 53 43 / 0.22));
+  text-decoration: none;
+}
+.today-also p {
+  margin: 6px 0 2px;
+}
+
+@media (max-width: 760px) {
+  .today {
+    gap: 36px;
+  }
+  .today-hero {
+    gap: 20px;
+  }
+  .today-cover {
+    width: 140px;
+  }
+  .today-cover .cover-title {
+    font-size: 20px;
+  }
+  /* Headline first on phones, then the cover beside the progress. */
+  .today-main {
+    display: contents;
+  }
+  .today-title {
+    order: -1;
+    flex-basis: 100%;
+  }
+  .today-progress {
+    flex: 1 1 160px;
+  }
+  .today-goal {
+    flex-direction: row;
+  }
+  .today-goal .today-candle {
+    width: 64px;
+  }
+  .week-stack-head h2 {
+    font-size: 29px;
+  }
+  .week-stack-bars,
+  .week-stack-labels {
+    gap: 6px;
+  }
+  .week-stack-value {
+    font-size: 22px;
+  }
+  .week-stack-togo {
+    font-size: 13px;
+  }
+}

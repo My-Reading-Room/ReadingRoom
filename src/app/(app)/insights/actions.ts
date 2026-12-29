@@ -40,6 +40,7 @@ export async function saveAnnualGoal(_prev: GoalState, formData: FormData): Prom
   );
   if (error) return { error: "Could not save the annual goal." };
   revalidatePath("/insights");
+  revalidatePath("/today");
   revalidatePath("/welcome");
   return { message: "Annual reading goal saved." };
 }
@@ -61,6 +62,7 @@ export async function saveDailyGoal(_prev: GoalState, formData: FormData): Promi
     );
   if (error) return { error: "Could not save the daily goal." };
   revalidatePath("/insights");
+  revalidatePath("/today");
   revalidatePath("/welcome");
   return {
     message: "Daily reading-time goal saved from today forward. Earlier dates stay unchanged.",
@@ -102,6 +104,7 @@ export async function fillSeriesGroup(name: string): Promise<GoalState> {
     if (!error) saved++;
   }
   revalidatePath("/insights");
+  revalidatePath("/today");
   return {
     message: saved
       ? `Saved missing series information on ${saved} book${saved === 1 ? "" : "s"}.`
