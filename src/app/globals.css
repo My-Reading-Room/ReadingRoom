@@ -302,3 +302,55 @@ img {
 [hidden] {
   display: none !important;
 }
+
+/* 404 (app/not-found.tsx): the sleeping cat on a small painted shelf, centred
+   on paper. No shelf header; it sits outside the app layout. */
+.not-found-page {
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 14px;
+  padding: 48px 16px;
+  text-align: center;
+}
+.not-found-shelf {
+  position: relative;
+  width: min(420px, 100%);
+  padding: 40px 28px 0;
+  overflow: hidden;
+  border-radius: var(--radius-paint);
+}
+.not-found-decor {
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  gap: 36px;
+}
+.not-found-plank {
+  height: 20px;
+  margin: 0 -28px;
+  background: var(--color-wood);
+  filter: url(#paint);
+}
+.not-found-title {
+  margin: 18px 0 0;
+  font: clamp(38px, 7vw, 56px) / 1.05 var(--font-heading);
+  color: var(--color-primary-dark);
+}
+.not-found-sub {
+  max-width: 30em;
+  text-wrap: balance;
+  margin: 0;
+  font-size: 18px;
+  color: var(--color-muted);
+}
+.not-found-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 12px 26px;
+  margin-top: 10px;
+}

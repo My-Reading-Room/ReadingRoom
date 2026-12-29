@@ -113,6 +113,7 @@ still orders the shelf. Shelf rules (order, size, colour, symbol, wording) are p
 | `/friends/[id]` | A friend's room (non-friends get 404) |
 | `/groups`, `/groups/[id]` | Groups |
 | `/settings` | Your animal, your shelf, account, friends |
+| any unknown address, `notFound()` | 404 (`app/not-found.tsx`): the sleeping cat, "Sorry, nothing here!", no shelf header |
 
 Old addresses (`/library…`, `/shelf`, `/recaps`, `/friends?view=`) redirect temporarily (307)
 via `src/lib/legacy-redirects.ts`, keeping their query strings.
