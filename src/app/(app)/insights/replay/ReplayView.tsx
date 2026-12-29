@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
 
 import type { InsightsData } from "@/data/insights";
@@ -651,14 +652,16 @@ export function ReplayView({
             />
           ))}
         </div>
-        <button
-          type="button"
-          className="btn primary"
-          disabled={index === set.length - 1}
-          onClick={() => setSlide(index + 1)}
-        >
-          Next →
-        </button>
+        {index === set.length - 1 ? (
+          // The last card ends the story: back to Today.
+          <Link className="btn primary" href="/today">
+            Finish
+          </Link>
+        ) : (
+          <button type="button" className="btn primary" onClick={() => setSlide(index + 1)}>
+            Next →
+          </button>
+        )}
       </div>
       <div className="replay-source-note">
         {recap.disclaimer}

@@ -27,6 +27,11 @@
 .card + .card {
   margin-top: 18px;
 }
+/* Side by side in a grid, sections start level so their inked rules line up. */
+.grid2 > .card + .card,
+.habits-routine-layout > .card + .card {
+  margin-top: 0;
+}
 .grid2 {
   gap: 8px 40px;
 }
@@ -672,7 +677,6 @@
 }
 .habit-time,
 .habit-speed-band,
-.activity-pie,
 .tbr-transition-table {
   padding: 12px 0;
   border: 0;
@@ -691,9 +695,30 @@
   border-bottom: 1.5px dotted var(--color-line-soft);
 }
 
+/* Reading vs listening: a painted pie, and a legend whose rows line up. */
+.activity-pie {
+  border: 0;
+  border-radius: 50%;
+  box-shadow: none;
+  filter: url(#paint);
+}
+.activity-pie-legend .habit-mode-row {
+  border-bottom: 1.5px dotted var(--color-line-soft);
+}
+.activity-pie-legend .habit-time-head {
+  align-items: baseline;
+  margin-bottom: 2px;
+}
+/* The minutes sit under the label, past the colour dot. */
+.activity-pie-legend .habit-mode-row > .tiny {
+  display: block;
+  padding-left: 16px;
+}
+
 /* Chart marks get the brush edge; the text around them stays crisp. */
 .chart-stack,
 .tbr-age-fill,
+.genre-stack button,
 .habit-track > div,
 .habit-speed-track > span,
 .goal-reference-svg rect,
@@ -714,6 +739,18 @@
 .habit-speed-track,
 .compare-heat-line {
   filter: url(#cut);
+}
+.genre-stack {
+  border-radius: 6px;
+}
+.genre-stack button:hover {
+  filter: url(#paint) brightness(1.09);
+}
+.genre-swatch.read {
+  background: var(--color-primary);
+}
+.genre-swatch.unread {
+  background: var(--color-accent);
 }
 .speed-dot,
 .legend-square,
@@ -856,6 +893,34 @@
   border-radius: 0;
   background: none;
   box-shadow: none;
+}
+
+/* Dialogs: a sheet of paper with a painted edge; rows on dotted rules. */
+.modal {
+  border-radius: var(--radius-paint);
+  background: var(--color-background) url("/textures/paper-grain.webp") repeat;
+  box-shadow: 0 18px 50px #14251d40;
+}
+.modal-head {
+  border-bottom: 2px solid var(--color-line);
+}
+.modal-head h2 {
+  font: 28px/1.15 var(--font-heading);
+  color: var(--color-primary-dark);
+}
+.insight-drilldown-book {
+  padding: 12px 0;
+  border: 0;
+  border-bottom: 1.5px dotted var(--color-line-soft);
+  border-radius: 0;
+  background: none;
+}
+.insight-drilldown-book:hover {
+  background: none;
+}
+.insight-drilldown-book:hover strong {
+  text-decoration: underline;
+  text-underline-offset: 4px;
 }
 
 @media (max-width: 760px) {

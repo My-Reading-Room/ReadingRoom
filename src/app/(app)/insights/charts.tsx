@@ -323,9 +323,10 @@ export function SpeedTrend({ ctx }: { ctx: InsightsContext }) {
     SPEED_KEYS.map((k) => p[k]).filter((v): v is number => v != null),
   );
   const yMax = Math.max(20, Math.ceil(Math.max(1, ...values) / 20) * 20);
+  // The unit label sits above the top gridline (T), clear of its value.
   const L = 40,
     R = 600,
-    T = 12,
+    T = 30,
     B = 150,
     H = B - T,
     W = R - L;
