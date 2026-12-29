@@ -3,6 +3,7 @@
 import { useOptimistic, useState, useTransition } from "react";
 
 import { addComment, deleteComment, setLike } from "@/app/(app)/friends/social-actions";
+import { Avatar } from "@/components/Avatar";
 import { formatDate } from "@/lib/book-display";
 import { COMMENT_MAX, type FeedSocial, type FeedTarget } from "@/lib/feed-social";
 
@@ -74,7 +75,8 @@ export function FeedSocialBar({
           {social.comments.map((c) => (
             <div className="feed-comment" key={c.id}>
               <p>
-                <strong>{c.name}</strong> <span className="tiny">{formatDate(c.date)}</span>
+                <Avatar name={c.name} avatar={c.avatar} size={26} /> <strong>{c.name}</strong>{" "}
+                <span className="tiny">{formatDate(c.date)}</span>
               </p>
               <p className="feed-comment-body">{c.body}</p>
               {(c.userId === viewerId || ownItem) &&

@@ -31,6 +31,8 @@ export type ShelfChromeData = {
   books: HeaderBook[];
   prefs: ShelfPrefs;
   name: string;
+  /** The reader's chosen animal (null shows initials). */
+  avatar?: string | null;
   /** Suspense fallback: draw the board but claim nothing about the library yet. */
   loading?: boolean;
 };
@@ -58,12 +60,13 @@ export async function getShelfBooks(): Promise<ShelfChromeData> {
         .select("finish,display_mode,decor")
         .eq("user_id", claims.sub)
         .maybeSingle(),
-      supabase.from("profiles").select("display_name").eq("id", claims.sub).maybeSingle(),
+      supabase.from("profiles").select("display_name,avatar").eq("id", claims.sub).maybeSingle(),
     ]);
     return {
       books,
       prefs: (prefs ?? DEFAULT_SHELF_PREFS) as ShelfPrefs,
       name: profile?.display_name?.trim() || "Reader",
+      avatar: profile?.avatar ?? null,
     };
   } catch (error) {
     console.error("Shelf failed to load", error);

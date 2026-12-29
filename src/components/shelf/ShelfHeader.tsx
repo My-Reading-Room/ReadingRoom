@@ -33,7 +33,7 @@ export function useCurrentBookId(): string | null {
  * (to Settings) and a scrolling shelf of their books on the green wall, with
  * filters and search beneath. Hidden on phones, where ShelfStack takes over.
  */
-export function ShelfHeader({ books, prefs, name, loading }: ShelfChromeData) {
+export function ShelfHeader({ books, prefs, name, avatar, loading }: ShelfChromeData) {
   const pathname = usePathname();
   const currentId = useCurrentBookId();
   const [filter, setFilter] = useState<ShelfFilter>("all");
@@ -89,7 +89,7 @@ export function ShelfHeader({ books, prefs, name, loading }: ShelfChromeData) {
             aria-label={`${name}: account and settings`}
             aria-current={isNavActive(pathname, "/settings") ? "page" : undefined}
           >
-            <Avatar name={name} size={44} />
+            <Avatar name={name} avatar={avatar} size={44} />
           </Link>
         </div>
 

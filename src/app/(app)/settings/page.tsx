@@ -14,6 +14,7 @@ import {
   ProfileForm,
   SignOutEverywhereButton,
   TrackingForm,
+  AvatarPicker,
 } from "./SettingsForms";
 
 export const metadata: Metadata = { title: "Settings" };
@@ -31,6 +32,14 @@ export default async function SettingsPage() {
         Your library is private. Only friends who accepted a request can see it, and only to read.
         New here? <Link href="/welcome">Open the getting-started checklist</Link>.
       </p>
+
+      <section className="settings-animal" aria-labelledby="settings-animal-title">
+        <h2 id="settings-animal-title" className="section-title">
+          Your animal
+        </h2>
+        <p className="section-sub">Friends and group members see it beside your name.</p>
+        <AvatarPicker name={profile.display_name} current={profile.avatar ?? null} />
+      </section>
 
       <div className="grid2">
         <section className="card">

@@ -605,3 +605,74 @@
     outline: 2px solid Highlight;
   }
 }
+
+/* Animal avatars (public/avatars/*.svg) and the Settings picker. */
+.avatar-animal {
+  display: block;
+  flex: none;
+  border-radius: 50%;
+}
+.settings-animal {
+  margin-bottom: 24px;
+}
+.avatar-picker fieldset {
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.avatar-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(104px, 1fr));
+  gap: 10px 14px;
+}
+.avatar-option {
+  position: relative;
+  isolation: isolate;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  min-height: 44px;
+  padding: 10px 6px;
+  font-size: 17px;
+  cursor: pointer;
+}
+/* The radio stays in the page (keyboard and screen readers); the label shows it. */
+.avatar-option input {
+  position: absolute;
+  opacity: 0;
+  width: 1px;
+  height: 1px;
+}
+.avatar-option:has(input:checked)::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background: var(--color-accent);
+  border-radius: var(--radius-paint);
+  filter: url(#paint);
+}
+.avatar-option:has(input:checked) span {
+  font-weight: 700;
+  text-decoration: underline;
+  text-decoration-thickness: 2px;
+  text-underline-offset: 4px;
+  color: var(--color-ink-on-gold);
+}
+.avatar-option:has(input:focus-visible) {
+  outline: 3px solid var(--color-focus);
+  outline-offset: 2px;
+  border-radius: 10px;
+}
+.avatar-picker-footer {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px 20px;
+  margin-top: 14px;
+}
+.feed-avatar {
+  display: inline-flex;
+  background: none;
+}

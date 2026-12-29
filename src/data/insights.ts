@@ -48,7 +48,7 @@ export async function getInsightsData(ownerId?: string): Promise<InsightsData> {
       .eq("user_id", owner),
     supabase
       .from("profiles")
-      .select("id,display_name,created_at,tracking_start_date,tracking_start_goal_minutes")
+      .select("id,display_name,avatar,created_at,tracking_start_date,tracking_start_goal_minutes")
       .eq("id", owner)
       .maybeSingle(),
   ]);

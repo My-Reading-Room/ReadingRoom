@@ -29,7 +29,7 @@ const PAGE = 50;
  * spines, 50 at a time. The avatar beside it leads to Settings. Closed on every
  * page load, so it never covers the page someone just opened.
  */
-export function ShelfStack({ books, prefs, name, loading }: ShelfChromeData) {
+export function ShelfStack({ books, prefs, name, avatar, loading }: ShelfChromeData) {
   const pathname = usePathname();
   const currentId = useCurrentBookId();
   const [open, setOpen] = useState(false);
@@ -111,7 +111,7 @@ export function ShelfStack({ books, prefs, name, loading }: ShelfChromeData) {
           aria-label={`${name}: account and settings`}
           aria-current={pathname === "/settings" ? "page" : undefined}
         >
-          <Avatar name={name} size={40} />
+          <Avatar name={name} avatar={avatar} size={40} />
         </Link>
       </div>
       <div className="shelf-plank thin" aria-hidden="true" style={{ background: board }} />

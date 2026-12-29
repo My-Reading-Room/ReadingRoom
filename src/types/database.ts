@@ -480,6 +480,7 @@ export type Database = {
       };
       profiles: {
         Row: {
+          avatar: string | null;
           created_at: string;
           display_name: string;
           id: string;
@@ -488,6 +489,7 @@ export type Database = {
         };
         ComputedFields: never;
         Insert: {
+          avatar?: string | null;
           created_at?: string;
           display_name?: string;
           id: string;
@@ -495,6 +497,7 @@ export type Database = {
           tracking_start_goal_minutes?: number | null;
         };
         Update: {
+          avatar?: string | null;
           created_at?: string;
           display_name?: string;
           id?: string;
@@ -1321,6 +1324,7 @@ export type Database = {
       my_friendships: {
         Args: Record<PropertyKey, never>;
         Returns: {
+          avatar: string;
           blocked_by: string;
           created_at: string;
           display_name: string;

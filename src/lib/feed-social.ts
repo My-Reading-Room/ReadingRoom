@@ -19,6 +19,8 @@ export type FeedComment = {
   id: string;
   userId: string;
   name: string;
+  /** The commenter's chosen animal, or null for initials. */
+  avatar: string | null;
   body: string;
   createdAt: string;
   /** The reader's local date it was written (YYYY-MM-DD). */
@@ -90,6 +92,7 @@ type Row = {
   read_number: number | null;
   user_id: string;
   name: string | null;
+  avatar?: string | null;
 };
 
 const rowKey = (r: Row) =>
@@ -116,6 +119,7 @@ export function groupFeedSocial(
       id: r.id,
       userId: r.user_id,
       name: nameOf(r),
+      avatar: r.avatar ?? null,
       body: r.body,
       createdAt: r.created_at,
       date: localDate(r.created_at),

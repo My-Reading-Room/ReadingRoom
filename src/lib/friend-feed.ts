@@ -25,6 +25,8 @@ export type FeedEvent = FeedExtras & {
   ownerId: string | null | undefined;
   isOwn: boolean;
   readerName: string;
+  /** The reader's chosen animal, or null for initials. */
+  readerAvatar: string | null;
   bookId: string | null | undefined;
   title: string;
   author: string;
@@ -57,6 +59,9 @@ export function friendActivityFeed({
   const profileNames = new Map(
     profiles.filter((p) => allowed.has(p.id)).map((p) => [p.id, p.display_name || "Reader"]),
   );
+  const profileAvatars = new Map(
+    profiles.filter((p) => allowed.has(p.id)).map((p) => [p.id, p.avatar ?? null]),
+  );
   const visibleBooks = new Map(books.filter((b) => allowed.has(b.user_id)).map((b) => [b.id, b]));
   const events: FeedEvent[] = [];
   const add = (book: BookInput, date: unknown, kind: FeedEventKind, extras: FeedExtras = {}) => {
@@ -68,6 +73,7 @@ export function friendActivityFeed({
       ownerId: book.user_id,
       isOwn: book.user_id === viewerId,
       readerName: profileNames.get(book.user_id) || "Reader",
+      readerAvatar: profileAvatars.get(book.user_id) ?? null,
       bookId: book.id,
       title: book.title || "Untitled book",
       author: book.author || "",

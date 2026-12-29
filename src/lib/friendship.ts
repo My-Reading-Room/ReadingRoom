@@ -2,6 +2,8 @@
 export type FriendRow = {
   other_id: string;
   display_name: string;
+  /** Their chosen animal, or null for initials (profiles.avatar). */
+  avatar: string | null;
   state: "pending" | "accepted" | "declined" | "blocked";
   requested_by: string;
   blocked_by: string | null;

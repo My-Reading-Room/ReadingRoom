@@ -1,5 +1,6 @@
 import Link from "next/link";
 
+import { Avatar } from "@/components/Avatar";
 import { BookCover } from "@/components/BookCover";
 import { FeedSocialBar } from "@/components/FeedSocialBar";
 import { formatDate } from "@/lib/book-display";
@@ -13,13 +14,6 @@ export type FeedBook = {
   cover_url: string | null;
 };
 
-const initials = (name: string) =>
-  name
-    .split(/\s+/)
-    .slice(0, 2)
-    .map((s) => s[0])
-    .join("")
-    .toUpperCase();
 const clock = (hhmm?: string | null) =>
   hhmm
     ? new Date(`2000-01-01T${hhmm}:00Z`).toLocaleTimeString("en-US", {
@@ -115,8 +109,8 @@ export function FeedEventList({
             )}
             <article className={`feed-event feed-post kind-${word} ${e.isOwn ? "feed-self" : ""}`}>
               <header className="feed-post-header">
-                <span className="feed-avatar" aria-hidden="true">
-                  {initials(e.readerName)}
+                <span className="feed-avatar">
+                  <Avatar name={e.readerName} avatar={e.readerAvatar} size={40} />
                 </span>
                 <div className="feed-post-byline">
                   <strong>
