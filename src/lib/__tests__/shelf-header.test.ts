@@ -101,8 +101,8 @@ test("spine symbol follows the first genre, with a default", () => {
 test("spine size grows with page count and stays in range", () => {
   const thin = headerSpineSize(book({ page_count: 80 }));
   const thick = headerSpineSize(book({ page_count: 1400 }));
-  assert.ok(thin.width >= 46 && thick.width <= 88 && thick.width > thin.width);
-  assert.ok(thin.height >= 180 && thick.height <= 229);
+  assert.ok(thin.width >= 40 && thick.width <= 76 && thick.width > thin.width);
+  assert.ok(thin.height >= 140 && thick.height <= 181);
   assert.ok(
     headerSpineSize(book({ page_count: 400 }), true).width <
       headerSpineSize(book({ page_count: 400 })).width,

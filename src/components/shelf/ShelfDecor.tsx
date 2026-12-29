@@ -1,7 +1,7 @@
 // Painted shelf ornaments from the design canvas. Decorative only (aria-hidden).
 
 /** Sleeping cat lying on the shelf (decor "cozy"). */
-export function ShelfCat({ width = 170 }: { width?: number }) {
+export function ShelfCat({ width = 128 }: { width?: number }) {
   return (
     <svg viewBox="0 0 170 96" width={width} height={(width * 96) / 170} aria-hidden="true">
       <g filter="url(#paint)">
@@ -30,7 +30,7 @@ export function ShelfCat({ width = 170 }: { width?: number }) {
 }
 
 /** Potted plant (decor "cozy" and "plant"). */
-export function ShelfPlant({ width = 108 }: { width?: number }) {
+export function ShelfPlant({ width = 78 }: { width?: number }) {
   return (
     <svg viewBox="0 0 120 190" width={width} height={(width * 190) / 120} aria-hidden="true">
       <g filter="url(#paint)">

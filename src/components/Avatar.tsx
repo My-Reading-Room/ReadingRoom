@@ -6,14 +6,14 @@ type Props = { name: string; avatar?: string | null; size?: number };
  * always written next to it or in the surrounding label.
  */
 export function Avatar({ name, size = 44 }: Props) {
-  const initials =
-    name
-      .split(/\s+/)
-      .filter(Boolean)
-      .slice(0, 2)
-      .map((w) => w[0])
-      .join("")
-      .toUpperCase() || "?";
+  const initials = name
+    .split(/\s+/)
+    .filter(Boolean)
+    .slice(0, 2)
+    .map((w) => w[0])
+    .join("")
+    // Blank while the name is still loading (the shelf's Suspense fallback).
+    .toUpperCase();
   return (
     <span
       className="avatar-initials"

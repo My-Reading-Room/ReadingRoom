@@ -57,12 +57,13 @@ export function BookSpine({ book, lying = false, current = false, onPick }: Prop
   }
 
   const { width, height } = headerSpineSize(book);
-  // Shrink long titles to fit the spine; spineTitle() already dropped series names.
-  const fontSize = Math.max(14, Math.min(25, (height - 64) / (title.length * 0.47)));
+  const { fontSize, lines } = spineTitleFit(title, width, height);
   return (
     <Link
       href={`/books/${book.id}`}
-      className={current ? "spine is-current" : "spine"}
+      className={["spine", current && "is-current", lines === 2 && "two-line"]
+        .filter(Boolean)
+        .join(" ")}
       aria-label={spineLabel(book)}
       aria-current={current ? "page" : undefined}
       style={
@@ -79,4 +80,19 @@ export function BookSpine({ book, lying = false, current = false, onPick }: Prop
       {motif}
     </Link>
   );
+}
+
+/**
+ * Font size for a vertical spine title: one line when it fits at 14px or more,
+ * otherwise two lines side by side (as long as the spine is wide enough).
+ * Fell is about 0.5em per character; 60px is kept for padding and the symbol.
+ */
+export function spineTitleFit(title: string, width: number, height: number) {
+  const room = height - 60;
+  const one = room / (title.length * 0.52);
+  if (one >= 14) return { fontSize: Math.min(21, one), lines: 1 as const };
+  const two = Math.min(room / (Math.ceil(title.length / 2) * 0.52 + 1), (width - 10) / 2.2);
+  return two > one
+    ? { fontSize: Math.max(12, Math.min(21, two)), lines: 2 as const }
+    : { fontSize: Math.max(12, one), lines: 1 as const };
 }

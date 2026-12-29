@@ -120,11 +120,11 @@ export function spineMotif(genres: readonly string[] | null | undefined): SpineM
  * page count) into the range the design needs for a readable vertical title.
  */
 export function headerSpineSize(book: ShelfBook, compact = false) {
-  const { thickness, height } = shelfBookSize(book); // 9–33 and 104–158
+  const { thickness, height } = shelfBookSize(book); // 9–33 and 104–158 → 40–76 × 140–181
   const k = compact ? 0.7 : 1;
   return {
-    width: Math.round((46 + (thickness - 9) * 1.75) * k),
-    height: Math.round((180 + (height - 104) * 0.9) * k),
+    width: Math.round((40 + (thickness - 9) * 1.5) * k),
+    height: Math.round((140 + (height - 104) * 0.75) * k),
   };
 }
 

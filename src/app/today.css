@@ -3,8 +3,8 @@
 .today {
   display: flex;
   flex-direction: column;
-  gap: 52px;
-  padding-top: 12px;
+  gap: 44px;
+  padding-top: 0;
   font-size: 18px;
   line-height: 1.45;
   color: var(--color-text);
@@ -23,11 +23,11 @@
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 36px 60px;
+  gap: 28px 48px;
 }
 .today-cover {
   flex: none;
-  width: 270px;
+  width: 190px;
   transform: rotate(-3deg);
   filter: drop-shadow(6px 8px 0 rgb(38 53 43 / 0.22));
   text-decoration: none;
@@ -39,21 +39,21 @@
   height: auto;
 }
 .today-cover .cover-title {
-  font-size: 36px;
+  font-size: 27px;
 }
 .today-cover .cover-author {
-  font-size: 13px;
+  font-size: 11px;
 }
 .today-main {
   flex: 1 1 440px;
   min-width: 0;
   display: flex;
   flex-direction: column;
-  gap: 22px;
+  gap: 16px;
 }
 .today-title {
   margin: 0;
-  font: clamp(40px, 6.2vw, 78px) / 0.98 var(--font-heading);
+  font: clamp(34px, 4.2vw, 56px) / 1 var(--font-heading);
   letter-spacing: -0.015em;
   color: var(--color-primary-dark);
   text-wrap: balance;
@@ -72,16 +72,16 @@
   font-size: 21px;
 }
 .today-actions {
-  margin-top: 12px;
+  margin-top: 6px;
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   gap: 12px 30px;
 }
 .today-actions .btn-paint {
-  min-height: 56px;
-  padding: 0 32px;
-  font-size: 21px;
+  min-height: 52px;
+  padding: 0 28px;
+  font-size: 19px;
 }
 .today-goal {
   flex: none;
@@ -90,9 +90,13 @@
   align-items: center;
   gap: 4px;
 }
+.today-goal .today-candle {
+  width: 92px;
+  height: auto;
+}
 .today-goal .hand-note {
   margin: 0;
-  font-size: 27px;
+  font-size: 24px;
   text-align: center;
 }
 .today-suggest ul {
