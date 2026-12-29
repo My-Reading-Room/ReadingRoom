@@ -7,7 +7,12 @@ import type { BookInput, SessionInput } from "@/lib/types";
 import { requireUser } from "@/utils/supabase/server";
 
 export type GroupSummary = { id: string; name: string; owner_id: string; member_count: number };
-export type GroupMember = { id: string; name: string; added_at: string };
+export type GroupMember = {
+  id: string;
+  name: string;
+  avatar: string | null;
+  added_at: string;
+};
 export type GroupDetails = { id: string; name: string; owner_id: string; members: GroupMember[] };
 export type GroupPost = { id: string; user_id: string; body: string; created_at: string };
 

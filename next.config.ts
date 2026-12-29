@@ -1,5 +1,7 @@
 import type { NextConfig } from "next";
 
+import { LEGACY_REDIRECTS } from "./src/lib/legacy-redirects";
+
 const isDev = process.env.NODE_ENV === "development";
 
 /**
@@ -27,6 +29,10 @@ const securityHeaders = [
 
 const nextConfig: NextConfig = {
   poweredByHeader: false,
+  // Pre-redesign addresses (src/lib/legacy-redirects.ts).
+  async redirects() {
+    return LEGACY_REDIRECTS;
+  },
   // Cache Components / Partial Prerendering stay off: prerendered static shells
   // cannot carry the per-request CSP nonce, so their scripts would be blocked
   // (see src/utils/security/csp.ts). Every page here is per-user anyway.

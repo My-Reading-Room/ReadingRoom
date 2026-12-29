@@ -3,8 +3,10 @@
 import { useOptimistic, useState, useTransition } from "react";
 
 import { addComment, deleteComment, setLike } from "@/app/(app)/friends/social-actions";
+import { Avatar } from "@/components/Avatar";
 import { formatDate } from "@/lib/book-display";
 import { COMMENT_MAX, type FeedSocial, type FeedTarget } from "@/lib/feed-social";
+import { Icon } from "@/components/Icon";
 
 /** Like button and comment thread under one feed item. */
 export function FeedSocialBar({
@@ -50,7 +52,8 @@ export function FeedSocialBar({
             })
           }
         >
-          <span aria-hidden="true">{shownLiked ? "♥" : "♡"}</span> {shownLiked ? "Liked" : "Like"}
+          <Icon name="heart" className={shownLiked ? "tinted" : "off"} />{" "}
+          {shownLiked ? "Liked" : "Like"}
           {likeCount > 0 && <span className="feed-social-count">{likeCount}</span>}
         </button>
         <button
@@ -59,7 +62,7 @@ export function FeedSocialBar({
           aria-expanded={open}
           onClick={() => setOpen((o) => !o)}
         >
-          <span aria-hidden="true">💬</span> Comment
+          <Icon name="comment" /> Comment
           {commentCount > 0 && <span className="feed-social-count">{commentCount}</span>}
         </button>
         {likers && <span className="feed-social-likers">Liked by {likers}</span>}
@@ -74,7 +77,8 @@ export function FeedSocialBar({
           {social.comments.map((c) => (
             <div className="feed-comment" key={c.id}>
               <p>
-                <strong>{c.name}</strong> <span className="tiny">{formatDate(c.date)}</span>
+                <Avatar name={c.name} avatar={c.avatar} size={26} /> <strong>{c.name}</strong>{" "}
+                <span className="tiny">{formatDate(c.date)}</span>
               </p>
               <p className="feed-comment-body">{c.body}</p>
               {(c.userId === viewerId || ownItem) &&

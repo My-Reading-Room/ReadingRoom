@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 
+import { Avatar } from "@/components/Avatar";
 import { FeedEventList, type FeedBook } from "@/components/FeedEventList";
 import { FeedSocialBar } from "@/components/FeedSocialBar";
 import { getFeedSocial } from "@/data/feed-social";
@@ -66,10 +67,15 @@ export default async function GroupPage({ params, searchParams }: PageProps<"/gr
   return (
     <>
       <Link href="/groups" className="back-link">
-        ← Groups
+        ← All groups
       </Link>
-      <div className="eyebrow">Group</div>
-      <h1 className="heading">{group.name}</h1>
+      <h1 className="page-title">{group.name}</h1>
+      <p className="insights-sub">
+        {group.members.length} {group.members.length === 1 ? "member" : "members"}, started by{" "}
+        {group.owner_id === me
+          ? "you"
+          : (group.members.find((m) => m.id === group.owner_id)?.name ?? "a member")}
+      </p>
       <GroupSettings groupId={id} name={group.name} isOwner={isOwner} viewerId={me} />
 
       <section className="card">
@@ -77,7 +83,8 @@ export default async function GroupPage({ params, searchParams }: PageProps<"/gr
         <ul className="group-members">
           {group.members.map((m) => (
             <li key={m.id} className="toolbar space">
-              <span>
+              <span className="group-member">
+                <Avatar name={m.name} avatar={m.avatar} size={36} />
                 <strong>{nameOf.get(m.id)}</strong>
                 {m.id === group.owner_id && <span className="feed-you-tag"> Owner</span>}
               </span>

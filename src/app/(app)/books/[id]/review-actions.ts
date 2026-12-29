@@ -10,7 +10,7 @@ export type ReviewActionState = { error?: string; message?: string };
 
 function refresh(bookId: string) {
   revalidatePath(`/books/${bookId}`);
-  revalidatePath("/friends");
+  revalidatePath("/friends", "layout");
 }
 
 /** Write or replace your review of one of your books. */

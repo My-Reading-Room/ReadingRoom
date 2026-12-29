@@ -13,7 +13,7 @@ export async function getSettingsData() {
   const [{ data: profile }, { data: relationships, error }] = await Promise.all([
     supabase
       .from("profiles")
-      .select("id,display_name,tracking_start_date,tracking_start_goal_minutes")
+      .select("id,display_name,avatar,tracking_start_date,tracking_start_goal_minutes")
       .eq("id", claims.sub)
       .single(),
     supabase.rpc("my_friendships"),

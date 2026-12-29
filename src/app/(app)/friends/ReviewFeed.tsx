@@ -20,8 +20,6 @@ export function ReviewFeed({
 }) {
   return (
     <>
-      <div className="eyebrow">Your reading community</div>
-      <h1 className="heading">Reviews</h1>
       <p className="subtitle">Reviews shared with friends. Private reviews never appear here.</p>
       {reviews.length === 0 ? (
         <div className="card feed-empty">

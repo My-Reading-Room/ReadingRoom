@@ -31,8 +31,6 @@ export function FeedView({
 }) {
   return (
     <>
-      <div className="eyebrow">Your reading community</div>
-      <h1 className="heading">Reading Activity</h1>
       <p className="subtitle">Your reading updates and your friends&apos;, together in one feed.</p>
       <div className="friends-feed-wrap">
         <div className="feed-intro">

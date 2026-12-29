@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef } from "react";
+import { Icon } from "./Icon";
 
 /**
  * Accessible modal on the native <dialog>: focus is trapped, Escape closes,
@@ -33,7 +34,7 @@ export function Modal({
       <div className="modal-head">
         <h2>{title}</h2>
         <button className="btn icon-only" type="button" onClick={onClose} aria-label="Close dialog">
-          ✕
+          <Icon name="remove" />
         </button>
       </div>
       <div className="modal-body">{children}</div>

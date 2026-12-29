@@ -2,6 +2,7 @@
 
 import { useState, useTransition } from "react";
 
+import { Icon } from "@/components/Icon";
 import { deleteSession } from "./actions";
 
 export function DeleteSessionButton({ sessionId }: { sessionId: string }) {
@@ -12,11 +13,11 @@ export function DeleteSessionButton({ sessionId }: { sessionId: string }) {
     return (
       <button
         type="button"
-        className="btn text"
+        className="btn-link danger icon-button"
         aria-label="Delete session"
         onClick={() => setConfirming(true)}
       >
-        ✕
+        <Icon name="remove" />
       </button>
     );
   }
@@ -24,7 +25,7 @@ export function DeleteSessionButton({ sessionId }: { sessionId: string }) {
     <span className="inline">
       <button
         type="button"
-        className="btn sm danger"
+        className="btn-link danger"
         disabled={pending}
         onClick={() =>
           startTransition(async () => {
@@ -35,7 +36,7 @@ export function DeleteSessionButton({ sessionId }: { sessionId: string }) {
       >
         Delete session
       </button>
-      <button type="button" className="btn sm" onClick={() => setConfirming(false)}>
+      <button type="button" className="btn-link" onClick={() => setConfirming(false)}>
         Cancel
       </button>
       {error && (

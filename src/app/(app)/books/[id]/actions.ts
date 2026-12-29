@@ -11,6 +11,7 @@ import type { UserBook } from "@/lib/types";
 import { clientToday } from "@/utils/client-date";
 import { saveBook as saveBookChanges } from "@/utils/supabase/book-writes";
 import { requireUser } from "@/utils/supabase/server";
+import { revalidateShelf } from "@/utils/revalidate-shelf";
 
 export type BookActionState = { error?: string; message?: string };
 
@@ -126,7 +127,8 @@ export async function saveBook(
   );
   if (error) return { error };
   revalidatePath(`/books/${owned.book.id}`);
-  revalidatePath("/library");
+  revalidatePath("/books");
+  revalidateShelf();
   return { message: "Book details saved." };
 }
 
@@ -140,7 +142,8 @@ export async function toggleFavorite(id: string): Promise<BookActionState> {
     .eq("user_id", owned.userId);
   if (error) return { error: "Could not update favorites." };
   revalidatePath(`/books/${owned.book.id}`);
-  revalidatePath("/library");
+  revalidatePath("/books");
+  revalidateShelf();
   return { message: owned.book.favorite ? "Removed from Favorites." : "Added to Favorites." };
 }
 
@@ -163,7 +166,8 @@ export async function startReread(
   );
   if (error) return { error: "Could not start the reread." };
   revalidatePath(`/books/${owned.book.id}`);
-  revalidatePath("/library");
+  revalidatePath("/books");
+  revalidateShelf();
   return { message: "Reread started. Original completion preserved." };
 }
 
@@ -177,8 +181,9 @@ export async function deleteBook(id: string): Promise<BookActionState> {
     .eq("id", owned.book.id)
     .eq("user_id", owned.userId);
   if (error) return { error: "Could not delete the book." };
-  revalidatePath("/library");
-  redirect("/library");
+  revalidatePath("/books");
+  revalidateShelf();
+  redirect("/books");
 }
 
 const passEntries = z
@@ -254,7 +259,8 @@ export async function saveReadHistory(
     return { error: "This book changed in another tab. Reload and try again." };
   if (error || moved == null) return { error: "Could not save reading history." };
   revalidatePath(`/books/${owned.book.id}`);
-  revalidatePath("/library");
+  revalidatePath("/books");
+  revalidateShelf();
   const verb = assignmentOnly ? "checked" : "saved";
   return {
     message: `Reading history ${verb}${moved ? `; ${moved} saved session${moved === 1 ? "" : "s"} moved into the appropriate reread` : ""}.`,

@@ -1,10 +1,13 @@
 import Link from "next/link";
 
+import { Avatar } from "@/components/Avatar";
 import { BookCover } from "@/components/BookCover";
 import { FeedSocialBar } from "@/components/FeedSocialBar";
 import { formatDate } from "@/lib/book-display";
 import { EMPTY_SOCIAL, feedTargetKey, feedTargetOf, type FeedSocial } from "@/lib/feed-social";
 import type { FeedEvent } from "@/lib/friend-feed";
+import { Rating } from "./Rating";
+import { Icon } from "./Icon";
 
 export type FeedBook = {
   id: string;
@@ -13,13 +16,6 @@ export type FeedBook = {
   cover_url: string | null;
 };
 
-const initials = (name: string) =>
-  name
-    .split(/\s+/)
-    .slice(0, 2)
-    .map((s) => s[0])
-    .join("")
-    .toUpperCase();
 const clock = (hhmm?: string | null) =>
   hhmm
     ? new Date(`2000-01-01T${hhmm}:00Z`).toLocaleTimeString("en-US", {
@@ -115,8 +111,8 @@ export function FeedEventList({
             )}
             <article className={`feed-event feed-post kind-${word} ${e.isOwn ? "feed-self" : ""}`}>
               <header className="feed-post-header">
-                <span className="feed-avatar" aria-hidden="true">
-                  {initials(e.readerName)}
+                <span className="feed-avatar">
+                  <Avatar name={e.readerName} avatar={e.readerAvatar} size={40} />
                 </span>
                 <div className="feed-post-byline">
                   <strong>
@@ -154,11 +150,17 @@ export function FeedEventList({
                 )}
               </BookLink>
               <footer className="feed-post-footer">
-                <span className={`feed-kind-pill ${word}`}>{kindName}</span>
+                <span className={`feed-kind-pill ${word}`}>
+                  {e.kind === "finished" && <Icon name="finished" />}
+                  {kindName}
+                </span>
                 {reread && <span className="feed-pass">Reread #{(e.readNumber ?? 1) - 1}</span>}
                 {e.kind === "finished" && Number.isFinite(e.rating) && (
                   <span className="feed-post-rating">
-                    Current rating: <strong>{Number(e.rating).toFixed(2)} ★</strong>
+                    Current rating:{" "}
+                    <strong>
+                      <Rating value={Number(e.rating)} />
+                    </strong>
                   </span>
                 )}
               </footer>

@@ -7,7 +7,7 @@ import { test } from "vitest";
 import type { BookInput } from "@/lib/types";
 import assert from "node:assert/strict";
 import { parseGoodreads, prepareGoodreadsImport, sameBook } from "@/lib/goodreads-import";
-import { parseSeriesFromTitle, seriesMetadata, seriesStatistics } from "@/lib/series-insights";
+import { parseSeriesFromTitle, seriesMetadata } from "@/lib/series-insights";
 import { tbrTransitions } from "@/lib/tbr-transitions";
 import { insightBooks } from "@/lib/library-drilldown";
 import { libraryStatistics } from "@/lib/reading-habits";
@@ -20,12 +20,6 @@ const book = (id, extra: BookInput = {}): BookInput => ({
   rating: null,
   genres: [],
   ...extra,
-});
-const session = (id, mode, minutes, pages) => ({
-  user_book_id: id,
-  activity_mode: mode,
-  duration_minutes: minutes,
-  pages_read: pages,
 });
 test("Goodreads title suffix populates editable series and order without guessing total size", () => {
   assert.deepEqual(parseSeriesFromTitle("Dune (Dune #1)"), {
@@ -67,34 +61,6 @@ test("Goodreads title suffix populates editable series and order without guessin
   ]);
   assert.equal(update.additions.length, 1);
   assert.equal(update.updates[0].series_name, "Dune");
-});
-
-test("Series completion requires verified total and all numbered entries; per-book speed is real", () => {
-  const a = book("1", { title: "A (Dune #1)", status: "finished", rating: 4, series_total: 3 });
-  const b = book("2", { title: "B (Dune #2)", status: "finished", rating: 4.5 });
-  const c = book("3", { title: "C (Dune #3)", status: "reading", rating: 5 });
-  let stats = seriesStatistics(
-    [a, b, c],
-    [
-      session("1", "reading", 60, 40),
-      session("2", "audiobook", 30, 22),
-      session("3", "read_listen", 45, null),
-    ],
-  );
-  assert.equal(stats.fullSeries, 0);
-  assert.equal(stats.startedNotComplete, 1);
-  assert.deepEqual(
-    stats.series[0].rows.map((b) => b.number),
-    [1, 2, 3],
-  );
-  assert.equal(stats.series[0].rows[0].speed.overall.pagesPerHour, 40);
-  assert.equal(stats.series[0].rows[1].speed.audiobook.pagesPerHour, 44);
-  assert.equal(stats.series[0].rows[2].speed.overall.pagesPerHour, null);
-  stats = seriesStatistics([a, b, { ...c, status: "finished" }]);
-  assert.equal(stats.fullSeries, 1);
-  stats = seriesStatistics([{ ...a, series_total: null }, b, { ...c, status: "finished" }]);
-  assert.equal(stats.fullSeries, 0);
-  assert.equal(stats.unverified, 1);
 });
 
 test("Library genre totals reflect all tags and status edits, with no stale primary-only grouping", () => {

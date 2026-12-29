@@ -10,6 +10,7 @@ import { fetchAllRows } from "@/data/fetch-all";
 import { LOG_SESSION_COLUMNS } from "@/data/log";
 import { clientToday } from "@/utils/client-date";
 import { requireUser } from "@/utils/supabase/server";
+import { revalidateShelf } from "@/utils/revalidate-shelf";
 
 const QUEUED_CONFLICT =
   "This book changed after the log was saved offline. Check its progress, then apply the log.";
@@ -55,7 +56,8 @@ function refreshSessionViews(bookId: string) {
   revalidatePath("/log");
   revalidatePath("/log/history");
   revalidatePath(`/books/${bookId}`);
-  revalidatePath("/library");
+  revalidatePath("/books");
+  revalidateShelf();
   revalidatePath("/insights");
 }
 
@@ -206,7 +208,7 @@ export async function saveSession(
     if (error?.code === "22023") return { error: error.message };
     if (error || !saved) return { error: "Could not finish the book. Nothing was saved." };
     refreshSessionViews(book.id);
-    if (review.review) revalidatePath("/friends");
+    if (review.review) revalidatePath("/friends", "layout");
     return {
       message: `Finished ${book.title} on ${finish.date}! Reading session${review.review ? " and review" : ""} saved.`,
     };

@@ -3,9 +3,11 @@ import Link from "next/link";
 
 import { LogoutButton } from "@/components/LogoutButton";
 import { getSettingsData } from "@/data/settings";
+import { getShelfPrefs } from "@/data/shelf";
 import { IDLE_DAYS } from "@/lib/session-policy";
 import { profileTrackingStart } from "@/lib/tracking-start";
 import { localToday } from "@/utils/local-today";
+import { Icon } from "@/components/Icon";
 
 import {
   FriendCodeForms,
@@ -14,15 +16,15 @@ import {
   ProfileForm,
   SignOutEverywhereButton,
   TrackingForm,
+  AvatarPicker,
 } from "./SettingsForms";
+import { ShelfStyleForm } from "./ShelfStyleForm";
 
 export const metadata: Metadata = { title: "Settings" };
 
 export default async function SettingsPage() {
-  const [{ me, email, profile, friendships, friendshipsError }, today] = await Promise.all([
-    getSettingsData(),
-    localToday(),
-  ]);
+  const [{ me, email, profile, friendships, friendshipsError }, today, shelfPrefs] =
+    await Promise.all([getSettingsData(), localToday(), getShelfPrefs()]);
   return (
     <>
       <div className="eyebrow">Personalization &amp; friends</div>
@@ -31,6 +33,22 @@ export default async function SettingsPage() {
         Your library is private. Only friends who accepted a request can see it, and only to read.
         New here? <Link href="/welcome">Open the getting-started checklist</Link>.
       </p>
+
+      <section className="settings-animal" aria-labelledby="settings-animal-title">
+        <h2 id="settings-animal-title" className="section-title">
+          Your animal
+        </h2>
+        <p className="section-sub">Friends and group members see it beside your name.</p>
+        <AvatarPicker name={profile.display_name} current={profile.avatar ?? null} />
+      </section>
+
+      <section className="settings-animal" id="shelf" aria-labelledby="settings-shelf-title">
+        <h2 id="settings-shelf-title" className="section-title">
+          Your shelf
+        </h2>
+        <p className="section-sub">How the shelf at the top of every page looks.</p>
+        <ShelfStyleForm prefs={shelfPrefs} />
+      </section>
 
       <div className="grid2">
         <section className="card">
@@ -60,7 +78,7 @@ export default async function SettingsPage() {
             lose access within an hour.
           </p>
         </section>
-        <section className="card">
+        <section className="card" id="friends">
           <h2 className="section-title">Add a friend</h2>
           <p className="section-sub">
             Each person signs up for their own account. Friends see each other&apos;s full profile,
@@ -97,14 +115,14 @@ export default async function SettingsPage() {
           <h2 className="section-title">Import and backup</h2>
           <p className="section-sub">Your own reading records are yours to export.</p>
           <div className="toolbar form-footer">
-            <Link className="btn" href="/library/import">
-              ⇧ Import Goodreads CSV
+            <Link className="btn" href="/books/add?section=import">
+              <Icon name="import" /> Import Goodreads CSV
             </Link>
             <a className="btn" href="/api/export?format=json" download>
-              ⇩ Export my data (JSON)
+              <Icon name="export" /> Export my data (JSON)
             </a>
             <a className="btn" href="/api/export?format=csv" download>
-              ⇩ Export books (CSV)
+              <Icon name="export" /> Export books (CSV)
             </a>
           </div>
           <p className="tiny">

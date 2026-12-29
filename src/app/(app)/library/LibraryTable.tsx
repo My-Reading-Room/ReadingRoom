@@ -2,8 +2,10 @@
 
 import { useRouter } from "next/navigation";
 
-import { formatDate, formatRating, statusText } from "@/lib/book-display";
+import { formatDate, statusText } from "@/lib/book-display";
 import type { LibraryBook } from "@/data/library";
+import { Icon } from "@/components/Icon";
+import { Rating } from "@/components/Rating";
 
 const COLUMNS: [key: string, label: string, cell: (b: LibraryBook) => React.ReactNode][] = [
   [
@@ -12,14 +14,20 @@ const COLUMNS: [key: string, label: string, cell: (b: LibraryBook) => React.Reac
     (b) => (
       <>
         <strong>{b.title}</strong>
-        {b.favorite && <span className="heart"> ♥</span>}
+        {b.favorite && (
+          <span className="heart">
+            {" "}
+            <Icon name="heart" className="tinted" />
+            <span className="sr-only">Favorite</span>
+          </span>
+        )}
       </>
     ),
   ],
   ["author", "Author", (b) => b.author || "—"],
   ["genre", "Assigned genres", (b) => b.genres.join(", ") || "Uncategorized"],
   ["status", "Shelf", (b) => statusText(b.status)],
-  ["rating", "Rating", (b) => formatRating(b.rating) ?? "—"],
+  ["rating", "Rating", (b) => (b.rating == null ? "—" : <Rating value={Number(b.rating)} />)],
   ["page_count", "Pages", (b) => b.page_count ?? "—"],
   ["isbn", "ISBN", (b) => b.isbn || "—"],
   ["asin", "ASIN", (b) => b.asin || "—"],

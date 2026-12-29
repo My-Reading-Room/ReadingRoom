@@ -75,7 +75,7 @@ function ShelfRow({ shelf }: { shelf: ReaderShelf }) {
       ) : (
         <div className="toolbar space">
           <div>
-            <Link href={`/library?list=${shelf.id}`}>
+            <Link href={`/books?list=${shelf.id}`}>
               <strong>{shelf.name}</strong>
             </Link>{" "}
             <span className="tiny">

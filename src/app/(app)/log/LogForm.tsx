@@ -8,7 +8,8 @@ import { useActionForm } from "@/hooks/useActionForm";
 import { useOfflineReadingQueue } from "@/hooks/useOfflineReadingQueue";
 import { useReadingClock } from "@/hooks/useReadingClock";
 import { START_SOURCE_LABELS, useSessionLogForm } from "@/hooks/useSessionLogForm";
-import { ACTIVITY_LABELS, statusText } from "@/lib/book-display";
+import { BookCover } from "@/components/BookCover";
+import { formatDate, statusText } from "@/lib/book-display";
 import { REVIEW_MAX, REVIEW_VISIBILITY_LABELS } from "@/lib/book-review";
 import { sessionBookChoices } from "@/lib/session-book-picker";
 import { suggestedCompletedStart } from "@/lib/session-completion-time";
@@ -96,14 +97,60 @@ export function LogForm({ userId, books, selected, bookSessions, date, today, ed
 
   const audio = values.mode !== "reading";
   const pagesWord = values.mode === "audiobook" ? "page-equivalents" : "pages";
+  const [more, setMore] = useState(Boolean(editing) || date !== today);
+  // The design's three choices; Both is the existing Read + Listen mode.
+  const MODES = [
+    ["reading", "Reading"],
+    ["audiobook", "Audiobook"],
+    ["read_listen", "Both"],
+  ] as const;
+  const METHODS: [string, string][] = [
+    ["pages", "By page"],
+    ["percent", "By percent"],
+    ["time_only", "Time only"],
+    // Audio position is a fourth choice only when listening (guide: logging checklist).
+    ...(audio ? [["audio_position", "Audio position"] as [string, string]] : []),
+  ];
+  const readingNow = books.filter((b) => b.status === "reading").slice(0, 4);
+  const passLabel = form.pass === 1 ? "first read" : `reread ${form.pass - 1}`;
+  const moreSummary = `${date === today ? "Today" : formatDate(editing ? values.date : date)}${
+    startTime ? ` at ${clockTime(startTime)}` : ""
+  }, ${passLabel}`;
+
+  // One plain sentence about what this entry will record.
+  let result: { text: string; bad?: boolean } | null = null;
+  if (selected && values.method === "pages" && form.pagePreview) {
+    result = form.pagePreview.error
+      ? { text: form.pagePreview.error, bad: true }
+      : {
+          text: `${form.pagePreview.pages} ${pagesWord}, from ${form.startPage} to ${values.endingPage}`,
+        };
+  } else if (selected && values.method === "percent") {
+    result =
+      form.estimate == null
+        ? {
+            text: selected.page_count
+              ? "Enter both percentages to estimate pages."
+              : "Add the edition's page count to estimate pages.",
+          }
+        : { text: `About ${form.estimate} pages, estimated from the percentage` };
+  } else if (selected && values.method === "time_only") {
+    result = {
+      text: `Minutes only. Your page stays at ${selected.current_page ?? 0}.`,
+    };
+  } else if (selected && values.method === "audio_position") {
+    result = { text: "Audiobook position only; no page estimate." };
+  }
 
   return (
-    <section className="card">
-      <h2 className="section-title">{editing ? "Edit reading session" : "New reading session"}</h2>
+    <section
+      className="log-card"
+      aria-label={editing ? "Edit this session" : "New reading session"}
+    >
       {books.length === 0 ? (
         <div className="notice warn">
           Add a book to your library before logging reading.{" "}
-          <Link href="/library/add?from=log">+ Add a book</Link>
+          <Link href="/books/add?from=log">Add a book</Link>
         </div>
       ) : (
         <form onSubmit={save.onSubmit} className="log-form">
@@ -116,170 +163,101 @@ export function LogForm({ userId, books, selected, bookSessions, date, today, ed
             <input key={k} type="hidden" name={k} value={v} />
           ))}
 
-          <div className="formgrid">
-            <div className="formfield">
-              <label htmlFor="log-book">Book</label>
-              {scope === "all" && (
-                <input
-                  className="input log-book-search"
-                  type="search"
-                  value={query}
-                  onChange={(e) => setQuery(e.target.value)}
-                  placeholder="Search all books by title or author…"
-                  aria-label="Search books to log"
-                />
-              )}
+          <fieldset className="log-books">
+            <legend className="sr-only">Book</legend>
+            {editing ? (
+              selected && <BookChoice book={selected} on />
+            ) : (
+              <>
+                {readingNow.map((b) => (
+                  <BookChoice
+                    key={b.id}
+                    book={b}
+                    on={selected?.id === b.id}
+                    onPick={() => navigate({ book: b.id, updated: "" })}
+                  />
+                ))}
+                {selected && !readingNow.some((b) => b.id === selected.id) && (
+                  <BookChoice book={selected} on />
+                )}
+              </>
+            )}
+          </fieldset>
+          {!editing && (
+            <div className="log-book-tools">
+              <button
+                type="button"
+                className="btn-link"
+                aria-expanded={scope === "all"}
+                onClick={() => setScope(scope === "all" ? "reading" : "all")}
+              >
+                {scope === "all" ? "Only books I am reading" : "A different book"}
+              </button>
+              <Link className="btn-link" href="/books/add?from=log">
+                Add a new book
+              </Link>
+            </div>
+          )}
+          {scope === "all" && !editing && (
+            <div className="formfield log-book-search">
+              <label htmlFor="log-book-query">Find a book in your library</label>
+              <input
+                id="log-book-query"
+                className="input"
+                type="search"
+                value={query}
+                onChange={(e) => setQuery(e.target.value)}
+                placeholder="Title or author"
+              />
+              <label htmlFor="log-book" className="sr-only">
+                Book
+              </label>
               <select
                 id="log-book"
                 className="select"
-                disabled={Boolean(editing)}
                 value={selected?.id ?? ""}
                 onChange={(e) => navigate({ book: e.target.value, updated: "" })}
               >
                 {!selected && <option value="">Choose a book…</option>}
                 {choices.map((b) => (
                   <option key={b.id} value={b.id}>
-                    {b.title}
-                    {scope === "all" ? ` · ${statusText(b.status)}` : ""}
+                    {b.title} · {statusText(b.status)}
                   </option>
                 ))}
               </select>
-              <div className="log-book-tools">
-                <button
-                  type="button"
-                  className="btn sm"
-                  onClick={() => setScope(scope === "all" ? "reading" : "all")}
-                >
-                  {scope === "all" ? "Back to currently reading" : "Choose another book"}
-                </button>
-                <Link className="btn sm" href="/library/add?from=log">
-                  + Add a new book
-                </Link>
-              </div>
-              <p className="tiny">
-                {scope === "all"
-                  ? "Searching your full library. Select a past book to backdate a session. Logging a TBR book moves it to Currently Reading."
-                  : `Showing ${choices.length} currently reading book${choices.length === 1 ? "" : "s"}.`}
+              <p className="log-help">
+                Pick a past book to backdate a session. Logging a want-to-read book moves it to
+                Reading.
               </p>
             </div>
-            <div className="formfield">
-              <label htmlFor="log-date">Date</label>
-              <input
-                type="date"
-                className="input"
-                id="log-date"
-                value={editing ? values.date : date}
-                max={today}
-                onChange={(e) =>
-                  e.target.value &&
-                  (editing
-                    ? set("date", e.target.value)
-                    : navigate({ date: e.target.value, updated: "" }))
-                }
-              />
-            </div>
-          </div>
+          )}
 
           {selected && (
             <>
-              <div className="formfield log-pass">
-                <label htmlFor="log-pass">Reading pass</label>
-                <select
-                  id="log-pass"
-                  className="select"
-                  value={values.pass}
-                  onChange={(e) => set("pass", e.target.value)}
-                >
-                  <option value="auto">Automatically choose: read #{form.pass}</option>
-                  {form.passes.map((p) => (
-                    <option key={p.number} value={p.number}>
-                      {p.number === 1 ? "Original read" : `Reread #${p.number - 1}`} ·{" "}
-                      {statusText(p.status)}
-                    </option>
-                  ))}
-                </select>
-              </div>
-
-              <div className="formfield log-mode">
-                <label htmlFor="log-mode">Activity label</label>
-                <select
-                  id="log-mode"
-                  className="select"
-                  value={values.mode}
-                  onChange={(e) => {
-                    set("mode", e.target.value);
-                    if (e.target.value === "reading" && values.method === "audio_position")
-                      set("method", "pages");
-                  }}
-                >
-                  {Object.entries(ACTIVITY_LABELS).map(([id, label]) => (
-                    <option key={id} value={id}>
-                      {label}
-                    </option>
-                  ))}
-                </select>
-              </div>
-
-              <div className="log-methods">
-                {(
-                  [
-                    [
-                      "pages",
-                      "Time + Ending Page",
-                      audio
-                        ? "Enter the print-equivalent page reached"
-                        : "Enter the page you stopped on",
-                    ],
-                    [
-                      "percent",
-                      "Time + Percentage",
-                      "From an e-reader's % progress; pages are estimated",
-                    ],
-                    ["time_only", "Time only", "Track minutes without pages"],
-                    ...(audio
-                      ? [["audio_position", "Time + Audio Position", "Track audiobook timestamps"]]
-                      : []),
-                  ] as [string, string, string][]
-                ).map(([id, label, desc]) => (
+              <div className="log-toggle" role="group" aria-label="How you read">
+                {MODES.map(([id, label]) => (
                   <button
                     key={id}
                     type="button"
-                    className={`method ${values.method === id ? "active" : ""}`}
-                    aria-pressed={values.method === id}
-                    onClick={() => set("method", id)}
+                    aria-pressed={values.mode === id}
+                    onClick={() => {
+                      set("mode", id);
+                      if (id === "reading" && values.method === "audio_position")
+                        set("method", "pages");
+                    }}
                   >
                     {label}
-                    <div className="desc">{desc}</div>
                   </button>
                 ))}
               </div>
 
-              <div className="formfield">
-                <label htmlFor="log-start-time">Local session start time (editable)</label>
-                <input
-                  type="time"
-                  className="input log-time"
-                  id="log-start-time"
-                  value={startTime}
-                  onChange={(e) => {
-                    setTimeTouched(true);
-                    set("startTime", e.target.value);
-                  }}
-                />
-                <p className="tiny">
-                  {date === today
-                    ? "Suggested from your device's clock. Correct it if your reading began earlier."
-                    : "Backdated log: enter the actual start time if known; older times are never guessed."}{" "}
-                  Leave blank if unknown.
-                </p>
-              </div>
-
-              <div className="formgrid">
+              <div className="log-fields">
                 <div className="formfield">
-                  <label htmlFor="log-minutes">Session time (minutes)</label>
+                  <label htmlFor="log-minutes">Minutes</label>
                   <input
                     className="input"
                     type="number"
+                    inputMode="numeric"
                     min={1}
                     max={1440}
                     step={1}
@@ -287,18 +265,25 @@ export function LogForm({ userId, books, selected, bookSessions, date, today, ed
                     value={values.minutes}
                     onChange={(e) => set("minutes", e.target.value)}
                   />
+                  {clock.hasTime && (
+                    <button
+                      type="button"
+                      className="btn-link log-use-clock"
+                      onClick={() => set("minutes", String(clock.stopAndUse() || ""))}
+                    >
+                      Use the stopwatch: {clock.display}
+                    </button>
+                  )}
                 </div>
-
                 {values.method === "pages" && (
                   <div className="formfield">
                     <label htmlFor="log-ending-page">
-                      {values.mode === "audiobook"
-                        ? "Print-edition equivalent page left off on"
-                        : "Page left off on"}
+                      {values.mode === "audiobook" ? "Print page you reached" : "Stopped on page"}
                     </label>
                     <input
                       className="input"
                       type="number"
+                      inputMode="numeric"
                       min={1}
                       step={1}
                       id="log-ending-page"
@@ -307,258 +292,292 @@ export function LogForm({ userId, books, selected, bookSessions, date, today, ed
                       placeholder={`e.g. ${Number(form.startPage ?? 0) + 25}`}
                       onChange={(e) => set("endingPage", e.target.value)}
                     />
-                    <p className="page-progress-source">
-                      Starting from{" "}
-                      <strong>
-                        {form.startPage == null ? "unknown" : `page ${form.startPage}`}
-                      </strong>{" "}
-                      · {START_SOURCE_LABELS[form.startSource]}
-                      {selected.page_count ? ` · ${selected.page_count} total pages` : ""}
-                    </p>
-                    {form.pagePreview && (
-                      <p
-                        className={`page-progress-result ${form.pagePreview.error ? "invalid" : ""}`}
-                        role="status"
-                      >
-                        {form.pagePreview.error ??
-                          `${form.pagePreview.pages} ${pagesWord} progressed (${form.startPage} → ${values.endingPage})`}
-                      </p>
-                    )}
-                    {(startOverride || form.context?.startPage == null) && (
-                      <>
-                        <label htmlFor="log-starting-page">Starting page before this session</label>
-                        <input
-                          className="input"
-                          type="number"
-                          min={0}
-                          step={1}
-                          id="log-starting-page"
-                          value={values.startingPage}
-                          placeholder="Required for older sessions"
-                          onChange={(e) => set("startingPage", e.target.value)}
-                        />
-                      </>
-                    )}
-                    {form.context?.startPage != null && (
-                      <button
-                        type="button"
-                        className="btn text"
-                        onClick={() => setStartOverride((o) => !o)}
-                      >
-                        {startOverride ? "Hide starting-page editor" : "Correct starting page"}
-                      </button>
-                    )}
-                    {form.context?.hasLaterSessions && (
-                      <p className="help">
-                        Backdated entry: later session totals are not recalculated.{" "}
-                        {form.context.laterSessionHasUnknownStart
-                          ? "The next older-format log has no saved starting page; check for overlap."
-                          : "Ending page cannot go beyond the next logged starting page."}
-                      </p>
-                    )}
                   </div>
                 )}
-                {values.method === "time_only" && (
-                  <div className="formfield">
-                    <label>Progress</label>
-                    <div className="input readout">Minutes only · pages not tracked</div>
-                  </div>
+                {values.method === "percent" && (
+                  <>
+                    <div className="formfield">
+                      <label htmlFor="log-start-percent">Started at percent</label>
+                      <input
+                        className="input"
+                        id="log-start-percent"
+                        inputMode="decimal"
+                        value={values.startingPercent}
+                        placeholder={
+                          form.previousPercent == null ? "e.g. 12.5" : String(form.previousPercent)
+                        }
+                        onChange={(e) => set("startingPercent", e.target.value)}
+                      />
+                    </div>
+                    <div className="formfield">
+                      <label htmlFor="log-end-percent">Stopped at percent</label>
+                      <input
+                        className="input"
+                        id="log-end-percent"
+                        inputMode="decimal"
+                        value={values.endingPercent}
+                        onChange={(e) => set("endingPercent", e.target.value)}
+                      />
+                    </div>
+                  </>
                 )}
                 {values.method === "audio_position" && (
-                  <div className="formfield">
-                    <label>Audiobook progress</label>
-                    <div className="input readout">Elapsed position · no page estimate</div>
-                  </div>
+                  <>
+                    <div className="formfield">
+                      <label htmlFor="log-audio-start">Started at minute</label>
+                      <input
+                        className="input"
+                        id="log-audio-start"
+                        type="number"
+                        min={0}
+                        step={1}
+                        value={values.audioStart}
+                        onChange={(e) => set("audioStart", e.target.value)}
+                      />
+                    </div>
+                    <div className="formfield">
+                      <label htmlFor="log-audio-end">Stopped at minute</label>
+                      <input
+                        className="input"
+                        id="log-audio-end"
+                        type="number"
+                        min={1}
+                        step={1}
+                        value={values.audioEnd}
+                        onChange={(e) => set("audioEnd", e.target.value)}
+                      />
+                    </div>
+                  </>
                 )}
               </div>
 
-              {values.method === "audio_position" && (
-                <div className="formgrid">
-                  <div className="formfield">
-                    <label htmlFor="log-audio-start">Audiobook start position (minutes)</label>
-                    <input
-                      className="input"
-                      id="log-audio-start"
-                      type="number"
-                      min={0}
-                      step={1}
-                      value={values.audioStart}
-                      onChange={(e) => set("audioStart", e.target.value)}
-                    />
-                  </div>
-                  <div className="formfield">
-                    <label htmlFor="log-audio-end">End position (minutes)</label>
-                    <input
-                      className="input"
-                      id="log-audio-end"
-                      type="number"
-                      min={1}
-                      step={1}
-                      value={values.audioEnd}
-                      onChange={(e) => set("audioEnd", e.target.value)}
-                    />
-                  </div>
-                </div>
+              {result && (
+                <p className={result.bad ? "log-result is-bad" : "log-result"} role="status">
+                  {result.text}
+                </p>
               )}
-
               {values.method === "percent" && (
-                <div className="formgrid">
-                  <div className="formfield">
-                    <label htmlFor="log-start-percent">Starting %</label>
-                    <input
-                      className="input"
-                      id="log-start-percent"
-                      inputMode="decimal"
-                      value={values.startingPercent}
-                      placeholder={
-                        form.previousPercent == null ? "e.g. 12.5" : String(form.previousPercent)
-                      }
-                      onChange={(e) => set("startingPercent", e.target.value)}
-                    />
-                    <p className="tiny">
-                      {form.previousPercent == null
-                        ? "No earlier percentage log for this edition and reading pass."
-                        : `Continues from your last log at ${form.previousPercent}%.`}
+                <p className="log-help">
+                  {form.previousPercent == null
+                    ? "No earlier percentage for this edition and reading."
+                    : `Continues from your last log at ${form.previousPercent}%.`}{" "}
+                  Estimated pages are kept apart from pages you count.
+                </p>
+              )}
+              {values.method === "pages" && (
+                <div className="log-start">
+                  <p className="log-help">
+                    Starting from{" "}
+                    <strong>
+                      {form.startPage == null ? "an unknown page" : `page ${form.startPage}`}
+                    </strong>{" "}
+                    · {START_SOURCE_LABELS[form.startSource]}
+                    {selected.page_count ? ` · ${selected.page_count} pages in all` : ""}
+                  </p>
+                  {form.context?.startPage != null && (
+                    <button
+                      type="button"
+                      className="btn-link"
+                      aria-expanded={startOverride}
+                      onClick={() => setStartOverride((o) => !o)}
+                    >
+                      {startOverride ? "Keep the starting page" : "Correct the starting page"}
+                    </button>
+                  )}
+                  {(startOverride || form.context?.startPage == null) && (
+                    <div className="formfield">
+                      <label htmlFor="log-starting-page">Page before this session</label>
+                      <input
+                        className="input"
+                        type="number"
+                        min={0}
+                        step={1}
+                        id="log-starting-page"
+                        value={values.startingPage}
+                        placeholder="Needed for older sessions"
+                        onChange={(e) => set("startingPage", e.target.value)}
+                      />
+                    </div>
+                  )}
+                  {form.context?.hasLaterSessions && (
+                    <p className="log-help">
+                      Backdated entry: later sessions are not recalculated.{" "}
+                      {form.context.laterSessionHasUnknownStart
+                        ? "The next older log has no saved starting page; check for overlap."
+                        : "The page cannot go past where the next session starts."}
                     </p>
-                  </div>
-                  <div className="formfield">
-                    <label htmlFor="log-end-percent">Ending %</label>
-                    <input
-                      className="input"
-                      id="log-end-percent"
-                      inputMode="decimal"
-                      value={values.endingPercent}
-                      onChange={(e) => set("endingPercent", e.target.value)}
-                    />
-                    <p className="page-progress-result" role="status">
-                      {form.estimate == null
-                        ? selected.page_count
-                          ? "Enter both percentages to estimate pages."
-                          : "Add the edition's page count to estimate pages."
-                        : `~${form.estimate} estimated pages (kept apart from measured pages)`}
-                    </p>
-                  </div>
+                  )}
                 </div>
               )}
 
-              <div className="formfield">
-                <label htmlFor="log-notes">Private notes (optional)</label>
-                <textarea
-                  id="log-notes"
-                  className="textarea"
-                  maxLength={2000}
-                  rows={2}
-                  value={values.notes ?? ""}
-                  onChange={(e) => set("notes", e.target.value)}
-                />
-                <p className="tiny">
-                  Only you can see session notes, even if friends see the session.
-                </p>
+              <div className="log-toggle" role="group" aria-label="Track progress">
+                {METHODS.map(([id, label]) => (
+                  <button
+                    key={id}
+                    type="button"
+                    aria-pressed={values.method === id}
+                    onClick={() => set("method", id)}
+                  >
+                    {label}
+                  </button>
+                ))}
               </div>
 
-              <div className="timer reading-clock">
-                <div className="clock-top">
-                  <div>
-                    <strong>Optional reading stopwatch</strong>
-                    <div className="tiny">
-                      Start and pause while reading, or enter minutes above.
-                    </div>
-                  </div>
-                  <span className="status-pill">
-                    {clock.running ? "Running" : clock.hasTime ? "Paused" : "Ready"}
+              <div className="log-more">
+                <button
+                  type="button"
+                  className="log-more-toggle"
+                  aria-expanded={more}
+                  aria-controls="log-more-fields"
+                  onClick={() => setMore((m) => !m)}
+                >
+                  <span>
+                    <strong>{moreSummary}</strong>
+                    <span>Date, start time, reading pass, notes</span>
                   </span>
+                  <span className="log-more-label">{more ? "Hide" : "Edit"}</span>
+                </button>
+                <div id="log-more-fields" className="log-more-fields" hidden={!more}>
+                  <div className="formfield">
+                    <label htmlFor="log-date">Date</label>
+                    <input
+                      type="date"
+                      className="input"
+                      id="log-date"
+                      value={editing ? values.date : date}
+                      max={today}
+                      onChange={(e) =>
+                        e.target.value &&
+                        (editing
+                          ? set("date", e.target.value)
+                          : navigate({ date: e.target.value, updated: "" }))
+                      }
+                    />
+                  </div>
+                  <div className="formfield">
+                    <label htmlFor="log-start-time">Started at</label>
+                    <input
+                      type="time"
+                      className="input"
+                      id="log-start-time"
+                      value={startTime}
+                      onChange={(e) => {
+                        setTimeTouched(true);
+                        set("startTime", e.target.value);
+                      }}
+                    />
+                    <p className="log-help">
+                      {date === today
+                        ? "Suggested from your device's clock."
+                        : "Older times are never guessed."}{" "}
+                      Leave it empty if you do not know.
+                    </p>
+                  </div>
+                  <div className="formfield">
+                    <label htmlFor="log-pass">Reading pass</label>
+                    <select
+                      id="log-pass"
+                      className="select"
+                      value={values.pass}
+                      onChange={(e) => set("pass", e.target.value)}
+                    >
+                      <option value="auto">Choose for me: {passLabel}</option>
+                      {form.passes.map((p) => (
+                        <option key={p.number} value={p.number}>
+                          {p.number === 1 ? "Original read" : `Reread ${p.number - 1}`} ·{" "}
+                          {statusText(p.status)}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                  <div className="formfield">
+                    <label htmlFor="log-notes">Notes, only visible to you</label>
+                    <textarea
+                      id="log-notes"
+                      className="textarea"
+                      maxLength={2000}
+                      rows={2}
+                      value={values.notes ?? ""}
+                      onChange={(e) => set("notes", e.target.value)}
+                    />
+                  </div>
                 </div>
-                <strong className="clock-face" role="timer" aria-label="Elapsed reading time">
-                  {clock.display}
-                </strong>
-                <div className="clock-actions">
-                  <button type="button" className="btn sm primary" onClick={clock.toggle}>
-                    {clock.running ? "Pause" : clock.hasTime ? "Resume" : "Start"}
-                  </button>
-                  <button
-                    type="button"
-                    className="btn sm"
-                    disabled={!clock.hasTime}
-                    onClick={() => set("minutes", String(clock.stopAndUse() || ""))}
-                  >
-                    Stop &amp; use time
-                  </button>
-                  <button type="button" className="btn sm" onClick={clock.reset}>
-                    Reset
-                  </button>
-                </div>
-                <p className="tiny">
-                  Elapsed time comes from timestamps, not background ticks. The stopwatch is stored
-                  on this device and cleared when you log out.
-                </p>
               </div>
+              {!editing && (
+                <Link className="btn-link" href={`/log/timer?book=${selected.id}`}>
+                  Time it with the stopwatch
+                </Link>
+              )}
             </>
           )}
 
           {selected && canFinish && (
-            <div className="formfield finish-book">
-              <label className="inline" htmlFor="log-finish-book">
+            <div className="log-finish">
+              <label className="log-check" htmlFor="log-finish-book">
                 <input
                   type="checkbox"
                   id="log-finish-book"
                   checked={finishBook}
                   onChange={(e) => setFinishBook(e.target.checked)}
-                />{" "}
-                <strong>I finished this book with this session</strong>
+                />
+                I finished this book
               </label>
               {finishBook && (
-                <>
-                  <p className="tiny">
-                    Saves the session and marks this read-through finished together. The finish time
-                    is the session&apos;s start plus its minutes; without a start time, only the
-                    date is kept.
+                <div className="log-finish-fields">
+                  <p className="log-help">
+                    Saves the session and marks this reading finished together.
                   </p>
-                  <label htmlFor="log-finish-rating">My rating (optional)</label>
-                  <select
-                    id="log-finish-rating"
-                    name="finishRating"
-                    className="select"
-                    defaultValue=""
-                  >
-                    <option value="">
-                      {selected.rating ? `Keep ${selected.rating} ★` : "No rating"}
-                    </option>
-                    {Array.from({ length: 20 }, (_, i) => (20 - i) / 4).map((r) => (
-                      <option key={r} value={r}>
-                        {r} ★
+                  <div className="formfield">
+                    <label htmlFor="log-finish-rating">Your rating (optional)</label>
+                    <select
+                      id="log-finish-rating"
+                      name="finishRating"
+                      className="select"
+                      defaultValue=""
+                    >
+                      <option value="">
+                        {selected.rating ? `Keep ${selected.rating} of 5` : "No rating"}
                       </option>
-                    ))}
-                  </select>
-                  <label htmlFor="log-finish-review">Review (optional)</label>
-                  <textarea
-                    id="log-finish-review"
-                    name="finishReview"
-                    className="textarea"
-                    rows={4}
-                    maxLength={REVIEW_MAX}
-                    placeholder="What did you think? Leave blank to finish without one."
-                  />
-                  <label htmlFor="log-finish-visibility">Who can see the review</label>
-                  <select
-                    id="log-finish-visibility"
-                    name="finishVisibility"
-                    className="select"
-                    defaultValue="private"
-                  >
-                    {Object.entries(REVIEW_VISIBILITY_LABELS).map(([id, label]) => (
-                      <option key={id} value={id}>
-                        {label}
-                      </option>
-                    ))}
-                  </select>
-                  <label className="inline">
-                    <input type="checkbox" name="finishSpoiler" /> Contains spoilers
+                      {Array.from({ length: 20 }, (_, i) => (20 - i) / 4).map((r) => (
+                        <option key={r} value={r}>
+                          {r} of 5
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                  <div className="formfield">
+                    <label htmlFor="log-finish-review">Review (optional)</label>
+                    <textarea
+                      id="log-finish-review"
+                      name="finishReview"
+                      className="textarea"
+                      rows={4}
+                      maxLength={REVIEW_MAX}
+                      placeholder="What did you think? Leave it empty to finish without one."
+                    />
+                  </div>
+                  <div className="formfield">
+                    <label htmlFor="log-finish-visibility">Who can see the review</label>
+                    <select
+                      id="log-finish-visibility"
+                      name="finishVisibility"
+                      className="select"
+                      defaultValue="private"
+                    >
+                      {Object.entries(REVIEW_VISIBILITY_LABELS).map(([id, label]) => (
+                        <option key={id} value={id}>
+                          {label}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                  <label className="log-check">
+                    <input type="checkbox" name="finishSpoiler" /> It gives away the story
                   </label>
-                  <p className="tiny">
-                    A review here replaces any review you&apos;ve already written for this book.
-                    Your rating shows with it.
+                  <p className="log-help">
+                    A review here replaces any review you already wrote for this book.
                   </p>
-                </>
+                </div>
               )}
             </div>
           )}
@@ -573,17 +592,17 @@ export function LogForm({ userId, books, selected, bookSessions, date, today, ed
               {save.state.message}
             </div>
           )}
-          <button className="btn primary block" type="submit" disabled={!selected || save.pending}>
+          <button className="btn-paint log-save" type="submit" disabled={!selected || save.pending}>
             {save.pending
               ? "Saving…"
               : editing
                 ? "Save changes"
                 : finishBook && canFinish
-                  ? "Save session & finish book"
-                  : "+ Save reading session"}
+                  ? "Save and finish book"
+                  : "Save session"}
           </button>
           {editing && (
-            <button type="button" className="btn block" onClick={() => navigate({ edit: "" })}>
+            <button type="button" className="btn-link" onClick={() => navigate({ edit: "" })}>
               Cancel editing
             </button>
           )}
@@ -595,5 +614,33 @@ export function LogForm({ userId, books, selected, bookSessions, date, today, ed
         titles={new Map(books.map((b) => [b.id, b.title]))}
       />
     </section>
+  );
+}
+
+/** "20:40" → "8:40 pm". */
+function clockTime(hhmm: string): string {
+  const [h, m] = hhmm.split(":").map(Number);
+  if (!Number.isFinite(h) || !Number.isFinite(m)) return hhmm;
+  return `${((h + 11) % 12) + 1}:${String(m).padStart(2, "0")} ${h < 12 ? "am" : "pm"}`;
+}
+
+/** A book as a cover button with its page; pressed when it is the one being logged. */
+function BookChoice({ book, on, onPick }: { book: LogBook; on: boolean; onPick?: () => void }) {
+  return (
+    <button
+      type="button"
+      className="log-book"
+      aria-pressed={on}
+      disabled={!onPick}
+      onClick={onPick}
+    >
+      <span className="log-book-cover">
+        <BookCover title={book.title} author={book.author} coverUrl={book.cover_url} />
+      </span>
+      <span className="log-book-text">
+        <span className="log-book-title">{book.title}</span>
+        <span className="log-book-page">Page {book.current_page ?? 0}</span>
+      </span>
+    </button>
   );
 }
