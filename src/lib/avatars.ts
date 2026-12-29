@@ -18,6 +18,13 @@ export const AVATARS = [
   "bodie",
   "shark",
   "dinosaur",
+  "raccoon",
+  "giraffe",
+  "elephant",
+  "rhino",
+  "bull",
+  "panda",
+  "eagle",
 ] as const;
 export type AvatarId = (typeof AVATARS)[number];
 
