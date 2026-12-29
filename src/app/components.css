@@ -2755,42 +2755,6 @@ dialog.modal::backdrop {
   font-size: 11px;
   font-weight: 850;
 }
-.replay-book-cover {
-  width: 100%;
-  max-width: 124px;
-  aspect-ratio: 2/3;
-  position: relative;
-  border-radius: 4px 7px 7px 4px;
-  background: linear-gradient(140deg, #4d6e68, #243a4a);
-  box-shadow:
-    inset 6px 0 7px #0003,
-    0 7px 12px #1025266b;
-  overflow: hidden;
-  display: grid;
-  place-items: center;
-  text-align: center;
-  padding: 12px;
-}
-.replay-book:nth-child(2) .replay-book-cover {
-  background: linear-gradient(140deg, #98664a, #543c42);
-}
-.replay-book:nth-child(3) .replay-book-cover {
-  background: linear-gradient(140deg, #71608d, #394d66);
-}
-.replay-book-cover span {
-  font:
-    600 14px/1.2 Georgia,
-    serif;
-  color: #fff4d6;
-  overflow-wrap: anywhere;
-}
-.replay-book-cover img {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-}
 .replay-book > strong {
   font-size: 12px;
   line-height: 1.3;
@@ -3140,10 +3104,6 @@ dialog.modal::backdrop {
   .replay-book-grid {
     gap: 9px;
   }
-  .replay-book-cover {
-    width: 100%;
-    max-width: 115px;
-  }
   .replay-spark {
     gap: 4px;
   }
@@ -3176,9 +3136,6 @@ dialog.modal::backdrop {
   }
   .replay-hero-number {
     font-size: 76px;
-  }
-  .replay-book-cover span {
-    font-size: 11px;
   }
   .replay-mode-list > div {
     grid-template-columns: 10px minmax(0, 1fr) 33px 43px;

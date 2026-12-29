@@ -553,6 +553,311 @@
   filter: url(#cut);
 }
 
+/* Rows in a list (friend requests, journal entries): dotted rules, no tiles. */
+.session-breakdown {
+  margin: 0;
+  padding: 12px 0;
+  border-bottom: 1.5px dotted var(--color-line-soft);
+  border-radius: 0;
+  background: none;
+}
+
+/* ---------- Insights and Replay: readable sizes, paper tiles, painted marks ---------- */
+/* Text that was 8–12px: small print at 13px, everything else at 14px.
+   Chart axis labels and values are set separately so they still fit. */
+.speed-detail strong small,
+.genre-primary-label,
+.genre-legacy-label,
+.genre-primary-btn,
+.genre-count-links button,
+.session-line,
+.legend,
+.days-book small,
+.speed-book-name small,
+.habit-kpi span,
+.habit-heat-head span,
+.habit-heat-row strong,
+.habit-book-title small,
+.habits-routine-layout .habit-heat-head span,
+.reread-pass-eyebrow,
+.reread-detail-rows,
+.tbr-age-count small,
+.goal-reference-card .goal-reference-legend,
+.activity-goal-hint,
+.habit-speed-heading span,
+.habit-speed-row,
+.habit-speed-row > strong small,
+.insight-drilldown-book small,
+.replay-progress-caption,
+.replay-story-top,
+.replay-fact small,
+.replay-spark-value,
+.replay-spark-col small,
+.replay-book > span,
+.replay-book > small,
+.replay-genre-row small,
+.replay-source-note,
+.replay-mini-heading,
+.replay-mini-genre-row small {
+  font-size: 13px;
+}
+.genre-chip,
+.genre-legend,
+.genre-title-button,
+.genre-title-button span,
+.session-meta,
+.session-count,
+.rank-top,
+.rate-row,
+.goal-number span,
+.days-book strong,
+.goal-reference-legend,
+.goal-reference-summary,
+.habit-time-head,
+.habit-compact-row,
+.habit-compact-row strong,
+.habit-book-head,
+.habit-book-line,
+.activity-pie-legend .habit-time-head,
+.reread-pass-method strong,
+.reread-comparison-result,
+.reread-comparison-warning,
+.tbr-age-label,
+.tbr-age-count,
+.habit-speed-row > strong,
+.insight-drilldown-book strong,
+.tbr-transition-head,
+.tbr-transition-row,
+.goal-remaining,
+.replay-period-nav,
+.replay-period-nav strong,
+.replay-slide-tag,
+.replay-fact span,
+.replay-muted,
+.replay-small-split span,
+.replay-book-rank,
+.replay-book > strong,
+.replay-mode-list > div,
+.replay-mode-list small,
+.replay-clock-row,
+.replay-clock-row strong,
+.replay-goal-labels,
+.replay-challenge span,
+.replay-genre-row > span,
+.replay-sharing-notice,
+.replay-empty-banner,
+.replay-mini-genre-row strong,
+.replay-ready-actions .btn {
+  font-size: 14px;
+}
+.chart-label,
+.chart-value {
+  font-size: 12px;
+}
+.text-sm {
+  font-size: 14px;
+}
+
+/* Stat tiles become handwritten numbers on a dotted rule. */
+.habit-kpi {
+  padding: 4px 0 10px;
+  border: 0;
+  border-bottom: 1.5px dotted var(--color-line-soft);
+  border-radius: 0;
+  background: none;
+}
+.habit-kpi strong {
+  font: 32px/1 var(--font-hand);
+  color: var(--color-link);
+}
+.habit-time,
+.habit-speed-band,
+.activity-pie,
+.tbr-transition-table {
+  padding: 12px 0;
+  border: 0;
+  border-bottom: 1.5px dotted var(--color-line-soft);
+  border-radius: 0;
+  background: none;
+  box-shadow: none;
+}
+.habit-book-head,
+.tbr-transition-head {
+  border-radius: 0;
+  border-bottom: 2px solid var(--color-line);
+  background: none;
+}
+.habit-speed-heading {
+  border-bottom: 1.5px dotted var(--color-line-soft);
+}
+
+/* Chart marks get the brush edge; the text around them stays crisp. */
+.chart-stack,
+.tbr-age-fill,
+.habit-track > div,
+.habit-speed-track > span,
+.goal-reference-svg rect,
+.replay-spark-track i,
+.replay-mode-rail,
+.replay-progress-rail i {
+  filter: url(#paint);
+}
+.chart-stack {
+  border-radius: 4px 6px 0 0;
+}
+.chart-area {
+  border-bottom: 2px solid var(--color-line);
+}
+.heatmap,
+.habit-heat-cell,
+.habit-track,
+.habit-speed-track,
+.compare-heat-line {
+  filter: url(#cut);
+}
+.speed-dot,
+.legend-square,
+.genre-swatch {
+  border-radius: 52% 48% 55% 45% / 48% 54% 46% 52%;
+}
+
+/* Replay: each story is a painted panel (the wall texture over its colour),
+   not a gradient card. Cream text is at least 5.6:1 on every colour. */
+.replay-story {
+  --replay-paint: var(--color-primary-dark);
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+  background: none;
+}
+.replay-story.replay-theme-ink {
+  --replay-paint: #1f6b82;
+}
+.replay-story.replay-theme-coral {
+  --replay-paint: #7a2a1c;
+}
+.replay-story.replay-theme-sage {
+  --replay-paint: #9c432b;
+}
+.replay-story.replay-theme-violet {
+  --replay-paint: #51447a;
+}
+.replay-story.replay-theme-gold {
+  --replay-paint: #7d5418;
+}
+.replay-story.replay-theme-mint {
+  --replay-paint: #2f6b55;
+}
+.replay-story.replay-theme-night {
+  --replay-paint: #26352b;
+}
+.replay-story::before {
+  inset: 0;
+  width: auto;
+  height: auto;
+  z-index: -1;
+  border: 0;
+  border-radius: var(--radius-paint);
+  box-shadow: none;
+  background: var(--replay-paint) url("/textures/wall.webp") repeat;
+  filter: url(#paint);
+}
+.replay-story::after {
+  content: none;
+}
+.replay-story-decoration {
+  width: 220px;
+  height: 220px;
+  font-size: 0;
+  color: #ffffff12;
+}
+.replay-story-decoration .icon {
+  width: 100%;
+  height: 100%;
+}
+.replay-story-top,
+.replay-slide-tag {
+  font: 22px/1.1 var(--font-hand);
+  letter-spacing: 0;
+  text-transform: none;
+}
+.replay-slide-title {
+  font: clamp(30px, 3.75vw, 50px)/1.05 var(--font-heading);
+  letter-spacing: 0;
+}
+.replay-hero-number {
+  font: clamp(80px, 11vw, 140px)/0.9 var(--font-hand);
+  letter-spacing: 0;
+}
+.replay-hero-rule {
+  height: 6px;
+  border-radius: 6px;
+  filter: url(#paint);
+}
+.replay-fact {
+  border: 0;
+  border-bottom: 1.5px dotted #fff6e466;
+  border-radius: 0;
+  background: none;
+}
+.replay-watermark {
+  font: 20px/1 var(--font-hand);
+  letter-spacing: 0;
+  text-transform: none;
+}
+.replay-source-note {
+  font-size: 13px;
+}
+.replay-progress-rail {
+  height: 8px;
+  border-radius: 0;
+  overflow: visible;
+  background: none;
+}
+
+.replay-book .cover {
+  width: 100%;
+  max-width: 124px;
+}
+
+/* Panels inside a story: dotted rules on the paint instead of glass boxes. */
+.replay-small-split > div,
+.replay-challenge,
+.replay-empty-inner {
+  padding-left: 0;
+  padding-right: 0;
+  border: 0;
+  border-bottom: 1.5px dotted #fff6e466;
+  border-radius: 0;
+  background: none;
+}
+.replay-mode-rail,
+.replay-clock-track,
+.replay-goal-meter {
+  border-radius: 6px;
+}
+.replay-clock-track > *,
+.replay-goal-meter > * {
+  filter: url(#paint);
+}
+.replay-sharing-notice,
+.replay-empty-banner {
+  border-radius: 0;
+  border-left: 4px solid var(--color-line-soft);
+  background: var(--color-surface);
+}
+
+/* The "Replay is here" note on Insights: a paper note, not a gradient card. */
+.replay-ready-banner {
+  padding: 16px 0 18px;
+  border: 0;
+  border-top: 2px solid var(--color-accent);
+  border-bottom: 2px solid var(--color-accent);
+  border-radius: 0;
+  background: none;
+  box-shadow: none;
+}
+
 @media (max-width: 760px) {
   .grid2 {
     grid-template-columns: 1fr;

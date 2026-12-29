@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useState } from "react";
 
 import type { InsightsData } from "@/data/insights";
-import { allowedCoverUrl } from "@/lib/cover-hosts";
+import { BookCover } from "@/components/BookCover";
 import { buildReadingReplay, yearSoFarPeriod } from "@/lib/reading-replay";
 import { profileTrackingStart } from "@/lib/tracking-start";
 import type { IsoDate } from "@/lib/types";
@@ -110,17 +110,6 @@ function Fact({ number, label }: { number: React.ReactNode; label: string }) {
   );
 }
 
-function ReplayCover({ book }: { book: { title?: string | null; cover_url?: string | null } }) {
-  const src = allowedCoverUrl(book.cover_url);
-  return (
-    <div className="replay-book-cover">
-      <span>{book.title || "A good book"}</span>
-      {/* eslint-disable-next-line @next/next/no-img-element -- allow-listed remote covers, as BookCover */}
-      {src && <img loading="lazy" decoding="async" referrerPolicy="no-referrer" src={src} alt="" />}
-    </div>
-  );
-}
-
 function Split({ items }: { items: [string, React.ReactNode][] }) {
   return (
     <div className="replay-small-split">
@@ -149,7 +138,7 @@ function cards(r: Recap): Card[] {
       {r.topBooks.slice(0, 3).map((x, i) => (
         <article key={x.book.id ?? i} className="replay-book">
           <div className="replay-book-rank">#{i + 1}</div>
-          <ReplayCover book={x.book} />
+          <BookCover title={x.book.title || "A good book"} coverUrl={x.book.cover_url} />
           <strong>{x.book.title}</strong>
           <span>{x.book.author || ""}</span>
           <small>{hm(x.minutes)} logged</small>
@@ -160,7 +149,7 @@ function cards(r: Recap): Card[] {
     <div className="replay-book-grid">
       {r.finished.slice(0, 3).map(({ book }, i) => (
         <article key={book.id ?? i} className="replay-book">
-          <ReplayCover book={book} />
+          <BookCover title={book.title || "A good book"} coverUrl={book.cover_url} />
           <strong>{book.title}</strong>
           <span>{book.author || ""}</span>
           <small>Completed</small>
