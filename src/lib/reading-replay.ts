@@ -106,6 +106,37 @@ export function replayPeriod(kind: ReplayKind = "week", today?: IsoDate, offset 
   };
 }
 
+/** Replay opens for the current year from December 10 to December 31 (the reader's local date). */
+export function replayWindowOpen(today: IsoDate): boolean {
+  return /^\d{4}-12-(1\d|2\d|3[01])$/.test(today);
+}
+
+/**
+ * The current year so far (January 1 to today), compared with the same days of
+ * the previous year. Used while the Replay window is open; finished periods
+ * still come from replayPeriod().
+ */
+export function yearSoFarPeriod(today: IsoDate): ReplayPeriod {
+  const year = Number(today.slice(0, 4));
+  const start = `${year}-01-01`;
+  const lastYearSameDay = `${year - 1}${today.slice(4)}`;
+  return {
+    kind: "year",
+    start,
+    end: `${year}-12-31`,
+    visibleEnd: today,
+    elapsed: dayCount(start, today),
+    full: false,
+    offset: 0,
+    label: String(year),
+    year,
+    previousStart: `${year - 1}-01-01`,
+    previousEnd: `${year - 1}-12-31`,
+    // 29 February has no twin in a common year; the 28th stands in.
+    previousVisibleEnd: isTrackingDate(lastYearSameDay) ? lastYearSameDay : `${year - 1}-02-28`,
+  };
+}
+
 /** Resolve a celebration link to the exact completed period it names. */
 export function replayOffsetForEnd(kind: ReplayKind, today: IsoDate, end: unknown): number | null {
   if (typeof end !== "string") return null;
@@ -338,6 +369,7 @@ export function buildReadingReplay({
   yearGoal = null,
   kind = "week",
   offset = 0,
+  period,
 }: {
   books?: BookInput[];
   sessions?: SessionInput[];
@@ -348,8 +380,10 @@ export function buildReadingReplay({
   yearGoal?: number | string | null;
   kind?: ReplayKind;
   offset?: number;
+  /** A ready-made period (e.g. yearSoFarPeriod); otherwise a finished one from kind/offset. */
+  period?: ReplayPeriod;
 } = {}) {
-  const p = replayPeriod(kind, today, offset),
+  const p = period ?? replayPeriod(kind, today, offset),
     ownerBooks = Array.isArray(books) ? books : [],
     ids = new Set(ownerBooks.map((b) => String(b.id)));
   const rows = (Array.isArray(sessions) ? sessions : []).filter((s) =>

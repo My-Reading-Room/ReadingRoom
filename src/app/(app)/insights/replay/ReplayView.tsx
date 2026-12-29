@@ -4,7 +4,7 @@ import { useEffect, useMemo, useState } from "react";
 
 import type { InsightsData } from "@/data/insights";
 import { allowedCoverUrl } from "@/lib/cover-hosts";
-import { buildReadingReplay, replayPeriod } from "@/lib/reading-replay";
+import { buildReadingReplay, yearSoFarPeriod } from "@/lib/reading-replay";
 import { profileTrackingStart } from "@/lib/tracking-start";
 import type { IsoDate } from "@/lib/types";
 
@@ -34,10 +34,14 @@ const dayText = (s?: string | null) =>
       })
     : "—";
 
-/** Recap for one reader, ported from legacy replayModelFor(). */
-export function replayModel(data: InsightsData, today: IsoDate, kind: Kind, offset: number) {
+/**
+ * One reader's Replay for the current year so far (Replay is year-only and
+ * opens December 10–31). Ported from legacy replayModelFor().
+ */
+export function replayModel(data: InsightsData, today: IsoDate) {
   const goals = data.goals;
-  const year = replayPeriod(kind, today, offset).year;
+  const period = yearSoFarPeriod(today);
+  const year = period.year;
   const history = goals
     .filter((g) => Number(g.year) <= year && Number(g.daily_minutes_target) > 0)
     .sort((a, b) => Number(b.year) - Number(a.year));
@@ -54,8 +58,7 @@ export function replayModel(data: InsightsData, today: IsoDate, kind: Kind, offs
     trackingStart: profileTrackingStart(data.profile),
     startingGoal,
     yearGoal: yearGoal == null ? null : Number(yearGoal),
-    kind,
-    offset,
+    period,
   });
 }
 
@@ -530,24 +533,18 @@ function cards(r: Recap): Card[] {
 export function ReplayView({
   data,
   today,
-  initialKind = "week",
-  initialOffset = 0,
   readerName,
   nav,
 }: {
   data: InsightsData;
   today: IsoDate;
-  initialKind?: Kind;
-  initialOffset?: number;
   readerName?: string;
   /** Section links shown under the title on /insights/replay (not in a friend's room). */
   nav?: React.ReactNode;
 }) {
-  const [kind, setKind] = useState<Kind>(initialKind);
-  const [offset, setOffset] = useState(initialOffset);
   const [slide, setSlide] = useState(0);
   const [copied, setCopied] = useState<string | null>(null);
-  const recap = useMemo(() => replayModel(data, today, kind, offset), [data, today, kind, offset]);
+  const recap = useMemo(() => replayModel(data, today), [data, today]);
   const set = cards(recap);
   const index = Math.min(slide, set.length - 1);
   const item = set[index];
@@ -564,12 +561,6 @@ export function ReplayView({
     return () => window.removeEventListener("keydown", onKey);
   }, [set.length]);
 
-  const go = (next: Partial<{ kind: Kind; offset: number }>) => {
-    if (next.kind) setKind(next.kind);
-    if (next.offset !== undefined) setOffset(next.offset);
-    setSlide(0);
-  };
-
   return (
     <section className="replay-page" aria-label="Reading Replay">
       <div className="replay-page-head">
@@ -578,9 +569,7 @@ export function ReplayView({
             A little story about {readerName ? `${readerName}'s` : "your"} stories
           </div>
           <h1 className="page-title">Reading Replay</h1>
-          <p className="subtitle">
-            The completed chapters of a reading life, told in numbers, habits, and books.
-          </p>
+          <p className="subtitle">Your year in books, told in numbers, habits and stories.</p>
         </div>
         {data.editable && (
           <button
@@ -605,44 +594,12 @@ export function ReplayView({
           {copied}
         </div>
       )}
-      <div className="replay-toolbar">
-        <div className="segmented replay-kind" role="group" aria-label="Recap timeframe">
-          {(["week", "month", "year"] as const).map((k) => (
-            <button
-              key={k}
-              type="button"
-              className={`seg-btn ${kind === k ? "active" : ""}`}
-              aria-pressed={kind === k}
-              onClick={() => go({ kind: k, offset: 0 })}
-            >
-              {NAMES[k]}
-            </button>
-          ))}
-        </div>
-        <div className="replay-period-nav">
-          <button
-            className="btn icon-only"
-            type="button"
-            aria-label={`Previous ${kind}`}
-            onClick={() => go({ offset: Math.max(-300, offset - 1) })}
-          >
-            ‹
-          </button>
-          <strong>{p.label}</strong>
-          <button
-            className="btn icon-only"
-            type="button"
-            aria-label={`Next ${kind}`}
-            disabled={offset === 0}
-            onClick={() => go({ offset: Math.min(0, offset + 1) })}
-          >
-            ›
-          </button>
-        </div>
-      </div>
+      <p className="insights-sub replay-period">
+        {p.label} so far, from January 1 to today. Replay opens each December 10.
+      </p>
       {!recap.hasAnyData && (
         <div className="replay-empty-banner">
-          No logged activity or recorded completions in this {kind}. You can still explore the recap
+          No logged activity or recorded completions this year yet. You can still explore the recap
           cards or choose a different period.
         </div>
       )}
@@ -651,7 +608,7 @@ export function ReplayView({
           <span>
             {index + 1} / {set.length} · {item.tag}
           </span>
-          <span>Complete period</span>
+          <span>Year so far</span>
         </div>
         <div className="replay-progress-rail">
           <i style={{ width: `${((index + 1) / set.length) * 100}%` }} />
@@ -667,7 +624,7 @@ export function ReplayView({
         </div>
         <div className="replay-story-body">
           <div className="replay-story-top">
-            <span>{NAMES[kind].toUpperCase()} REPLAY</span>
+            <span>{NAMES.year.toUpperCase()} REPLAY</span>
             <span>{p.label}</span>
           </div>
           <div className="replay-slide-tag">{item.tag}</div>

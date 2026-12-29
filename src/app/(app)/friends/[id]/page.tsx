@@ -6,6 +6,7 @@ import { z } from "zod";
 import { Avatar } from "@/components/Avatar";
 import { getInsightsData } from "@/data/insights";
 import { getShelfData } from "@/data/shelf";
+import { replayWindowOpen } from "@/lib/reading-replay";
 import { localToday } from "@/utils/local-today";
 import { requireUser } from "@/utils/supabase/server";
 
@@ -44,11 +45,14 @@ export default async function FriendProfilePage({
   const today = await localToday();
 
   const requested = (await searchParams).tab;
+  // Replay is year-only and open December 10–31, for friends' rooms too.
+  const replayOpen = replayWindowOpen(today);
   // Old ?tab=library and ?tab=shelf links open the merged Books tab.
   const tab =
     requested === "library" || requested === "shelf"
       ? "books"
-      : (TABS.find(([id]) => id === requested)?.[0] ?? "insights");
+      : (TABS.find(([id]) => id === requested && (replayOpen || id !== "replay"))?.[0] ??
+        "insights");
   const nav = (
     <header className="insights-head friend-room-head">
       <div className="friend-room-title">
@@ -67,7 +71,7 @@ export default async function FriendProfilePage({
         </Link>
       </div>
       <nav className="insights-nav" aria-label={`${name}'s room`}>
-        {TABS.map(([id, label]) => (
+        {TABS.filter(([id]) => replayOpen || id !== "replay").map(([id, label]) => (
           <Link
             key={id}
             href={`/friends/${ownerId}?tab=${id}`}

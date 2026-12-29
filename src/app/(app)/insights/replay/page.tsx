@@ -1,35 +1,22 @@
 import type { Metadata } from "next";
+import { redirect } from "next/navigation";
 
 import { getInsightsData } from "@/data/insights";
-import { replayOffsetForEnd } from "@/lib/reading-replay";
+import { replayWindowOpen } from "@/lib/reading-replay";
 import { localToday } from "@/utils/local-today";
 
-import { ReplayView } from "./ReplayView";
 import { InsightsNav } from "../InsightsNav";
+import { ReplayView } from "./ReplayView";
 
 export const metadata: Metadata = { title: "Reading Replay" };
 
-const KINDS = ["week", "month", "year"] as const;
-
 /**
- * Insights › Replay. ?kind=week|month|year&end=YYYY-MM-DD opens a specific
- * completed period (from the "replay ready" banner); /recaps shows this page too.
+ * Insights › Replay: the current year so far, open from December 10 to 31.
+ * Outside that window (and for old /recaps?kind=… links) it goes to Insights.
  */
-export default async function ReplayPage({ searchParams }: PageProps<"/insights/replay">) {
-  const [data, today, params] = await Promise.all([getInsightsData(), localToday(), searchParams]);
-  const kind = KINDS.find((k) => k === params.kind) ?? "week";
-  const end =
-    typeof params.end === "string" && /^\d{4}-\d{2}-\d{2}$/.test(params.end) ? params.end : null;
-  const found = end ? replayOffsetForEnd(kind, today, end) : null;
-  const offset = found == null ? 0 : Math.max(-300, Math.min(0, found));
-  return (
-    <ReplayView
-      key={`${kind}-${offset}`}
-      data={data}
-      today={today}
-      initialKind={kind}
-      initialOffset={offset}
-      nav={<InsightsNav />}
-    />
-  );
+export default async function ReplayPage() {
+  const today = await localToday();
+  if (!replayWindowOpen(today)) redirect("/insights");
+  const data = await getInsightsData();
+  return <ReplayView data={data} today={today} nav={<InsightsNav replayOpen />} />;
 }

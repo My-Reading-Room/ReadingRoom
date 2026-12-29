@@ -20,6 +20,7 @@ import {
   sumOf,
 } from "@/lib/insights-period";
 import { insightBooks } from "@/lib/library-drilldown";
+import { replayWindowOpen } from "@/lib/reading-replay";
 import { completedBooksInYear, readingPasses } from "@/lib/reading-history";
 import { bookActivitySummary, dailyReadingGoalStats } from "@/lib/reading-metrics";
 import { numberInWords } from "@/lib/today";
@@ -58,7 +59,7 @@ const SECTION_LINKS = [
   {
     href: "/insights/replay",
     label: "Replay",
-    text: "Story recaps of each finished week, month and year",
+    text: "Your year so far, told as a story (December 10 to 31)",
   },
 ];
 const capital = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
@@ -145,6 +146,7 @@ export function InsightsView({
     ? insightBooks(data.books, { kind: drill.kind, value: drill.value, today })
     : [];
   const pace = pageMinutes ? totals.physical / (pageMinutes / 60) : null;
+  const replayOpen = replayWindowOpen(today);
 
   const title =
     section === "overview" || section === "friend"
@@ -225,7 +227,7 @@ export function InsightsView({
         {spec.label}
         {ctx.trackingStart ? ` · Tracking since ${shortDate(ctx.trackingStart)}` : ""}
       </p>
-      <InsightsNav />
+      <InsightsNav replayOpen={replayOpen} />
       {filtersBlock}
     </header>
   );
@@ -342,7 +344,7 @@ export function InsightsView({
 
       {section !== "friend" && (
         <nav className="insights-more" aria-label="Look closer">
-          {SECTION_LINKS.map((l) => (
+          {SECTION_LINKS.filter((l) => replayOpen || l.label !== "Replay").map((l) => (
             <Link
               key={l.href}
               // Filters travel along, except into Replay (it has its own period).
