@@ -8,7 +8,7 @@ import { useReplayReady } from "@/hooks/useReplayReady";
 import type { ReplayKind } from "@/lib/reading-replay";
 import type { IsoDate } from "@/lib/types";
 
-import { replayModel } from "../recaps/ReplayView";
+import { replayModel } from "./replay/ReplayView";
 
 const NAMES: Record<ReplayKind, string> = { week: "Weekly", month: "Monthly", year: "Annual" };
 

@@ -4,7 +4,7 @@ import { getInsightsData } from "@/data/insights";
 import { replayOffsetForEnd } from "@/lib/reading-replay";
 import { localToday } from "@/utils/local-today";
 
-import { ReplayView } from "../../recaps/ReplayView";
+import { ReplayView } from "./ReplayView";
 import { InsightsNav } from "../InsightsNav";
 
 export const metadata: Metadata = { title: "Reading Replay" };

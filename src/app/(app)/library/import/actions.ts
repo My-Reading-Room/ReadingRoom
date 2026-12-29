@@ -325,9 +325,9 @@ export async function importGoodreadsBatch(rows: unknown): Promise<ImportBatchRe
       return bookId && (existing || ids.includes(bookId)) ? [{ bookId, shelves }] : [];
     }),
   );
-  revalidatePath("/library");
+  revalidatePath("/books");
   revalidateShelf();
-  revalidatePath("/library/shelves");
+  revalidatePath("/books/add");
   return {
     shelvesCreated: shelves.created,
     shelved: shelves.shelved,
@@ -398,7 +398,7 @@ export async function enrichBooks(ids: unknown): Promise<EnrichResult> {
       if (error) throw new Error(error);
     },
   });
-  revalidatePath("/library");
+  revalidatePath("/books");
   revalidateShelf();
   return {
     saved: result.saved,
@@ -479,7 +479,7 @@ export async function bulkCatalogUpdate(ids: unknown, mode: unknown): Promise<En
       result.errors++;
     }
   }
-  revalidatePath("/library");
+  revalidatePath("/books");
   revalidateShelf();
   return result;
 }

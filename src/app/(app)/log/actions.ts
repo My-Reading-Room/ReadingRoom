@@ -56,7 +56,7 @@ function refreshSessionViews(bookId: string) {
   revalidatePath("/log");
   revalidatePath("/log/history");
   revalidatePath(`/books/${bookId}`);
-  revalidatePath("/library");
+  revalidatePath("/books");
   revalidateShelf();
   revalidatePath("/insights");
 }

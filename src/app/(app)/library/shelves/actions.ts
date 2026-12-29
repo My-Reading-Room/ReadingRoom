@@ -11,8 +11,8 @@ export type ShelfActionState = { error?: string; message?: string };
 const DUPLICATE = "23505";
 
 function refresh(bookIds: string[] = []) {
-  revalidatePath("/library");
-  revalidatePath("/library/shelves");
+  revalidatePath("/books");
+  revalidatePath("/books/add");
   for (const id of bookIds.slice(0, 20)) revalidatePath(`/books/${id}`);
 }
 

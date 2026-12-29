@@ -35,8 +35,7 @@ export async function moveShelfBook(fromId: string, toId: string): Promise<Shelf
     ),
   );
   if (results.some((r) => r.error)) return { error: "Could not save the new shelf order." };
-  revalidatePath("/shelf");
-  revalidatePath("/library");
+  revalidatePath("/books");
   revalidateShelf();
   return { message: "Bookshelf order saved." };
 }
@@ -58,7 +57,7 @@ export async function saveShelfPrefs(prefs: unknown): Promise<ShelfResult> {
       { onConflict: "user_id" },
     );
   if (error) return { error: "Could not save the bookshelf style." };
-  revalidatePath("/shelf");
+  revalidatePath("/books");
   revalidateShelf();
   return { message: "Bookshelf style saved." };
 }

@@ -120,7 +120,7 @@ export async function applyMetadata(
       error: error === "Could not save the book." ? "Could not save the suggestions." : error,
     };
   revalidatePath(`/books/${owned.book.id}`);
-  revalidatePath("/library");
+  revalidatePath("/books");
   revalidateShelf();
   return { message: "Missing details applied. Your existing values were kept." };
 }

@@ -132,7 +132,7 @@ export async function switchToEdition(_prev: SwitchState, form: FormData): Promi
   );
   if (result.error) return { error: result.error };
   revalidatePath(`/books/${owned.book.id}`);
-  revalidatePath("/library");
+  revalidatePath("/books");
   revalidateShelf();
   const label = [edition.publisher, edition.edition_year, edition.binding]
     .filter(Boolean)

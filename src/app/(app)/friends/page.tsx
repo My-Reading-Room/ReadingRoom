@@ -1,6 +1,5 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { redirect } from "next/navigation";
 
 import { Avatar } from "@/components/Avatar";
 import { getFeedSocial } from "@/data/feed-social";
@@ -15,7 +14,6 @@ export const metadata: Metadata = { title: "Friends" };
 
 const one = (v: string | string[] | undefined) => (typeof v === "string" ? v : undefined);
 const TYPES = ["all", "started", "session", "finished"] as const;
-const SECTIONS = ["reviews", "challenges", "compare"];
 
 /**
  * Friends › Activity: your reading and your friends' in one feed, with your
@@ -24,14 +22,6 @@ const SECTIONS = ["reviews", "challenges", "compare"];
  */
 export default async function FriendsPage({ searchParams }: PageProps<"/friends">) {
   const params = await searchParams;
-  // Old ?view= addresses (bookmarks) open the section's own page, keeping other filters.
-  const view = one(params.view);
-  if (view && SECTIONS.includes(view)) {
-    const rest = new URLSearchParams();
-    for (const [k, v] of Object.entries(params))
-      if (k !== "view" && typeof v === "string") rest.set(k, v);
-    redirect(`/friends/${view}${rest.size ? `?${rest}` : ""}`);
-  }
   const [today, data] = await Promise.all([localToday(), getFriendsData()]);
   const type = TYPES.find((t) => t === one(params.type)) ?? "all";
   const limit = Math.min(600, Math.max(30, Math.floor(Number(one(params.limit)) || 30)));

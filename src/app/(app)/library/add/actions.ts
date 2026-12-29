@@ -69,7 +69,7 @@ async function insertAndOpen(
     provider,
   );
   if (error) return { error };
-  revalidatePath("/library");
+  revalidatePath("/books");
   revalidateShelf();
   // Legacy enrichOneSeriesOnAdd: once the response is sent, fill blank series
   // fields from List Of Books (when configured). Adding never waits on it.

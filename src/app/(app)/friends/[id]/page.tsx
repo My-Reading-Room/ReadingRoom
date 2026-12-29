@@ -11,7 +11,7 @@ import { requireUser } from "@/utils/supabase/server";
 
 import { InsightsView } from "../../insights/InsightsView";
 import { LibraryView } from "../../library/LibraryView";
-import { ReplayView } from "../../recaps/ReplayView";
+import { ReplayView } from "../../insights/replay/ReplayView";
 
 export const metadata: Metadata = { title: "A friend's room" };
 
