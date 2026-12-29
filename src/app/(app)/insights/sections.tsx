@@ -158,7 +158,7 @@ export function SpeedPanel({ ctx }: { ctx: InsightsContext }) {
                   className="bar-fill"
                   style={{
                     width: `${(100 * (g.pagesPerHour || 0)) / genreMax}%`,
-                    background: "#8472a4",
+                    background: "#51447a",
                   }}
                 />
               </div>
@@ -286,7 +286,7 @@ export function HabitsSection({ ctx }: { ctx: InsightsContext }) {
   const lengthMax = Math.max(1, ...duration.buckets.map((x) => x.count));
   const speedBands = timeOfDaySpeedByMode(ctx.speedRows);
   const speedModes = [
-    ["overall", "All activity", "#8271a2"],
+    ["overall", "All activity", "#51447a"],
     ...SPEED_KEYS.map((k) => [k, MODE_TEXT[k], SPEED_COLORS[k]]),
   ] as ["overall" | (typeof SPEED_KEYS)[number], string, string][];
   const speedMax = Math.max(
@@ -466,10 +466,14 @@ export function HabitsSection({ ctx }: { ctx: InsightsContext }) {
                     style={{
                       background:
                         c.minutes === 0
-                          ? "#eff1ea"
-                          : `rgba(38,116,74,${(0.16 + f * 0.78).toFixed(2)})`,
+                          ? "#ece3cb"
+                          : `rgba(31,107,130,${(0.16 + f * 0.78).toFixed(2)})`,
+                      // Minutes are written in the cell, not only shown by its shade.
+                      color: f > 0.5 ? "#fff6e4" : "#26352b",
                     }}
-                  />
+                  >
+                    {c.minutes > 0 ? Math.round(c.minutes) : ""}
+                  </span>
                 );
               })}
             </div>
@@ -657,7 +661,7 @@ export function LibrarySection({ ctx }: { ctx: InsightsContext }) {
                 onClick={() => drill("genre-rating", x.genre, `Rated books · ${x.genre}`)}
               >
                 <strong>{x.genre}</strong>
-                <Bar fraction={(x.avgRating || 0) / 5} color="#ba9558" />
+                <Bar fraction={(x.avgRating || 0) / 5} color="#e3a857" />
                 <span>
                   {x.avgRating === null ? "—" : `${x.avgRating.toFixed(2)} ★`}{" "}
                   <small>({x.rated})</small>

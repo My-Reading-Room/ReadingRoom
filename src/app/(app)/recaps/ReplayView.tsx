@@ -533,12 +533,15 @@ export function ReplayView({
   initialKind = "week",
   initialOffset = 0,
   readerName,
+  nav,
 }: {
   data: InsightsData;
   today: IsoDate;
   initialKind?: Kind;
   initialOffset?: number;
   readerName?: string;
+  /** Section links shown under the title on /insights/replay (not in a friend's room). */
+  nav?: React.ReactNode;
 }) {
   const [kind, setKind] = useState<Kind>(initialKind);
   const [offset, setOffset] = useState(initialOffset);
@@ -574,9 +577,7 @@ export function ReplayView({
           <div className="eyebrow">
             A little story about {readerName ? `${readerName}'s` : "your"} stories
           </div>
-          <h1 className="heading">
-            Reading Replay <span className="replay-sparkle">✦</span>
-          </h1>
+          <h1 className="page-title">Reading Replay</h1>
           <p className="subtitle">
             The completed chapters of a reading life, told in numbers, habits, and books.
           </p>
@@ -598,6 +599,7 @@ export function ReplayView({
           </button>
         )}
       </div>
+      {nav}
       {copied && (
         <div className="notice" role="status">
           {copied}

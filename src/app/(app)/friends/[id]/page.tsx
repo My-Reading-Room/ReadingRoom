@@ -89,7 +89,7 @@ export default async function FriendProfilePage({
       ) : (
         <>
           <h1 className="heading">{name}&apos;s Reading Insights</h1>
-          <InsightsView data={data} today={today} />
+          <InsightsView data={data} today={today} section="friend" />
         </>
       )}
     </>

@@ -1322,7 +1322,7 @@ a.btn.primary {
   align-items: end;
   gap: 6px;
   padding: 6px 3px 0;
-  border-bottom: 1px solid #dfe6dd;
+  border-bottom: 1px solid var(--color-border);
   overflow: hidden;
 }
 .chart-column {
@@ -1351,7 +1351,7 @@ a.btn.primary {
 }
 .chart-label {
   font-size: 9px;
-  color: #839688;
+  color: var(--color-muted);
   white-space: nowrap;
   padding: 8px 0 0;
 }
@@ -1362,7 +1362,7 @@ a.btn.primary {
   flex-wrap: wrap;
   margin-top: 20px;
   font-size: 10px;
-  color: #6c826f;
+  color: var(--color-muted);
 }
 .legend .dot {
   display: inline-block;
@@ -1381,16 +1381,16 @@ a.btn.primary {
   margin: 17px 0 11px;
 }
 .heat-cell.lv1 {
-  background: #b7d6bd;
+  background: #d8e8ec;
 }
 .heat-cell.lv2 {
-  background: #81b08e;
+  background: #8fbbc0;
 }
 .heat-cell.lv3 {
-  background: #4b8e60;
+  background: #3b7c88;
 }
 .heat-cell.lv4 {
-  background: #205c40;
+  background: #17465a;
 }
 .bar-track {
   height: 7px;
@@ -1628,7 +1628,7 @@ a.btn.primary {
   color: var(--color-primary-dark);
 }
 .heat-cell.goal-met {
-  outline: 2px solid #d0a45b;
+  outline: 2px solid var(--color-accent);
   outline-offset: -1px;
   box-shadow: inset 0 0 0 1px #f9e6bb;
 }
@@ -1670,7 +1670,7 @@ a.btn.primary {
   flex-wrap: wrap;
   align-items: center;
   font-size: 11px;
-  color: #667c6c;
+  color: var(--color-muted);
 }
 .goal-reference-summary {
   margin-bottom: 7px;
@@ -1686,14 +1686,14 @@ a.btn.primary {
   width: 10px;
   height: 10px;
   border-radius: 2px;
-  background: #618b72;
+  background: var(--color-primary);
   vertical-align: middle;
   margin-right: 5px;
 }
 .legend-line {
   display: inline-block;
   width: 17px;
-  border-top: 3px solid #bb8950;
+  border-top: 3px solid var(--color-accent);
   vertical-align: middle;
   margin-right: 5px;
 }
@@ -1847,19 +1847,24 @@ a.btn.primary {
 }
 .habit-heat-head span {
   font-size: 9px;
-  color: #849589;
+  color: var(--color-muted);
   text-align: center;
   overflow-wrap: anywhere;
 }
 .habit-heat-row strong {
   font-size: 10px;
-  color: #6d826f;
+  color: var(--color-muted);
 }
 .habit-heat-cell {
-  height: 22px;
+  min-height: 30px;
   border-radius: 4px;
   border: 1px solid #e3e8df55;
-  display: block;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 14px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
 }
 .habit-book-table {
   overflow-x: auto;
@@ -1913,14 +1918,14 @@ a.btn.primary {
   width: 100%;
   aspect-ratio: 1;
   border-radius: 50%;
-  background: #e2e8df;
-  border: 6px solid #fff;
+  background: var(--color-surface-sunk);
+  border: 6px solid var(--color-border);
   box-shadow:
     0 0 0 1px #e2ebe0,
     inset 0 0 0 1px #ffffff55;
 }
 .activity-pie.empty {
-  background: #edf1eb;
+  background: var(--color-surface-sunk);
 }
 .activity-pie-legend {
   min-width: 0;
@@ -1928,7 +1933,7 @@ a.btn.primary {
 .activity-pie-legend .habit-mode-row {
   margin: 12px 0;
   padding-bottom: 7px;
-  border-bottom: 1px solid #e8eee5;
+  border-bottom: 1px solid var(--color-border);
 }
 .activity-pie-legend .habit-time-head {
   font-size: 11px;
@@ -2181,7 +2186,7 @@ a.btn.primary {
 .chart-value {
   font-size: 10px;
   font-weight: 800;
-  color: #426f50;
+  color: var(--color-primary-dark);
   line-height: 15px;
   height: 15px;
   white-space: nowrap;
@@ -2202,7 +2207,7 @@ a.btn.primary {
   font-weight: 650;
 }
 .goal-reference-legend .legend-line {
-  border-top: 2px dashed #a4b1a2;
+  border-top: 2px dashed var(--color-line-soft);
   opacity: 0.7;
   width: 20px;
 }
@@ -2260,7 +2265,7 @@ a.btn.primary {
 }
 .activity-goal-hint .legend-line,
 .goal-reference-legend .legend-line {
-  border-top: 2px dashed #b67b39;
+  border-top: 2px dashed var(--color-accent);
   opacity: 0.8;
 }
 .goal-reference-card .goal-guide-line {
@@ -2522,7 +2527,7 @@ a.btn.primary {
 .series-rating-track,
 .series-mode-chart {
   height: 9px;
-  background: #e8ede7;
+  background: var(--color-surface-sunk);
   border-radius: 50px;
   overflow: hidden;
   position: relative;
@@ -2797,7 +2802,7 @@ dialog.modal::backdrop {
   max-width: 100%;
 }
 .replay-sparkle {
-  color: #bc8856;
+  color: var(--color-line);
   font-size: 0.66em;
   vertical-align: middle;
 }
@@ -2819,7 +2824,7 @@ dialog.modal::backdrop {
   display: flex;
   align-items: center;
   gap: 9px;
-  color: #315342;
+  color: var(--color-primary-dark);
   font-size: 12px;
 }
 .replay-period-nav strong {
@@ -2838,7 +2843,7 @@ dialog.modal::backdrop {
   display: flex;
   justify-content: space-between;
   gap: 12px;
-  color: #7c8a7f;
+  color: var(--color-muted);
   text-transform: uppercase;
   font-size: 10px;
   letter-spacing: 1.15px;
@@ -2847,14 +2852,14 @@ dialog.modal::backdrop {
 }
 .replay-progress-rail {
   height: 5px;
-  background: #e6ebe3;
+  background: var(--color-surface-sunk);
   overflow: hidden;
   border-radius: 99px;
 }
 .replay-progress-rail i {
   display: block;
   height: 100%;
-  background: #b48655;
+  background: var(--color-accent);
   border-radius: 99px;
   transition: width 0.2s;
 }
@@ -2866,7 +2871,7 @@ dialog.modal::backdrop {
   min-height: 515px;
   box-shadow: 0 15px 35px #17382b16;
   border: 1px solid #ffffff29;
-  color: #f9fbf1;
+  color: var(--color-cream);
 }
 .replay-story:before {
   content: "";
@@ -2897,42 +2902,52 @@ dialog.modal::backdrop {
 .replay-theme-aurora {
   background:
     radial-gradient(circle at 85% 5%, #71958360, transparent 36%),
-    linear-gradient(140deg, #123b32, #28604d 63%, #54846c);
+    linear-gradient(
+      140deg,
+      var(--color-primary-dark),
+      var(--color-primary-dark) 63%,
+      var(--color-primary)
+    );
 }
 .replay-theme-ink {
   background:
     radial-gradient(circle at 15% 25%, #447a875c, transparent 42%),
-    linear-gradient(130deg, #182a44, #344c71 70%, #587b89);
+    linear-gradient(130deg, var(--color-text), var(--color-teal) 70%, var(--color-teal));
 }
 .replay-theme-coral {
   background:
     radial-gradient(circle at 20% 80%, #faebbe35, transparent 39%),
-    linear-gradient(125deg, #6a3f4b, #a06161 62%, #ba816c);
+    linear-gradient(125deg, var(--color-danger), var(--color-danger) 62%, var(--color-danger));
 }
 .replay-theme-sage {
   background:
     radial-gradient(circle at 85% 20%, #cce0a042, transparent 34%),
-    linear-gradient(120deg, #284b3f, #487366 62%, #70917c);
+    linear-gradient(
+      120deg,
+      var(--color-primary-dark),
+      var(--color-primary) 62%,
+      var(--color-primary)
+    );
 }
 .replay-theme-violet {
   background:
     radial-gradient(circle at 82% 15%, #b6a1d050, transparent 34%),
-    linear-gradient(130deg, #3b3257, #61537a 60%, #7b6e92);
+    linear-gradient(130deg, var(--color-text), var(--color-primary) 60%, var(--color-primary));
 }
 .replay-theme-gold {
   background:
     radial-gradient(circle at 85% 12%, #ffefd656, transparent 39%),
-    linear-gradient(125deg, #785140, #a16d4e 65%, #be8860);
+    linear-gradient(125deg, var(--color-accent), var(--color-accent) 65%, var(--color-accent));
 }
 .replay-theme-mint {
   background:
     radial-gradient(circle at 85% 20%, #c5e4b250, transparent 38%),
-    linear-gradient(120deg, #255952, #317b77 62%, #65a7a0);
+    linear-gradient(120deg, var(--color-primary-dark), var(--color-teal) 62%, var(--color-primary));
 }
 .replay-theme-night {
   background:
     radial-gradient(circle at 82% 15%, #5f8ea452, transparent 36%),
-    linear-gradient(130deg, #243249, #3c5272 63%, #5d7b8d);
+    linear-gradient(130deg, var(--color-text), var(--color-teal) 63%, var(--color-teal));
 }
 .replay-story-decoration {
   font-family: Georgia, serif;
@@ -2972,7 +2987,7 @@ dialog.modal::backdrop {
 }
 .replay-slide-tag {
   margin-top: 40px;
-  color: #f4dfa9;
+  color: var(--color-cream);
   font-weight: 800;
   font-size: 11px;
   letter-spacing: 2px;
@@ -3000,19 +3015,19 @@ dialog.modal::backdrop {
     Georgia,
     serif;
   letter-spacing: -4px;
-  color: #f7ecbc;
+  color: var(--color-cream);
 }
 .replay-hero-label {
   font-size: 15px;
   font-weight: 800;
   margin: 11px 0 0;
-  color: #fdf3d3;
+  color: var(--color-cream);
 }
 .replay-hero-rule {
   width: 70px;
   height: 4px;
   border-radius: 99px;
-  background: #f0d499;
+  background: var(--color-accent);
   margin: 20px 0;
 }
 .replay-hero-quote {
@@ -3021,7 +3036,7 @@ dialog.modal::backdrop {
     450 clamp(17px, 2vw, 24px)/1.4 "Newsreader",
     Georgia,
     serif;
-  color: #f0f7ed;
+  color: var(--color-cream);
   margin: 3px 0 20px;
 }
 .replay-facts {
@@ -3045,7 +3060,7 @@ dialog.modal::backdrop {
     500 clamp(24px, 3.3vw, 42px)/1.05 "Newsreader",
     Georgia,
     serif;
-  color: #fff3ca;
+  color: var(--color-cream);
   overflow-wrap: anywhere;
 }
 .replay-fact span {
@@ -3055,7 +3070,7 @@ dialog.modal::backdrop {
 }
 .replay-fact small {
   font-size: 10px;
-  color: #dfe8e1;
+  color: var(--color-cream);
 }
 .replay-muted {
   font-size: 11px;
@@ -3090,7 +3105,7 @@ dialog.modal::backdrop {
 }
 .replay-spark-value {
   min-height: 15px;
-  color: #f8e9bd;
+  color: var(--color-cream);
   font-size: 10px;
   white-space: nowrap;
   font-weight: 800;
@@ -3115,7 +3130,7 @@ dialog.modal::backdrop {
   display: block;
   width: 80%;
   border-radius: 5px 5px 0 0;
-  background: linear-gradient(180deg, #efdfab, #d2aa71);
+  background: linear-gradient(180deg, var(--color-accent-light), var(--color-accent));
   min-height: 0;
 }
 .replay-spark-col small {
@@ -3148,7 +3163,7 @@ dialog.modal::backdrop {
     500 27px/1.1 "Newsreader",
     Georgia,
     serif;
-  color: #fff1c6;
+  color: var(--color-cream);
 }
 .replay-book-grid {
   display: grid;
@@ -3170,8 +3185,8 @@ dialog.modal::backdrop {
   z-index: 2;
   right: 7px;
   top: 6px;
-  background: #fff8e6;
-  color: #385847;
+  background: var(--color-surface);
+  color: var(--color-primary-dark);
   border-radius: 7px;
   padding: 4px 7px;
   font-size: 11px;
@@ -3226,7 +3241,7 @@ dialog.modal::backdrop {
 }
 .replay-book > small {
   font-size: 10px;
-  color: #f8e7ae;
+  color: var(--color-cream);
   font-weight: 800;
 }
 .replay-mode-rail {
@@ -3243,13 +3258,13 @@ dialog.modal::backdrop {
   min-width: 0;
 }
 .replay-mode-reading {
-  background: #e1d8a8 !important;
+  background: var(--color-accent) !important;
 }
 .replay-mode-audiobook {
-  background: #91c6df !important;
+  background: var(--color-teal-light) !important;
 }
 .replay-mode-read_listen {
-  background: #e5a9ac !important;
+  background: var(--color-danger-light) !important;
 }
 .replay-mode-list {
   display: grid;
@@ -3266,7 +3281,7 @@ dialog.modal::backdrop {
 }
 .replay-mode-list small {
   font-size: 11px;
-  color: #f4f0d2;
+  color: var(--color-cream);
   min-width: 60px;
   text-align: right;
 }
@@ -3298,11 +3313,11 @@ dialog.modal::backdrop {
   display: block;
   height: 100%;
   border-radius: 99px;
-  background: #f3dfaa;
+  background: var(--color-accent-light);
 }
 .replay-clock-row strong {
   text-align: right;
-  color: #f8e5ad;
+  color: var(--color-cream);
   font-size: 11px;
 }
 .replay-goal-number {
@@ -3311,7 +3326,7 @@ dialog.modal::backdrop {
     Georgia,
     serif;
   letter-spacing: -2px;
-  color: #fff0c3;
+  color: var(--color-cream);
 }
 .replay-goal-caption {
   font-size: 14px;
@@ -3326,14 +3341,14 @@ dialog.modal::backdrop {
 .replay-goal-meter div {
   height: 100%;
   border-radius: 99px;
-  background: #f5e0a8;
+  background: var(--color-accent-light);
 }
 .replay-goal-labels {
   display: flex;
   justify-content: space-between;
   gap: 15px;
   margin-top: 9px;
-  color: #f3f1dd;
+  color: var(--color-cream);
   font-size: 11px;
   font-weight: 700;
 }
@@ -3352,11 +3367,11 @@ dialog.modal::backdrop {
   font:
     500 27px Georgia,
     serif;
-  color: #f3e0aa;
+  color: var(--color-cream);
 }
 .replay-challenge span {
   font-size: 11px;
-  color: #eef2e3;
+  color: var(--color-cream);
   text-align: right;
 }
 .replay-genre-list {
@@ -3374,7 +3389,7 @@ dialog.modal::backdrop {
   overflow: hidden;
 }
 .replay-genre-row > span {
-  color: #f4e1b2;
+  color: var(--color-cream);
   font-size: 12px;
   font-weight: 850;
 }
@@ -3387,19 +3402,19 @@ dialog.modal::backdrop {
   overflow-wrap: anywhere;
 }
 .replay-genre-row small {
-  color: #f7e3b7;
+  color: var(--color-cream);
   font-size: 10px;
 }
 .replay-genre-row i {
   position: absolute;
   bottom: 0;
   height: 4px;
-  background: #e7c48e;
+  background: var(--color-accent);
   border-radius: 8px;
 }
 .replay-final-mark {
   font-size: 65px;
-  color: #f9deb1;
+  color: var(--color-cream);
   text-shadow: 0 0 25px #f6ecc354;
   margin-bottom: 7px;
 }
@@ -3416,7 +3431,7 @@ dialog.modal::backdrop {
   border-radius: 14px;
   padding: 24px;
   background: #ffffff17;
-  color: #f8f9e9;
+  color: var(--color-cream);
   font-size: 13px;
   line-height: 1.55;
 }
@@ -3460,25 +3475,25 @@ dialog.modal::backdrop {
   padding: 0;
   border-radius: 50%;
   border: 0;
-  background: #cbd5cb;
+  background: var(--color-border);
 }
 .replay-dots button.active {
   width: 26px;
   border-radius: 10px;
-  background: #b48955;
+  background: var(--color-accent);
 }
 .replay-source-note {
   max-width: 730px;
   margin: 14px auto 0;
   text-align: center;
-  color: #849287;
+  color: var(--color-muted);
   font-size: 10px;
   line-height: 1.7;
 }
 .replay-sharing-notice,
 .replay-empty-banner {
-  background: #f0f4ec;
-  color: #647b65;
+  background: var(--color-surface-sunk);
+  color: var(--color-muted);
   border-radius: 10px;
   padding: 11px 14px;
   line-height: 1.5;
@@ -3520,7 +3535,7 @@ dialog.modal::backdrop {
 .replay-mini-genre-track i {
   display: block;
   height: 100%;
-  background: #f2d49f;
+  background: var(--color-accent);
   border-radius: 8px;
 }
 @media (max-width: 650px) {

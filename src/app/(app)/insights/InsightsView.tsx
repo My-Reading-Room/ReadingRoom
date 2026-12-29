@@ -1,104 +1,97 @@
 "use client";
 
 import Link from "next/link";
-import { useMemo, useState } from "react";
+import { useCallback, useState } from "react";
 
 import { BookCover } from "@/components/BookCover";
 import { Modal } from "@/components/Modal";
+import type { InsightsData } from "@/data/insights";
+import { useInsightFilters } from "@/hooks/useInsightFilters";
+import { useInsightsContext } from "@/hooks/useInsightsContext";
 import { bookChartColors } from "@/lib/book-chart-colors";
 import { STATUS_TEXT } from "@/lib/book-display";
 import {
-  dailyGoalForYear,
+  combinedPageTotals,
   formatTime,
   modeOf,
-  combinedPageTotals,
   pageTotals,
-  periodGroups,
-  periodSpec,
   shortDate,
   streaks,
   sumOf,
-  type InsightPeriod,
 } from "@/lib/insights-period";
 import { insightBooks } from "@/lib/library-drilldown";
 import { completedBooksInYear, readingPasses } from "@/lib/reading-history";
-import {
-  bookActivitySummary,
-  dailyGoalTargetAt,
-  dailyReadingGoalStats,
-} from "@/lib/reading-metrics";
-import {
-  anchoredGoalHistory,
-  profileTrackingStart,
-  sessionsInReportingPeriod,
-} from "@/lib/tracking-start";
+import { bookActivitySummary, dailyReadingGoalStats } from "@/lib/reading-metrics";
+import { numberInWords } from "@/lib/today";
 import type { IsoDate } from "@/lib/types";
-import type { InsightsData } from "@/data/insights";
 
 import { ActivityChart, GoalVsActualChart, Heatmap, Kpi } from "./charts";
-import {
-  MODE_TEXT,
-  SPEED_KEYS,
-  type InsightsContext,
-  type Metric,
-  type ModeFilter,
-} from "./context";
+import { MODE_TEXT, SPEED_KEYS, type ModeFilter } from "./context";
 import { AnnualGoalForm, DailyGoalForm } from "./GoalForms";
+import { InsightsNav } from "./InsightsNav";
 import { BookDaysCard, HabitsSection, LibrarySection, SpeedPanel } from "./sections";
 
 type Drill = { kind: string; value: string; label: string };
+export type InsightSection = "overview" | "habits" | "pace" | "books" | "friend";
 
-export function InsightsView({ data, today }: { data: InsightsData; today: IsoDate }) {
+const TITLES: Record<Exclude<InsightSection, "overview" | "friend">, string> = {
+  habits: "When you read",
+  pace: "How fast you read",
+  books: "Your books, up close",
+};
+const SECTION_LINKS = [
+  {
+    href: "/insights/habits",
+    label: "Habits",
+    text: "Time of day, day of week, session length, 12 week consistency and goal history",
+  },
+  {
+    href: "/insights/pace",
+    label: "Pace",
+    text: "Speed by format, book and genre, and how many days each book takes you",
+  },
+  {
+    href: "/insights/books",
+    label: "Books",
+    text: "Genres, ratings, series, rereads, and how long books wait for you",
+  },
+  {
+    href: "/insights/replay",
+    label: "Replay",
+    text: "Story recaps of each finished week, month and year",
+  },
+];
+const capital = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
+
+/**
+ * One Insights section (Overview, Habits, Pace or Books). Filters live in the
+ * address via useInsightFilters; every chart reads the shared ctx from
+ * useInsightsContext, so the numbers match across sections.
+ */
+export function InsightsView({
+  data,
+  today,
+  section,
+}: {
+  data: InsightsData;
+  today: IsoDate;
+  section: InsightSection;
+}) {
   const thisYear = Number(today.slice(0, 4));
-  const [view, setView] = useState<"summary" | "detailed">("summary");
-  const [period, setPeriod] = useState<InsightPeriod>("week");
-  const [year, setYear] = useState(thisYear);
-  const [bookFilter, setBookFilter] = useState("all");
-  const [mode, setMode] = useState<ModeFilter>("all");
-  const [metric, setMetric] = useState<Metric>("minutes");
+  const filters = useInsightFilters(thisYear);
+  const { period, year, book: bookFilter, mode, metric, update } = filters;
   const [showAllBookDays, setShowAllBookDays] = useState(false);
   const [drill, setDrill] = useState<Drill | null>(null);
-
-  const ctx = useMemo<InsightsContext>(() => {
-    const trackingStart = profileTrackingStart(data.profile);
-    const goalHistory = anchoredGoalHistory(
-      data.goalHistory,
-      trackingStart,
-      data.profile?.tracking_start_goal_minutes,
-    );
-    const goalForYear = (y: number) => dailyGoalForYear(data.goals, y);
-    const spec = periodSpec(period, today, year);
-    const filtered = data.sessions.filter(
-      (s) =>
-        (mode === "all" || modeOf(s) === mode) &&
-        (bookFilter === "all" || s.user_book_id === bookFilter),
-    );
-    const window = { periodStart: spec.start, periodEnd: spec.end, today, trackingStart };
-    return {
-      books: data.books,
-      sessions: data.sessions,
-      entries: sessionsInReportingPeriod(filtered, window),
-      speedRows: sessionsInReportingPeriod(
-        data.sessions.filter((s) => bookFilter === "all" || s.user_book_id === bookFilter),
-        window,
-      ),
-      today,
-      trackingStart,
-      goalHistory,
-      period,
-      spec,
-      groups: periodGroups(period, spec),
-      bookFilter,
-      mode,
-      metric,
-      targetForDate: (date) =>
-        dailyGoalTargetAt(goalHistory, date, goalForYear(Number(date.slice(0, 4)))),
-      dailyGoalForYear: goalForYear,
-      bookById: new Map(data.books.map((b) => [b.id, b])),
-      openDrill: (kind, value, label) => setDrill({ kind, value, label }),
-      editable: data.editable,
-    };
-  }, [data, today, period, year, bookFilter, mode, metric]);
+  const openDrill = useCallback(
+    (kind: string, value: string, label: string) => setDrill({ kind, value, label }),
+    [],
+  );
+  const ctx = useInsightsContext(
+    data,
+    today,
+    { period, year, book: bookFilter, mode: mode as ModeFilter, metric },
+    openDrill,
+  );
 
   const { entries, spec } = ctx;
   const minutes = sumOf(entries, "duration_minutes");
@@ -151,130 +144,104 @@ export function InsightsView({ data, today }: { data: InsightsData; today: IsoDa
   const drillBooks = drill
     ? insightBooks(data.books, { kind: drill.kind, value: drill.value, today })
     : [];
+  const pace = pageMinutes ? totals.physical / (pageMinutes / 60) : null;
 
-  const metricToggle = (
-    <div className="segmented">
-      {(["minutes", "pages"] as const).map((m) => (
-        <button
-          key={m}
-          type="button"
-          className={`seg-btn ${metric === m ? "active" : ""}`}
-          aria-pressed={metric === m}
-          onClick={() => setMetric(m)}
+  const title =
+    section === "overview" || section === "friend"
+      ? period === "week"
+        ? "How the week went"
+        : period === "month"
+          ? "How the month went"
+          : `How ${year} went`
+      : TITLES[section];
+
+  const filtersBlock = (
+    <div className="insights-filters">
+      <div className="insights-toggle" role="group" aria-label="Period">
+        {(
+          [
+            ["week", "Week"],
+            ["month", "Month"],
+            ["year", "Year"],
+          ] as const
+        ).map(([id, label]) => (
+          <button
+            key={id}
+            type="button"
+            aria-pressed={period === id}
+            onClick={() => update({ period: id })}
+          >
+            {label}
+          </button>
+        ))}
+      </div>
+      {period === "year" && (
+        <select
+          className="select insights-select"
+          aria-label="Year"
+          value={year}
+          onChange={(e) => update({ year: e.target.value })}
         >
-          {m === "minutes" ? "Time" : "Pages"}
-        </button>
-      ))}
+          {Array.from({ length: 7 }, (_, i) => thisYear - i).map((y) => (
+            <option key={y}>{y}</option>
+          ))}
+        </select>
+      )}
+      <select
+        className="select insights-select"
+        aria-label="Filter by book"
+        value={bookFilter}
+        onChange={(e) => update({ book: e.target.value })}
+      >
+        <option value="all">All books</option>
+        {[...data.books]
+          .sort((a, b) => a.title.localeCompare(b.title))
+          .map((b) => (
+            <option key={b.id} value={b.id}>
+              {b.title}
+            </option>
+          ))}
+      </select>
+      <select
+        className="select insights-select"
+        aria-label="Filter by format"
+        value={mode}
+        onChange={(e) => update({ mode: e.target.value })}
+      >
+        <option value="all">Every format</option>
+        {SPEED_KEYS.map((k) => (
+          <option key={k} value={k}>
+            {MODE_TEXT[k]}
+          </option>
+        ))}
+      </select>
     </div>
   );
 
   const header = (
-    <>
-      <div
-        className="segmented insights-view-toggle"
-        role="group"
-        aria-label="Insights detail level"
-      >
-        {(["summary", "detailed"] as const).map((v) => (
-          <button
-            key={v}
-            type="button"
-            className={`seg-btn ${view === v ? "active" : ""}`}
-            aria-pressed={view === v}
-            onClick={() => setView(v)}
-          >
-            {v === "summary" ? "Quick summary" : "Detailed Insights"}
-          </button>
-        ))}
-      </div>
-      <div className="toolbar space">
-        <div className="segmented">
-          {(
-            [
-              ["week", "This Week"],
-              ["month", "This Month"],
-              ["year", "This Year · Monthly"],
-            ] as const
-          ).map(([id, label]) => (
-            <button
-              key={id}
-              type="button"
-              className={`seg-btn ${period === id ? "active" : ""}`}
-              aria-pressed={period === id}
-              onClick={() => setPeriod(id)}
-            >
-              {label}
-            </button>
-          ))}
-        </div>
-        <div className="inline">
-          {period === "year" && (
-            <select
-              className="select insight-year"
-              aria-label="Year"
-              value={year}
-              onChange={(e) => setYear(Number(e.target.value))}
-            >
-              {Array.from({ length: 7 }, (_, i) => thisYear - i).map((y) => (
-                <option key={y}>{y}</option>
-              ))}
-            </select>
-          )}
-          <select
-            className="select insight-book"
-            aria-label="Filter by book"
-            value={bookFilter}
-            onChange={(e) => setBookFilter(e.target.value)}
-          >
-            <option value="all">All books</option>
-            {[...data.books]
-              .sort((a, b) => a.title.localeCompare(b.title))
-              .map((b) => (
-                <option key={b.id} value={b.id}>
-                  {b.title}
-                </option>
-              ))}
-          </select>
-          <select
-            className="select insight-book"
-            aria-label="Filter by reading mode"
-            value={mode}
-            onChange={(e) => setMode(e.target.value as ModeFilter)}
-          >
-            <option value="all">All reading modes</option>
-            {SPEED_KEYS.map((k) => (
-              <option key={k} value={k}>
-                {MODE_TEXT[k]}
-              </option>
-            ))}
-          </select>
-        </div>
-      </div>
-      <p className="section-sub period-caption">
-        {spec.label} ·{" "}
-        {period === "year"
-          ? "12 calendar months"
-          : period === "week"
-            ? "Sunday to Saturday"
-            : "Daily totals for the calendar month"}
+    <header className="insights-head">
+      <h1 className="page-title">{title}</h1>
+      <p className="insights-sub">
+        {spec.label}
         {ctx.trackingStart ? ` · Tracking since ${shortDate(ctx.trackingStart)}` : ""}
       </p>
-    </>
+      <InsightsNav />
+      {filtersBlock}
+    </header>
   );
 
-  const activityCard = (
-    <div className="card">
-      <div className="cardhead">
-        <div>
-          <h2 className="section-title">Reading activity by book</h2>
-          <p className="section-sub">
-            {metric === "minutes" ? "Minutes" : "Pages"} per {period === "year" ? "month" : "day"} ·
-            values shown above bars
-          </p>
-        </div>
-        {metricToggle}
-      </div>
-      <ActivityChart ctx={ctx} />
+  const metricToggle = (
+    <div className="insights-toggle" role="group" aria-label="Measure">
+      {(["minutes", "pages"] as const).map((m) => (
+        <button
+          key={m}
+          type="button"
+          aria-pressed={metric === m}
+          onClick={() => update({ metric: m })}
+        >
+          {m === "minutes" ? "Time" : "Pages"}
+        </button>
+      ))}
     </div>
   );
 
@@ -307,195 +274,90 @@ export function InsightsView({ data, today }: { data: InsightsData; today: IsoDa
     </Modal>
   );
 
-  if (view === "summary") {
-    const lead = top[0];
-    return (
-      <>
-        {header}
-        <section className="insights-quick">
-          <div className="eyebrow">At a glance</div>
-          <h2 className="section-title">{spec.label} snapshot</h2>
-          <div className="kpis summary-kpis">
-            <Kpi value={formatTime(minutes)} label="Reading time" />
-            <Kpi value={pages.toLocaleString("en-US")} label={pagesLabel} />
-            <Kpi value={activeDays} label="Days with activity" />
-            <Kpi value={entries.length} label="Sessions" />
-            <Kpi
-              value={`${periodGoal.daysMet}/${periodGoal.evaluatedDays}`}
-              label="Goal days met"
-            />
-            <Kpi value={periodBooks} label="Books read this period" />
-          </div>
-          <div className="grid2 summary-spotlights">
-            <div className="card">
-              <h3 className="small-title">Daily reading goal</h3>
-              <p className="section-sub">All reading methods count toward your goal</p>
-              <div className="goal-number">
-                {formatTime(dailyGoal.todayMinutes)} <span>of {dailyTarget} minutes today</span>
-              </div>
-              <div className="progress goal-progress">
-                <div style={{ width: `${goalPercent}%` }} />
-              </div>
-              <p className="tiny">
-                {dailyGoal.currentGoalStreak} day current goal streak · {periodGoal.daysMet} of{" "}
-                {periodGoal.evaluatedDays} tracked days met their goal
-              </p>
-            </div>
-            <div className="card">
-              <h3 className="small-title">Most-read book</h3>
-              {lead ? (
-                <div className="summary-book">
-                  <BookCover
-                    title={lead.b.title}
-                    author={lead.b.author}
-                    coverUrl={lead.b.cover_url}
-                    size="small"
-                  />
-                  <div>
-                    <strong>{lead.b.title}</strong>
-                    <p className="tiny">
-                      {formatTime(lead.minutes)} · {lead.sessions} sessions · {lead.readingDays}{" "}
-                      reading days
-                    </p>
-                  </div>
-                </div>
-              ) : (
-                <p className="text-sm muted">No reading logged in this period yet.</p>
-              )}
-              <div className="cardline" />
-              <p className="tiny">
-                {complete.length} books finished in {year} · {pct}% of the {goal}-book annual goal
-              </p>
-            </div>
-          </div>
-          {activityCard}
-          <button
-            className="btn primary summary-detail-button"
-            type="button"
-            onClick={() => setView("detailed")}
-          >
-            Explore detailed Insights →
-          </button>
-        </section>
-        {drillModal}
-      </>
-    );
-  }
-
-  return (
+  // Overview
+  const lead = top[0];
+  const leadShare = lead && minutes ? Math.round((lead.minutes / minutes) * 100) : 0;
+  const overviewBody = (
     <>
-      {header}
-      <nav className="insight-subnav" aria-label="Insights sections">
-        <a href="#insights-overview">Overview</a>
-        <a href="#insights-habits">Habits</a>
-        <a href="#insights-performance">Performance</a>
-        <a href="#insights-books">Books &amp; Library</a>
-      </nav>
-      <div id="insights-overview" />
-      <div className="kpis">
-        <Kpi value={formatTime(minutes)} label="Reading time" />
-        <Kpi value={pages.toLocaleString("en-US")} label={pagesLabel} />
-        <Kpi value={periodBooks} label="Books read" />
-        <Kpi value={activeDays} label="Active days" />
-        <Kpi value={entries.length} label="Reading sessions" />
-        <Kpi
-          value={pageMinutes ? (totals.physical / (pageMinutes / 60)).toFixed(1) : "—"}
-          label="Read pages / hour"
-        />
-        <Kpi value={totals.physical.toLocaleString("en-US")} label="Physical read pages" />
-        {pageProgress.estimated > 0 && (
-          <Kpi
-            value={`~${pageProgress.estimated.toLocaleString("en-US")}`}
-            label="Estimated pages (percentage logs)"
-          />
-        )}
-        <Kpi
-          value={totals.audioEquivalent.toLocaleString("en-US")}
-          label="Audiobook page-equivalents"
-        />
-      </div>
-      <div className="card settings-row">
-        <h2 className="section-title">Activity by reading mode</h2>
-        <p className="section-sub">
-          Listening and combined sessions are labeled separately; combined minutes are counted once.
+      <section className="insights-lead" aria-labelledby="insights-headline">
+        <h2 id="insights-headline">
+          {minutes
+            ? `${formatTime(minutes)} with ${periodBooks} ${periodBooks === 1 ? "book" : "books"}`
+            : "Nothing logged yet"}
+        </h2>
+        <p className="insights-sub">
+          {entries.length
+            ? `${capital(numberInWords(entries.length))} ${entries.length === 1 ? "session" : "sessions"} over ${numberInWords(activeDays)} ${activeDays === 1 ? "day" : "days"}.${
+                lead ? ` ${lead.b.title} took ${leadShare}% of your time.` : ""
+              }`
+            : "Log a session and this period fills in."}
         </p>
-        <div className="kpis">
-          {SPEED_KEYS.map((k) => (
-            <Kpi
-              key={k}
-              value={formatTime(
-                sumOf(
-                  entries.filter((s) => modeOf(s) === k),
-                  "duration_minutes",
-                ),
-              )}
-              label={MODE_TEXT[k]}
-            />
-          ))}
+        <div className="insights-chart">
+          <div className="insights-chart-head">{metricToggle}</div>
+          <ActivityChart ctx={ctx} />
         </div>
-      </div>
-      <div className="settings-row">{activityCard}</div>
+      </section>
 
-      <div id="insights-performance" className="insight-section-heading">
-        <div className="eyebrow">Pace &amp; efficiency</div>
-        <h2 className="section-title">Reading Performance</h2>
-      </div>
-      <SpeedPanel ctx={ctx} />
-      <BookDaysCard
-        ctx={ctx}
-        showAll={showAllBookDays}
-        onToggle={() => setShowAllBookDays((v) => !v)}
-      />
-
-      <div className="card goal settings-row">
-        <div className="cardhead">
-          <div>
-            <div className="eyebrow">{year} reading challenge</div>
-            <h2 className="section-title">Annual reading goal</h2>
-            <p className="section-sub">
-              Distinct books finished in the selected year, including imported completions.
-            </p>
-          </div>
-          {data.editable ? (
-            <AnnualGoalForm year={year} target={goal} />
-          ) : (
-            <span className="status-pill">{goal} books target</span>
-          )}
-        </div>
-        <div className="goal-number">
-          {complete.length} <span>of {goal} books completed</span>
-        </div>
-        <div className="progress goal-progress">
-          <div style={{ width: `${pct}%` }} />
-        </div>
-        <div className="inline goal-remaining">
-          <span>{Math.max(0, goal - complete.length)} books remaining</span>
-          <strong>{pct}% complete</strong>
-        </div>
-        {complete.length ? (
-          <div className="inline form-footer">
-            {complete.map((b) => {
-              const pass = readingPasses(b).find(
-                (x) =>
-                  x.status === "finished" &&
-                  Number(x.finished_year || x.finished_on?.slice(0, 4)) === year,
-              );
-              return (
-                <span key={b.id} className="status-pill finished">
-                  {b.title} ·{" "}
-                  {pass?.finished_on ? shortDate(pass.finished_on) : `${year} (year only)`}
-                </span>
-              );
-            })}
-          </div>
-        ) : (
-          <p className="tiny">
-            Finished books with a completion year or date count even if imported before tracking
-            began.
+      <section className="insights-stats" aria-label="Key numbers">
+        <div>
+          <p className="insights-stat">
+            {periodGoal.daysMet} of {periodGoal.evaluatedDays} days
           </p>
-        )}
-      </div>
+          <p>
+            met your {dailyTarget} minute goal.{" "}
+            {dailyGoal.currentGoalStreak > 0
+              ? `Your streak is ${dailyGoal.currentGoalStreak} ${dailyGoal.currentGoalStreak === 1 ? "day" : "days"}${dailyGoal.metToday ? "." : ", and today still counts."}`
+              : dailyGoal.metToday
+                ? "Today counts."
+                : "Read today to start a new streak."}
+          </p>
+        </div>
+        <div>
+          <p className="insights-stat">
+            {pace != null ? `${pace.toFixed(1)} pages an hour` : "No pace yet"}
+          </p>
+          <p>
+            {pace != null
+              ? `from ${totals.physical} pages read. Audiobook time is left out.`
+              : "Log pages with your minutes to measure it."}
+          </p>
+        </div>
+        <div>
+          <p className="insights-stat">
+            {complete.length} of {goal} books
+          </p>
+          <p>finished in {year}.</p>
+        </div>
+      </section>
 
+      {data.editable && (
+        <details className="book-fold insights-goals">
+          <summary>Change your goals</summary>
+          <div className="insights-goal-forms">
+            <AnnualGoalForm year={year} target={goal} />
+            <DailyGoalForm target={dailyTarget} />
+          </div>
+        </details>
+      )}
+
+      {section !== "friend" && (
+        <nav className="insights-more" aria-label="Look closer">
+          {SECTION_LINKS.map((l) => (
+            <Link
+              key={l.href}
+              // Filters travel along, except into Replay (it has its own period).
+              href={filters.query && l.label !== "Replay" ? `${l.href}?${filters.query}` : l.href}
+            >
+              <strong>{l.label}</strong>
+              <span>{l.text}</span>
+            </Link>
+          ))}
+        </nav>
+      )}
+    </>
+  );
+  const habitsBody = (
+    <>
       <div className="card daily-goal-card settings-row">
         <div className="cardhead">
           <div>
@@ -543,7 +405,6 @@ export function InsightsView({ data, today }: { data: InsightsData; today: IsoDa
         </p>
       </div>
       <GoalVsActualChart ctx={ctx} />
-
       <div className="grid2 settings-row">
         <div className="card">
           <h2 className="section-title">Reading streaks</h2>
@@ -567,7 +428,65 @@ export function InsightsView({ data, today }: { data: InsightsData; today: IsoDa
       </div>
 
       <HabitsSection ctx={ctx} />
-
+      <div className="card settings-row">
+        <h2 className="section-title">Activity by reading mode</h2>
+        <p className="section-sub">
+          Listening and combined sessions are labeled separately; combined minutes are counted once.
+        </p>
+        <div className="kpis">
+          {SPEED_KEYS.map((k) => (
+            <Kpi
+              key={k}
+              value={formatTime(
+                sumOf(
+                  entries.filter((s) => modeOf(s) === k),
+                  "duration_minutes",
+                ),
+              )}
+              label={MODE_TEXT[k]}
+            />
+          ))}
+        </div>
+      </div>
+    </>
+  );
+  const paceBody = (
+    <>
+      <div className="kpis">
+        <Kpi value={formatTime(minutes)} label="Reading time" />
+        <Kpi value={pages.toLocaleString("en-US")} label={pagesLabel} />
+        <Kpi value={periodBooks} label="Books read" />
+        <Kpi value={activeDays} label="Active days" />
+        <Kpi value={entries.length} label="Reading sessions" />
+        <Kpi
+          value={pageMinutes ? (totals.physical / (pageMinutes / 60)).toFixed(1) : "—"}
+          label="Read pages / hour"
+        />
+        <Kpi value={totals.physical.toLocaleString("en-US")} label="Physical read pages" />
+        {pageProgress.estimated > 0 && (
+          <Kpi
+            value={`~${pageProgress.estimated.toLocaleString("en-US")}`}
+            label="Estimated pages (percentage logs)"
+          />
+        )}
+        <Kpi
+          value={totals.audioEquivalent.toLocaleString("en-US")}
+          label="Audiobook page-equivalents"
+        />
+      </div>
+      <SpeedPanel ctx={ctx} />
+      <BookDaysCard
+        ctx={ctx}
+        showAll={showAllBookDays}
+        onToggle={() => setShowAllBookDays((v) => !v)}
+      />
+      <p className="tiny settings-row">
+        Read pages an hour leaves out audiobook-only sessions and never uses estimates.
+      </p>
+    </>
+  );
+  const booksBody = (
+    <>
       <div className="grid2 settings-row">
         <div className="card">
           <h2 className="section-title">Most-read books</h2>
@@ -622,7 +541,7 @@ export function InsightsView({ data, today }: { data: InsightsData; today: IsoDa
                 <div className="bar-track">
                   <div
                     className="bar-fill"
-                    style={{ width: `${(count / rateMax) * 100}%`, background: "#ba9558" }}
+                    style={{ width: `${(count / rateMax) * 100}%`, background: "#e3a857" }}
                   />
                 </div>
                 <span>{count}</span>
@@ -639,12 +558,86 @@ export function InsightsView({ data, today }: { data: InsightsData; today: IsoDa
         </div>
       </div>
 
+      <div className="card goal settings-row">
+        <div className="cardhead">
+          <div>
+            <div className="eyebrow">{year} reading challenge</div>
+            <h2 className="section-title">Annual reading goal</h2>
+            <p className="section-sub">
+              Distinct books finished in the selected year, including imported completions.
+            </p>
+          </div>
+          {data.editable ? (
+            <AnnualGoalForm year={year} target={goal} />
+          ) : (
+            <span className="status-pill">{goal} books target</span>
+          )}
+        </div>
+        <div className="goal-number">
+          {complete.length} <span>of {goal} books completed</span>
+        </div>
+        <div className="progress goal-progress">
+          <div style={{ width: `${pct}%` }} />
+        </div>
+        <div className="inline goal-remaining">
+          <span>{Math.max(0, goal - complete.length)} books remaining</span>
+          <strong>{pct}% complete</strong>
+        </div>
+        {complete.length ? (
+          <div className="inline form-footer">
+            {complete.map((b) => {
+              const pass = readingPasses(b).find(
+                (x) =>
+                  x.status === "finished" &&
+                  Number(x.finished_year || x.finished_on?.slice(0, 4)) === year,
+              );
+              return (
+                <span key={b.id} className="status-pill finished">
+                  {b.title} ·{" "}
+                  {pass?.finished_on ? shortDate(pass.finished_on) : `${year} (year only)`}
+                </span>
+              );
+            })}
+          </div>
+        ) : (
+          <p className="tiny">
+            Finished books with a completion year or date count even if imported before tracking
+            began.
+          </p>
+        )}
+      </div>
+
       <LibrarySection ctx={ctx} />
       <p className="tiny settings-row">
         Pages progressed includes physical-reading pages and audiobook-only print-edition
         page-equivalents, labeled separately, plus estimated pages from percentage logs when there
-        are any. Read pages/hour excludes audiobook-only sessions and never uses estimates.
+        are any.
       </p>
+    </>
+  );
+  // A friend's room shows every section on one page, without the section links.
+  const body =
+    section === "friend" ? (
+      <>
+        {overviewBody}
+        {habitsBody}
+        {paceBody}
+        {booksBody}
+      </>
+    ) : section === "overview" ? (
+      overviewBody
+    ) : section === "habits" ? (
+      habitsBody
+    ) : section === "pace" ? (
+      paceBody
+    ) : (
+      booksBody
+    );
+
+  return (
+    <>
+      {section === "friend" ? filtersBlock : header}
+      {body}
       {drillModal}
     </>
   );

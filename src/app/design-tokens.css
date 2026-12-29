@@ -39,12 +39,12 @@
   --gold: var(--color-accent);
   --red: var(--color-danger);
 
-  /* Data colors; the Insights rebuild (redesign step 5) moves these to the new palette. */
-  --color-chart-reading: #568468;
-  --color-chart-audiobook: #557fa0;
-  --color-chart-combined: #b28a56;
-  --color-chart-tbr: #628c71;
-  --color-chart-speed: #8572a1;
+  /* Data colors: reading teal, listening gold, both clay (matches insights/context.ts). */
+  --color-chart-reading: #1f6b82;
+  --color-chart-audiobook: #e3a857;
+  --color-chart-combined: #9c432b;
+  --color-chart-tbr: #7baf8d;
+  --color-chart-speed: #51447a;
 
   /* Fell: titles only, one weight (never bold). Newsreader: everything else.
      Pen: short notes of a few words at 24px or larger. */

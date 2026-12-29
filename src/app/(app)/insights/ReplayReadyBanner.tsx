@@ -45,7 +45,7 @@ export function ReplayReadyBanner({
             <Link
               key={item.key}
               className="btn primary"
-              href={`/recaps?kind=${item.kind}&end=${item.period.end}`}
+              href={`/insights/replay?kind=${item.kind}&end=${item.period.end}`}
               onClick={() => markSeen([item])}
             >
               {NAMES[item.kind]}: {item.period.label} →
