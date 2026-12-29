@@ -54,10 +54,20 @@
 }
 .section-sub,
 .subtitle {
-  margin: 4px 0 0;
   font-size: 16px;
   line-height: 1.45;
   color: var(--color-muted);
+}
+/* Room under every subtitle before what it introduces. */
+.subtitle {
+  margin: 4px 0 24px;
+}
+.section-sub {
+  margin: 4px 0 14px;
+}
+.small-title + form,
+.small-title + .formfield {
+  margin-top: 12px;
 }
 .tiny,
 .book-meta,
@@ -443,6 +453,104 @@
   border-bottom: 2px solid var(--color-line);
   background: none;
   font-size: 14px;
+}
+
+/* Compare: each collapsible group is a section with a Fell title; no panels. */
+.compare-group > summary,
+.compare-group > summary:hover,
+.compare-group[open] > summary,
+.compare-body {
+  padding-left: 0;
+  padding-right: 0;
+  background: none;
+}
+.compare-group > summary:hover strong {
+  text-decoration: underline;
+  text-underline-offset: 5px;
+}
+.compare-group > summary strong {
+  font: 26px/1.15 var(--font-heading);
+}
+.compare-group > summary small {
+  font-size: 15px;
+}
+.compare-body {
+  border-top: 1.5px dotted var(--color-line-soft);
+}
+
+.compare-card,
+.compare-heat-box,
+.compare-detail-disclosure {
+  padding: 14px 0;
+  border: 0;
+  border-bottom: 1.5px dotted var(--color-line-soft);
+  border-radius: 0;
+  background: none;
+  box-shadow: none;
+}
+.compare-detail-disclosure > summary {
+  min-height: 44px;
+  padding: 12px 0;
+  font-size: 16px;
+  color: var(--color-link);
+  text-decoration: underline;
+  text-underline-offset: 5px;
+}
+.compare-detail-disclosure > summary:hover {
+  background: none;
+}
+.compare-detail-disclosure > .compare-card {
+  border-top: 0;
+}
+.compare-card .small-title {
+  font-size: 22px;
+}
+.compare-heat-box h4 {
+  font: 19px/1.2 var(--font-heading);
+  color: var(--color-primary-dark);
+}
+.compare-card .tiny,
+.compare-heat-box .tiny {
+  font-size: 14px;
+}
+.compare-column-head {
+  font-size: 14px;
+  border-bottom: 2px solid var(--color-line);
+}
+.compare-data-row {
+  border-bottom: 1.5px dotted var(--color-line-soft);
+  font-size: 15px;
+}
+.compare-number {
+  font-size: 15px;
+}
+.compare-unit,
+.compare-graph-label,
+.compare-scroll-hint,
+.compare-hbar-title,
+.compare-tag-label {
+  font-size: 13px;
+}
+.compare-book-rating {
+  font-size: 14px;
+}
+.compare-tag {
+  position: relative;
+  isolation: isolate;
+  padding: 3px 10px;
+  border: 0;
+  border-radius: 0;
+  background: none;
+  font-size: 13px;
+}
+.compare-tag::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background: var(--color-surface-sunk);
+  border-radius: 4px 8px 5px 3px;
+  filter: url(#cut);
 }
 
 @media (max-width: 760px) {
