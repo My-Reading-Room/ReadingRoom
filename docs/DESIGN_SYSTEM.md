@@ -88,7 +88,7 @@ kept outside the repo. When the icons change, raise `VERSION` in `public/sw.js`.
 | `ShelfStack` | `src/components/shelf/` | Phone strip; opens to an overview, then "Show all" (50 at a time) |
 | `BookSpine` | `src/components/shelf/` | Upright on the shelf, lying flat in the stack; a link with a full label |
 | `PhoneNav` | `src/components/shelf/` | Today, Insights, Log (gold), Friends, Groups |
-| `BookCover` | `src/components/` | Plain cover in the spine's colour; the real image on top when it loads |
+| `BookCover` | `src/components/` | While loading: the spine colour, painted, no text. Loaded: the image. No cover or a failed one: the spine's brush texture with title and author |
 | `Avatar` | `src/components/` | The reader's animal (`public/avatars/*.svg`) or their initials |
 | `TodayCandle` | `src/components/` | Goal candle; the caption beside it states the numbers |
 | `WeekStack` | `src/app/(app)/today/` | This week's minutes stacked by book, values written as text |
@@ -104,7 +104,7 @@ still orders the shelf. Shelf rules (order, size, colour, symbol, wording) are p
 | --- | --- |
 | `/` | Today, or Welcome when the library is empty |
 | `/today` | Today |
-| `/insights`, `/insights/habits`, `/pace`, `/books`, `/replay` | Insights in five sections; filters in the address (`useInsightFilters`) |
+| `/insights`, `/insights/habits`, `/pace`, `/books`, `/replay` | Insights; filters in the address (`useInsightFilters`). Replay is the current year so far and exists only December 10–31 (`replayWindowOpen`) |
 | `/books` | Every book: list, filters and bulk shelving |
 | `/books/add` (`?section=import`, `shelves`) | Add a book, import, your shelves |
 | `/books/[id]`, `/books/[id]/edit` | A book; editing it |
@@ -121,7 +121,15 @@ via `src/lib/legacy-redirects.ts`, keeping their query strings.
 
 `design-tokens.css` → `globals.css` (base, forms, auth) → `components.css` (older shared
 components, now on tokens) → `paint.css` → `shelf-nav.css` → `today.css` → `book.css` →
-`log.css` → `insights.css` → `friends.css`. New page styles go in the file for that area.
+`log.css` → `insights.css` → `friends.css` → `paper.css`. New page styles go in the file for that area.
+
+`paper.css` restyles the older shared components as **paper sections**: no boxes or tiles. A
+`.card` is a section under a hand-inked rule with a Fell title; numbers (`.kpi-num`, speed
+values, feed counts) are handwritten in clay; bars are a rough track with a painted fill; pills
+are small painted patches; `.btn.primary` is the painted clay button and other `.btn`s are
+underlined text actions; toggles (`.segmented`, feed filters) are underlined choices; list items
+and table rows are separated by dotted rules. New screens should use this look rather than
+adding bordered, rounded boxes.
 
 ## 9. Accessibility checklist (every page)
 
@@ -137,5 +145,5 @@ components, now on tokens) → `paint.css` → `shelf-nav.css` → `today.css` �
 
 Kept as they were, in the new colours and fonts: changing a book's edition, writing a review,
 putting a book on one of your shelves from its page, correcting the dates of an earlier
-reading, scanning a barcode, and the inner cards of Insights'
-Habits, Pace and Books sections. Painted covers are saved on the canvas for later.
+reading and scanning a barcode. Insights' inner sections and Settings now use the paper-section
+look (`paper.css`) without their own artboards.
