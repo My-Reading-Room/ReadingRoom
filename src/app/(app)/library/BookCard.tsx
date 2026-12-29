@@ -1,8 +1,10 @@
 import Link from "next/link";
 
 import { BookCover } from "@/components/BookCover";
-import { ACTIVITY_LABELS, formatRating, statusText } from "@/lib/book-display";
+import { ACTIVITY_LABELS, statusText } from "@/lib/book-display";
 import type { LibraryBook } from "@/data/library";
+import { Icon } from "@/components/Icon";
+import { Rating } from "@/components/Rating";
 
 export function BookCard({ book }: { book: LibraryBook }) {
   const progress =
@@ -16,8 +18,9 @@ export function BookCard({ book }: { book: LibraryBook }) {
         <div className="book-card-title">
           {book.title}{" "}
           {book.favorite && (
-            <span className="heart" aria-label="Favorite">
-              ♥
+            <span className="heart">
+              <Icon name="heart" className="tinted" />
+              <span className="sr-only">Favorite</span>
             </span>
           )}
         </div>
@@ -25,7 +28,7 @@ export function BookCard({ book }: { book: LibraryBook }) {
         <div className="book-meta">
           <span className={`status-pill ${book.status}`}>{statusText(book.status)}</span>
           <br />
-          {formatRating(book.rating) ?? "Unrated"}
+          {book.rating == null ? "Unrated" : <Rating value={Number(book.rating)} />}
           {book.page_count ? ` · ${book.page_count} pages` : ""}
         </div>
         {book.modes.length > 0 && (

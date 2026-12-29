@@ -1,4 +1,4 @@
-import { formatRating } from "@/lib/book-display";
+import { Rating } from "./Rating";
 
 /** A review's text, hidden behind a click when it contains spoilers. */
 export function ReviewBody({
@@ -13,7 +13,11 @@ export function ReviewBody({
   const text = <p className="review-body">{body}</p>;
   return (
     <div className="review">
-      {rating != null && <p className="review-rating">{formatRating(rating)}</p>}
+      {rating != null && (
+        <p className="review-rating">
+          <Rating value={Number(rating)} />
+        </p>
+      )}
       {spoiler ? (
         <details>
           <summary>Contains spoilers · show review</summary>

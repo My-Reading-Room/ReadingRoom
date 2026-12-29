@@ -2,10 +2,11 @@
 
 import { useEffect, useRef, useState, useTransition } from "react";
 
+import { Avatar } from "@/components/Avatar";
 import { useActionForm } from "@/hooks/useActionForm";
 import { useLocalToday } from "@/hooks/useLocalToday";
 import { useSignOut } from "@/hooks/useSignOut";
-
+import { AVATARS, avatarName } from "@/lib/avatars";
 import type { FriendRow } from "@/lib/friendship";
 
 import {
@@ -13,6 +14,7 @@ import {
   changePassword,
   createFriendCode,
   redeemFriendCode,
+  saveAvatar,
   saveProfile,
   saveTrackingStart,
   type SettingsState,
@@ -24,6 +26,59 @@ function Result({ state }: { state: SettingsState }) {
     <div className={`notice ${state.error ? "error" : ""}`} role={state.error ? "alert" : "status"}>
       {state.error ?? state.message}
     </div>
+  );
+}
+
+/**
+ * Pick one of the sixteen animals (or initials) as a fieldset of real radio
+ * buttons: arrow keys and screen readers work without extra code. The choice
+ * is marked by a gold patch, bold text and an underline, not colour alone.
+ */
+export function AvatarPicker({ name, current }: { name: string; current: string | null }) {
+  const { state, pending, onSubmit } = useActionForm<SettingsState>(saveAvatar, {});
+  const [choice, setChoice] = useState(current ?? "");
+  return (
+    <form onSubmit={onSubmit} className="avatar-picker">
+      <fieldset>
+        <legend className="sr-only">Your animal</legend>
+        <div className="avatar-grid">
+          {AVATARS.map((id) => (
+            <label key={id} className="avatar-option">
+              <input
+                type="radio"
+                name="avatar"
+                value={id}
+                checked={choice === id}
+                onChange={() => setChoice(id)}
+              />
+              <Avatar name={name} avatar={id} size={56} />
+              <span>{avatarName(id)}</span>
+            </label>
+          ))}
+          <label className="avatar-option">
+            <input
+              type="radio"
+              name="avatar"
+              value=""
+              checked={choice === ""}
+              onChange={() => setChoice("")}
+            />
+            <Avatar name={name} size={56} />
+            <span>My initials</span>
+          </label>
+        </div>
+      </fieldset>
+      <div className="avatar-picker-footer">
+        <button
+          className="btn-paint"
+          type="submit"
+          disabled={pending || choice === (current ?? "")}
+        >
+          {pending ? "Saving…" : "Save my animal"}
+        </button>
+        <Result state={state} />
+      </div>
+    </form>
   );
 }
 

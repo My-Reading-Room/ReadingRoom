@@ -9,6 +9,7 @@ import { useIsbnScanner } from "@/hooks/useIsbnScanner";
 import { useLocalToday } from "@/hooks/useLocalToday";
 import { STATUS_TEXT } from "@/lib/book-display";
 import type { CatalogBook } from "@/lib/catalog";
+import { Icon } from "@/components/Icon";
 
 import { GenrePicker } from "../../books/[id]/GenrePicker";
 import { addCatalogBook, addManualBook, type AddState } from "./actions";
@@ -97,7 +98,13 @@ export function AddBooks({ fromLog = false }: { fromLog?: boolean }) {
               type="button"
               onClick={scanner.active ? scanner.stop : scanner.start}
             >
-              {scanner.active ? "Stop camera" : "📷 Scan ISBN"}
+              {scanner.active ? (
+                "Stop camera"
+              ) : (
+                <>
+                  <Icon name="scan" /> Scan ISBN
+                </>
+              )}
             </button>
           </form>
           {scanner.active && (

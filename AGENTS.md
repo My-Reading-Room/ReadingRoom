@@ -15,3 +15,7 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
 Upgrade reminders emitted by this project's installed Next.js CLI during `next dev` or `next build` are part of the `experimental.agentUpgrade` workflow. Follow these reminders' instructions while respecting user instructions declining upgrades.
 
 <!-- END:nextjs-agent-upgrade -->
+
+## My Reading Room: design and process
+
+Before changing any screen, read `docs/AGENT_DESIGN_GUIDE.md` (and `docs/DESIGN_SYSTEM.md` for details). Open or find a GitHub issue first and work on a branch off `develop`.

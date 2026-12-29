@@ -24,7 +24,7 @@ export async function getFriendsData() {
   const [profiles, books, sessions, goals, goalHistory] = await Promise.all([
     supabase
       .from("profiles")
-      .select("id,display_name,created_at,tracking_start_date,tracking_start_goal_minutes")
+      .select("id,display_name,avatar,created_at,tracking_start_date,tracking_start_goal_minutes")
       .in("id", readers)
       .then((r) => r.data ?? []),
     fetchAllRows<UserBook>((from, to) =>

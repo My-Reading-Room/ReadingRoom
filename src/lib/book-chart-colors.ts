@@ -9,22 +9,22 @@
 import type { BookInput, SessionInput } from "./types";
 
 export const BOOK_CHART_PALETTE = Object.freeze([
-  "#277F98", // ocean blue
-  "#C47738", // burnt orange
-  "#7962A9", // amethyst
-  "#47865A", // leaf green
-  "#B64D78", // raspberry
-  "#526EB8", // cobalt
-  "#A48A36", // ochre
-  "#258F86", // turquoise
-  "#975847", // clay
-  "#9574A5", // plum
-  "#7C9041", // olive
-  "#4C7085", // slate
-  "#CC6450", // coral
-  "#4E8B8E", // blue-green
-  "#9D6790", // orchid
-  "#826F43", // umber
+  "#E3A857", // gold (first book in charts, per the redesign)
+  "#1F6B82", // teal (second book)
+  "#9C432B", // clay
+  "#7BAF8D", // sage
+  "#51447A", // indigo
+  "#CB7E3E", // burnt orange
+  "#8FBBC0", // mist blue
+  "#7D3E4B", // wine
+  "#A8703C", // walnut
+  "#3B7C88", // sea
+  "#D98B5F", // apricot
+  "#39415C", // ink
+  "#9DBB8B", // leaf
+  "#6E2327", // oxblood
+  "#CDB67C", // straw
+  "#5B7590", // slate
 ]);
 
 const normalize = (value: unknown) => String(value ?? "");

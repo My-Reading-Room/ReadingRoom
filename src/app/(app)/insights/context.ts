@@ -35,14 +35,11 @@ export const MODE_TEXT = {
   audiobook: "Audiobook only",
   read_listen: "Read + Listen",
 } as const;
+// Formats in charts: reading teal, listening gold, both clay (the redesign palette).
 export const SPEED_COLORS = {
-  reading: "#56876c",
-  audiobook: "#6488b4",
-  read_listen: "#b48a56",
+  reading: "#1f6b82",
+  audiobook: "#e3a857",
+  read_listen: "#9c432b",
 } as const;
-export const MODE_COLORS = {
-  reading: "#568468",
-  audiobook: "#557fa0",
-  read_listen: "#b28a56",
-} as const;
+export const MODE_COLORS = SPEED_COLORS;
 export const SPEED_KEYS = ["reading", "audiobook", "read_listen"] as const;

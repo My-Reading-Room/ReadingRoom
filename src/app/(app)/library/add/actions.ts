@@ -20,6 +20,7 @@ import type { UserBook } from "@/lib/types";
 import { catalogServer } from "@/utils/catalog-server";
 import { addBook, saveBook, type ProviderBook } from "@/utils/supabase/book-writes";
 import { requireUser } from "@/utils/supabase/server";
+import { revalidateShelf } from "@/utils/revalidate-shelf";
 
 export type AddState = { error?: string };
 
@@ -68,7 +69,8 @@ async function insertAndOpen(
     provider,
   );
   if (error) return { error };
-  revalidatePath("/library");
+  revalidatePath("/books");
+  revalidateShelf();
   // Legacy enrichOneSeriesOnAdd: once the response is sent, fill blank series
   // fields from List Of Books (when configured). Adding never waits on it.
   const { id } = result.book;

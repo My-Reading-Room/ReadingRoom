@@ -10,7 +10,7 @@ export type SocialActionResult = { error?: string };
 
 // Likes and comments show on the Friends feed and on group pages.
 function refresh() {
-  revalidatePath("/friends");
+  revalidatePath("/friends", "layout");
   revalidatePath("/groups", "layout");
 }
 

@@ -13,7 +13,7 @@ import { SPEED_COLORS, SPEED_KEYS, MODE_TEXT, type InsightsContext } from "./con
 
 const num = (v: unknown) => (Number.isFinite(Number(v)) ? Number(v) : 0);
 
-export function Bar({ fraction, color = "#628c71" }: { fraction: number; color?: string }) {
+export function Bar({ fraction, color = "#1f6b82" }: { fraction: number; color?: string }) {
   return (
     <div className="habit-track">
       <div style={{ width: `${Math.max(0, Math.min(100, fraction * 100))}%`, background: color }} />
@@ -236,8 +236,8 @@ export function GoalVsActualChart({ ctx }: { ctx: InsightsContext }) {
               yy = y(v);
             return (
               <g key={i}>
-                <line x1={left} x2={width - right} y1={yy} y2={yy} stroke="#e7ebe4" />
-                <text x={left - 6} y={yy + 4} textAnchor="end" fontSize="10" fill="#809082">
+                <line x1={left} x2={width - right} y1={yy} y2={yy} stroke="#d9cdb2" />
+                <text x={left - 6} y={yy + 4} textAnchor="end" fontSize="10" fill="#55604f">
                   {Math.round(v)}
                 </text>
               </g>
@@ -266,7 +266,7 @@ export function GoalVsActualChart({ ctx }: { ctx: InsightsContext }) {
                     width={barWidth}
                     height={Math.max(0, top + plotH - yy)}
                     rx="2"
-                    fill="#618b72"
+                    fill="#1f6b82"
                   >
                     <title>{`${r.key}: ${Math.round(r.actualMinutes)} actual minutes; ${Math.round(r.targetMinutes)} goal minutes (${r.daysMet}/${r.days} goal days)`}</title>
                   </rect>
@@ -278,13 +278,13 @@ export function GoalVsActualChart({ ctx }: { ctx: InsightsContext }) {
                     textAnchor="middle"
                     fontSize="10"
                     fontWeight="700"
-                    fill="#28583b"
+                    fill="#1f4131"
                   >
                     {Math.round(r.actualMinutes)}
                   </text>
                 )}
                 {showLabel && (
-                  <text x={cx} y={h - 16} textAnchor="middle" fontSize="10" fill="#7c8e81">
+                  <text x={cx} y={h - 16} textAnchor="middle" fontSize="10" fill="#55604f">
                     {label(r.key)}
                   </text>
                 )}
@@ -323,9 +323,10 @@ export function SpeedTrend({ ctx }: { ctx: InsightsContext }) {
     SPEED_KEYS.map((k) => p[k]).filter((v): v is number => v != null),
   );
   const yMax = Math.max(20, Math.ceil(Math.max(1, ...values) / 20) * 20);
+  // The unit label sits above the top gridline (T), clear of its value.
   const L = 40,
     R = 600,
-    T = 12,
+    T = 30,
     B = 150,
     H = B - T,
     W = R - L;
@@ -341,13 +342,13 @@ export function SpeedTrend({ ctx }: { ctx: InsightsContext }) {
       aria-label={`Reading speed over ${spec.label}, in pages per hour by reading method`}
     >
       <svg viewBox="0 0 615 180" preserveAspectRatio="xMidYMid meet">
-        <text x="3" y="12" fill="#809487" fontSize="10">
+        <text x="3" y="12" fill="#55604f" fontSize="10">
           pg/hr
         </text>
         {[0, 0.5, 1].map((f) => (
           <g key={f}>
-            <line x1={L} y1={B - H * f} x2={R} y2={B - H * f} stroke="#e2e9e0" />
-            <text x={L - 7} y={B - H * f + 4} textAnchor="end" fill="#83978a" fontSize="10">
+            <line x1={L} y1={B - H * f} x2={R} y2={B - H * f} stroke="#d9cdb2" />
+            <text x={L - 7} y={B - H * f + 4} textAnchor="end" fill="#55604f" fontSize="10">
               {Math.round(yMax * f)}
             </text>
           </g>
@@ -406,7 +407,7 @@ export function SpeedTrend({ ctx }: { ctx: InsightsContext }) {
               key={g.key}
               x={at(i, 0)[0]}
               y="171"
-              fill="#87978b"
+              fill="#55604f"
               fontSize="10"
               textAnchor="middle"
             >

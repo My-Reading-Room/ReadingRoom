@@ -7,12 +7,14 @@ import { getLogData, type LogSession } from "@/data/log";
 import { ACTIVITY_LABELS, formatDate } from "@/lib/book-display";
 import { sessionSummary } from "@/lib/session-summary";
 import type { ActivityMode } from "@/lib/types";
+import { getDailyTarget } from "@/data/today";
+import { numberInWords } from "@/lib/today";
 import { localToday } from "@/utils/local-today";
 
 import { DeleteSessionButton } from "./DeleteSessionButton";
 import { LogForm } from "./LogForm";
 
-export const metadata: Metadata = { title: "Log Reading" };
+export const metadata: Metadata = { title: "Log reading" };
 
 const ISO = /^\d{4}-\d{2}-\d{2}$/;
 const modeOf = (s: LogSession) => (s.activity_mode || "reading") as ActivityMode;
@@ -54,26 +56,19 @@ export default async function LogPage({ searchParams }: PageProps<"/log">) {
     return `/log?${q}`;
   };
 
+  const target = date === today ? await getDailyTarget(date) : null;
+  const dayMinutes = daySessions.reduce((n, s) => n + positive(s.duration_minutes), 0);
+  const left = target != null ? Math.max(0, target - dayMinutes) : 0;
+
   return (
-    <>
-      <div className="eyebrow">Reading journal</div>
-      <h1 className="heading">Log Reading</h1>
-      <p className="subtitle">
-        Label each session as Reading Only, Audiobook Only, or Read + Listen. Enter the page you
-        stopped on, or an e-reader&apos;s percentage; pages from a percentage are estimated and kept
-        apart from pages you count.
-      </p>
-      <p>
-        <Link href="/log/history" className="btn sm">
-          Browse earlier sessions
-        </Link>
-      </p>
+    <div className="log-page">
+      <h1 className="page-title">{editing ? "Edit this session" : "What did you read?"}</h1>
       {params.updated === "1" && !editing && (
         <p className="notice" role="status">
           Reading session updated.
         </p>
       )}
-      <div className="grid2 log-grid">
+      <div className="log-layout">
         {/* Not keyed on the book version: a save must not remount the form and drop its message. */}
         <LogForm
           // Keyed on the requested book, not the resolved one: finishing the default
@@ -87,37 +82,32 @@ export default async function LogPage({ searchParams }: PageProps<"/log">) {
           today={today}
           editing={editing}
         />
-        <section className="card">
-          <h2 className="section-title">{formatDate(date)}</h2>
-          <p className="section-sub">
-            Your daily reading breakdown ·{" "}
-            {show === "all" ? "all activity types" : ACTIVITY_LABELS[show as ActivityMode]}
-          </p>
-          <div className="kpis log-kpis">
-            <div className="kpi">
-              <div className="kpi-num">{fmtTime(minutes)}</div>
-              <div className="kpi-label">Reading time</div>
+        <aside className="log-day" aria-labelledby="log-day-title">
+          <h2 id="log-day-title">{date === today ? "Today so far" : formatDate(date)}</h2>
+          {target != null && (
+            <div className="log-day-goal">
+              <p className="hand-note">
+                {dayMinutes} of {target} minutes
+              </p>
+              <p className="log-help">
+                {left
+                  ? `${numberInWords(left).replace(/^./, (c) => c.toUpperCase())} more and today counts.`
+                  : "Today counts. Stay as long as you like."}
+              </p>
             </div>
-            <div className="kpi">
-              <div className="kpi-num">{physical + audio}</div>
-              <div className="kpi-label">Total pages progressed</div>
-            </div>
-          </div>
-          <p className="tiny">
-            {physical} physical pages · {audio} audiobook page-equivalents
-            {estimated ? ` · ~${estimated} estimated pages (percentage logs)` : ""}
+          )}
+          <p className="log-help">
+            {fmtTime(minutes)} · {physical + audio} pages
+            {audio ? ` (${audio} from audiobooks)` : ""}
+            {estimated ? ` · about ${estimated} estimated` : ""}
           </p>
-          <nav className="toolbar log-filter" aria-label="Filter sessions by reading mode">
-            <span className="tiny">
-              {bookIds.length} books · {shown.length} sessions
-            </span>
+          <nav className="log-filter" aria-label="Show sessions by how you read">
             {(["all", ...Object.keys(ACTIVITY_LABELS)] as string[]).map((mode) => (
               <Link
                 key={mode}
                 href={showHref(mode)}
                 replace
                 scroll={false}
-                className={`btn sm ${show === mode ? "selected" : ""}`}
                 aria-current={show === mode ? "page" : undefined}
               >
                 {mode === "all" ? "All" : ACTIVITY_LABELS[mode as ActivityMode]}
@@ -125,60 +115,59 @@ export default async function LogPage({ searchParams }: PageProps<"/log">) {
             ))}
           </nav>
           {bookIds.length === 0 ? (
-            <div className="notice warn">No reading activity has been logged for this day.</div>
+            <p className="log-help">Nothing logged for this day yet.</p>
           ) : (
             bookIds.map((id) => {
               const book = titleOf.get(id);
               const records = shown.filter((s) => s.user_book_id === id);
               if (!book) return null;
               return (
-                <div key={id} className="session-breakdown">
-                  <div className="inline session-book">
-                    <BookCover
-                      title={book.title}
-                      author={book.author}
-                      coverUrl={book.cover_url}
-                      size="small"
-                    />
-                    <div>
-                      <Link href={`/books/${book.id}`}>
-                        <strong>{book.title}</strong>
-                      </Link>
-                      <div className="tiny">
-                        {fmtTime(records.reduce((n, s) => n + positive(s.duration_minutes), 0))} ·{" "}
-                        {records.reduce((n, s) => n + positive(s.pages_read), 0)} pages progressed
-                        {records.some((s) => s.estimated_pages != null)
-                          ? ` · ~${records.reduce((n, s) => n + positive(s.estimated_pages), 0)} estimated`
-                          : ""}
-                      </div>
-                      {records.map((s) => (
-                        <div key={s.id} className="inline session-line">
-                          <span className={`status-pill activity-${modeOf(s)}`}>
+                <div key={id} className="log-day-book">
+                  <Link
+                    href={`/books/${book.id}`}
+                    className="log-day-cover"
+                    aria-hidden="true"
+                    tabIndex={-1}
+                  >
+                    <BookCover title={book.title} author={book.author} coverUrl={book.cover_url} />
+                  </Link>
+                  <div>
+                    <Link href={`/books/${book.id}`} className="log-day-title">
+                      {book.title}
+                    </Link>
+                    {records.map((s) => (
+                      <div key={s.id} className="log-day-session">
+                        <p>
+                          {sessionSummary(s)}
+                          <br />
+                          <span className="log-help">
                             {ACTIVITY_LABELS[modeOf(s)]}
+                            {s.start_local_time ? `, ${s.start_local_time.slice(0, 5)}` : ""}
+                            {s.read_number > 1 ? `, reread ${s.read_number - 1}` : ""}
                           </span>
-                          <span>
-                            {s.start_local_time ? `${s.start_local_time.slice(0, 5)} · ` : ""}
-                            {s.read_number > 1 ? `Reread #${s.read_number - 1} · ` : ""}
-                            {sessionSummary(s)}
-                          </span>
+                        </p>
+                        <div className="log-day-actions">
                           <Link
                             href={`${showHref(show)}&edit=${s.id}`}
-                            className="btn text"
+                            className="btn-link"
                             aria-label={`Edit ${book.title} reading session`}
                           >
                             Edit
                           </Link>
                           <DeleteSessionButton sessionId={s.id} />
                         </div>
-                      ))}
-                    </div>
+                      </div>
+                    ))}
                   </div>
                 </div>
               );
             })
           )}
-        </section>
+          <Link href="/log/history" className="btn-link">
+            See earlier sessions
+          </Link>
+        </aside>
       </div>
-    </>
+    </div>
   );
 }

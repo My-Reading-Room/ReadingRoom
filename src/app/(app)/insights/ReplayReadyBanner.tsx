@@ -1,18 +1,26 @@
 "use client";
 
 import Link from "next/link";
-import { useCallback } from "react";
+import { useMemo, useSyncExternalStore } from "react";
 
 import type { InsightsData } from "@/data/insights";
-import { useReplayReady } from "@/hooks/useReplayReady";
-import type { ReplayKind } from "@/lib/reading-replay";
+import { replayWindowOpen } from "@/lib/reading-replay";
+import { replaySeenKey } from "@/lib/replay-ready";
 import type { IsoDate } from "@/lib/types";
+import { Icon } from "@/components/Icon";
 
-import { replayModel } from "../recaps/ReplayView";
+import { replayModel } from "./replay/ReplayView";
 
-const NAMES: Record<ReplayKind, string> = { week: "Weekly", month: "Monthly", year: "Annual" };
+// "Seen" lives in device storage; re-read it whenever storage changes.
+const onStorage = (change: () => void) => {
+  window.addEventListener("storage", change);
+  return () => window.removeEventListener("storage", change);
+};
 
-/** "Your Reading Replay is ready" for recently completed periods with activity (owner only). */
+/**
+ * "Your Replay is here" on Insights from December 10 to 31, once per year per
+ * device, when the reader has something to look back on (owner only).
+ */
 export function ReplayReadyBanner({
   data,
   today,
@@ -22,36 +30,43 @@ export function ReplayReadyBanner({
   today: IsoDate;
   ownerId: string;
 }) {
-  const hasData = useCallback(
-    (kind: ReplayKind) => replayModel(data, today, kind, 0).hasAnyData,
-    [data, today],
+  const year = today.slice(0, 4);
+  const key = replaySeenKey(ownerId, "year", `${year}-12-31`);
+  const open = replayWindowOpen(today);
+  const hasData = useMemo(() => open && replayModel(data, today).hasAnyData, [open, data, today]);
+  // Read "seen" from device storage after hydration (the server never knows it).
+  const seen = useSyncExternalStore(
+    onStorage,
+    () => {
+      try {
+        return localStorage.getItem(key) === "seen";
+      } catch {
+        return true; // no storage: don't nag
+      }
+    },
+    () => true,
   );
-  const { items, markSeen } = useReplayReady(ownerId, today, hasData);
-  if (!items.length) return null;
+  if (!open || !hasData || seen) return null;
+  const markSeen = () => {
+    try {
+      localStorage.setItem(key, "seen");
+    } catch {
+      // private mode
+    }
+    window.dispatchEvent(new StorageEvent("storage"));
+  };
   return (
-    <aside className="replay-ready-banner" aria-label="New completed reading recaps" role="status">
-      <div className="replay-ready-stars" aria-hidden="true">
-        ✦ ✨ ✦
-      </div>
+    <aside className="replay-ready-banner" aria-label="Your Reading Replay" role="status">
       <div className="replay-ready-content">
-        <div className="eyebrow">Your Reading Replay is ready</div>
-        <h2>{items.length === 1 ? "A new recap is ready!" : "Your new recaps are ready!"}</h2>
-        <p>
-          Celebrate the chapters you completed. These are finished periods — live progress stays in
-          Insights.
+        <p className="hand-note">
+          <Icon name="replay" className="tinted" /> Your {year} Replay is here
         </p>
+        <p>Look back on the year so far: your books, your hours and when you read most.</p>
         <div className="replay-ready-actions">
-          {items.map((item) => (
-            <Link
-              key={item.key}
-              className="btn primary"
-              href={`/recaps?kind=${item.kind}&end=${item.period.end}`}
-              onClick={() => markSeen([item])}
-            >
-              {NAMES[item.kind]}: {item.period.label} →
-            </Link>
-          ))}
-          <button className="btn" type="button" onClick={() => markSeen(items)}>
+          <Link className="btn-paint" href="/insights/replay" onClick={markSeen}>
+            See your {year}
+          </Link>
+          <button className="btn-link" type="button" onClick={markSeen}>
             Not now
           </button>
         </div>

@@ -1,0 +1,295 @@
+/* Book page (/books/[id]) and Edit a book (/books/[id]/edit). */
+
+.book-page,
+.edit-book {
+  font-size: 18px;
+  line-height: 1.45;
+  color: var(--color-text);
+}
+.book-grid {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 32px 56px;
+  align-items: flex-start;
+}
+.book-side {
+  flex: 1 1 220px;
+  max-width: 300px;
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
+}
+.book-side-cover {
+  transform: rotate(-2deg);
+  filter: drop-shadow(7px 9px 0 rgb(38 53 43 / 0.22));
+}
+.book-side-cover .cover,
+.book-head-cover .cover,
+.edit-book-cover .cover {
+  width: 100%;
+  height: auto;
+}
+.book-side-cover .cover-title {
+  font-size: 30px;
+}
+.book-facts {
+  margin: 0;
+  display: grid;
+  gap: 14px;
+}
+.book-facts div {
+  border-bottom: 1.5px dotted var(--color-line-soft);
+  padding-bottom: 10px;
+}
+.book-facts dt {
+  font-size: 16px;
+  color: var(--color-muted);
+}
+.book-facts dd {
+  margin: 2px 0 0;
+  font-size: 19px;
+  font-weight: 600;
+}
+.book-main {
+  flex: 999 1 460px;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
+}
+.book-head {
+  display: flex;
+  gap: 18px;
+  align-items: flex-end;
+}
+.book-head-cover {
+  display: none;
+}
+.book-state {
+  margin: 0 0 4px;
+  font: 24px/1 var(--font-hand);
+  color: var(--color-link);
+}
+.book-heart {
+  color: var(--color-line);
+}
+.book-author {
+  margin: 8px 0 0;
+  font-size: 21px;
+  color: var(--color-muted);
+}
+.book-about {
+  margin: 0;
+  max-width: 62ch;
+}
+.book-muted {
+  margin: 0;
+  color: var(--color-muted);
+}
+.book-progress {
+  max-width: 560px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.book-progress-line {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  font-size: 20px;
+}
+.book-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px 28px;
+}
+.book-fold > summary {
+  min-height: 44px;
+  display: inline-flex;
+  align-items: center;
+  color: var(--color-link);
+  font-weight: 600;
+  cursor: pointer;
+  text-decoration: underline;
+  text-decoration-thickness: 2px;
+  text-underline-offset: 5px;
+}
+.book-fold[open] > summary {
+  margin-bottom: 10px;
+}
+.book-fold.inline[open] {
+  flex-basis: 100%;
+}
+.book-journal h2,
+.book-section h2,
+.edit-section h2,
+.edit-section-label {
+  margin: 0 0 10px;
+  font: 29px/1.1 var(--font-heading);
+  color: var(--color-primary-dark);
+}
+.book-journal ul {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.book-journal li {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 4px 20px;
+  padding: 12px 0;
+  border-bottom: 1.5px dotted var(--color-line-soft);
+}
+.book-journal li span:last-child {
+  color: var(--color-muted);
+}
+.book-insights {
+  display: grid;
+  gap: 14px;
+}
+.book-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 28px;
+  padding-top: 8px;
+  border-top: 2px solid var(--color-line);
+}
+.confirm-inline {
+  flex-basis: 100%;
+  padding: 14px 16px;
+  background: var(--color-surface);
+  border-left: 4px solid var(--color-accent);
+}
+.confirm-inline p {
+  margin: 0 0 10px;
+}
+.confirm-inline-actions,
+.remove-book-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px 24px;
+}
+
+/* ---------- Edit a book ---------- */
+.edit-book-head {
+  margin-bottom: 24px;
+}
+.edit-book-grid {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 32px 56px;
+  align-items: flex-start;
+}
+.edit-book-side {
+  flex: 1 1 220px;
+  max-width: 300px;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+.edit-book-cover {
+  width: 180px;
+  transform: rotate(-2deg);
+  filter: drop-shadow(6px 8px 0 rgb(38 53 43 / 0.22));
+}
+.edit-book-main {
+  flex: 999 1 460px;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.edit-section {
+  padding: 22px 0;
+  border-bottom: 2px solid var(--color-line);
+}
+.edit-section .formgrid {
+  margin-bottom: 4px;
+}
+.edit-section .formgrid.three {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+.edit-help {
+  margin: 0 0 10px;
+  color: var(--color-muted);
+  font-size: 16px;
+}
+.edit-section-label {
+  display: block;
+}
+.edit-footer {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px 26px;
+  padding: 22px 0;
+}
+.edit-saved {
+  color: var(--color-primary-dark);
+  font-weight: 600;
+}
+.remove-book {
+  padding: 22px 0;
+}
+.remove-book.is-asking {
+  padding: 16px;
+  background: var(--color-danger-light);
+}
+.remove-book p {
+  margin: 0 0 12px;
+}
+
+/* Redesigned forms: underlined fields at a readable size. */
+.book-edit-form .input,
+.book-edit-form .select,
+.book-edit-form .textarea,
+.log-page .input,
+.log-page .select,
+.log-page .textarea,
+.timer-page .input {
+  min-height: 46px;
+  font-size: 18px;
+  border: 0;
+  border-bottom: 2.5px solid var(--color-line);
+  border-radius: 3px 8px 5px 10px;
+  background: rgb(255 252 240 / 0.75);
+  color: var(--color-text);
+}
+.book-edit-form .textarea,
+.log-page .textarea {
+  border: 2px solid var(--color-line-soft);
+  border-radius: 6px;
+}
+.book-edit-form .formfield label,
+.log-page .formfield label,
+.timer-page label {
+  font-size: 16px;
+  font-weight: 600;
+  color: var(--color-text);
+}
+
+@media (max-width: 760px) {
+  .book-side {
+    order: 2;
+    max-width: none;
+  }
+  .book-side-cover {
+    display: none;
+  }
+  .book-head-cover {
+    display: block;
+    flex: none;
+    width: 110px;
+    transform: rotate(-2.5deg);
+    filter: drop-shadow(5px 6px 0 rgb(38 53 43 / 0.22));
+  }
+  .book-title {
+    font-size: clamp(30px, 9vw, 44px);
+  }
+  .edit-section .formgrid.three {
+    grid-template-columns: 1fr;
+  }
+}

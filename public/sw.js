@@ -8,7 +8,7 @@
  *     not touched; the browser handles it normally.
  * Sign-out deletes every cache and unregisters this worker.
  */
-const VERSION = "rr-static-v1";
+const VERSION = "rr-static-v2";
 const OFFLINE = "/offline.html";
 const PRECACHE = [OFFLINE, "/icon.svg", "/icon-192.png", "/icon-512.png"];
 

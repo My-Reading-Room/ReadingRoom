@@ -26,7 +26,8 @@ export function BookShelves({
       <h3 className="small-title">My shelves</h3>
       {shelves.length === 0 ? (
         <p className="tiny">
-          You don&apos;t have any shelves yet. <Link href="/library/shelves">Create one</Link>.
+          You don&apos;t have any shelves yet.{" "}
+          <Link href="/books/add?section=shelves">Create one</Link>.
         </p>
       ) : (
         <>
@@ -59,7 +60,7 @@ export function BookShelves({
             >
               {saving ? "Saving…" : "Save shelves"}
             </button>
-            <Link className="tiny" href="/library/shelves">
+            <Link className="tiny" href="/books/add?section=shelves">
               Manage shelves
             </Link>
           </div>

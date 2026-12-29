@@ -59,7 +59,7 @@ async function LoginForm({ searchParams }: { searchParams: LoginSearchParams }) 
 export default function LoginPage({ searchParams }: PageProps<"/login">) {
   return (
     <>
-      <p className="auth-sub">Sign in to your library.</p>
+      <p className="auth-sub">Good to see you. Your books are where you left them.</p>
       <Suspense>
         <LoginForm searchParams={searchParams} />
       </Suspense>

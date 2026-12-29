@@ -42,7 +42,7 @@ export async function createChallenge(
   });
   if (error && OWN_MESSAGE.has(error.code)) return { error: error.message };
   if (error) return { error: "Could not start the challenge." };
-  revalidatePath("/friends");
+  revalidatePath("/friends", "layout");
   return { message: "Challenge started." };
 }
 
@@ -52,6 +52,6 @@ export async function endChallenge(id: string): Promise<ChallengeActionState> {
   const { supabase } = await requireUser();
   const { data, error } = await supabase.rpc("end_reading_challenge", { p_id: id });
   if (error || !data) return { error: "Could not end that challenge." };
-  revalidatePath("/friends");
+  revalidatePath("/friends", "layout");
   return { message: "Challenge ended." };
 }

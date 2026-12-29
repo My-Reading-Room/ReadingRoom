@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useState, useTransition } from "react";
 
 import type { ReaderShelf } from "@/data/reader-shelves";
@@ -77,7 +78,7 @@ export function BulkShelfBar({
       </button>
       {shelves.length === 0 ? (
         <span className="tiny">
-          You have no shelves yet. <a href="/library/shelves">Create one</a> first.
+          You have no shelves yet. <Link href="/books/add?section=shelves">Create one</Link> first.
         </span>
       ) : (
         !currentShelf && (
