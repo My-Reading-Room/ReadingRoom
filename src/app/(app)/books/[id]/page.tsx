@@ -13,6 +13,7 @@ import { readingPassMetrics } from "@/lib/reading-history";
 import { forecastFinish } from "@/lib/reading-plan";
 import { hoursLeft, hoursLeftText } from "@/lib/today";
 import { localToday } from "@/utils/local-today";
+import { Icon } from "@/components/Icon";
 
 import { FavoriteToggle, RereadButton } from "./BookActions";
 import { ReadHistoryCard, ReadingDaysCard, SpeedCard } from "./BookInsights";
@@ -94,7 +95,12 @@ export default async function BookPage({ params, searchParams }: PageProps<"/boo
             <div>
               <p className="book-state">
                 {STATE[book.status] ?? book.status}
-                {book.favorite && <span className="book-heart"> · ♥ a favorite</span>}
+                {book.favorite && (
+                  <span className="book-heart">
+                    {" · "}
+                    <Icon name="heart" className="tinted" /> a favorite
+                  </span>
+                )}
               </p>
               <h1 className="page-title book-title">{book.title}</h1>
               {book.author && <p className="book-author">{book.author}</p>}
