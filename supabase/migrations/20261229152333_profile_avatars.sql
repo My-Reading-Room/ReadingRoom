@@ -1,6 +1,10 @@
--- Animal avatars (redesign step 6). Readers pick one of twelve animals; anyone
--- who has not picked keeps their initials (avatar is null), so nobody is given
--- an animal they did not choose.
+-- Animal avatars (redesign step 6). Readers pick an animal; anyone who has not
+-- picked keeps their initials (avatar is null), so nobody is given an animal
+-- they did not choose.
+--
+-- The database checks only the format (a short lowercase name). The list of
+-- animals lives in src/lib/avatars.ts: saveAvatar() accepts only those, and the
+-- app shows initials for anything else, so a new animal needs no migration.
 --
 -- Writes: the existing "Edit own profile" policy (id = auth.uid()) and the
 -- table-level UPDATE grant already limit readers to their own avatar.
@@ -11,9 +15,7 @@
 begin;
 
 alter table public.profiles add column avatar text
-  constraint profiles_avatar_check check (avatar in (
-    'cat', 'fox', 'owl', 'bear', 'rabbit', 'frog',
-    'hedgehog', 'mouse', 'badger', 'penguin', 'deer', 'whale'));
+  constraint profiles_avatar_check check (avatar ~ '^[a-z]{1,20}$');
 
 -- The returned columns change, so this function must be dropped first.
 drop function public.my_friendships();

@@ -1,5 +1,6 @@
-// The twelve animals a reader can pick (profiles.avatar). Must match the
-// profiles_avatar_check constraint in 20261229152333_profile_avatars.sql.
+// The animals a reader can pick (profiles.avatar). This list is the only place
+// they are named: the database checks just the format (^[a-z]{1,20}$), so adding
+// one is its SVG in public/avatars/ plus a line here, no migration.
 export const AVATARS = [
   "cat",
   "fox",
@@ -13,10 +14,14 @@ export const AVATARS = [
   "penguin",
   "deer",
   "whale",
+  "zula",
+  "bodie",
+  "shark",
+  "dinosaur",
 ] as const;
 export type AvatarId = (typeof AVATARS)[number];
 
-/** True for one of the twelve animals; anything else (null, old values) shows initials. */
+/** True for one of the sixteen animals; anything else (null, old values) shows initials. */
 export const isAvatar = (value: unknown): value is AvatarId => AVATARS.includes(value as AvatarId);
 
 /** "hedgehog" → "Hedgehog", for the picker's labels. */

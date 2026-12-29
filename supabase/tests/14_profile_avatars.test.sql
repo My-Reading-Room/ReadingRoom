@@ -1,8 +1,8 @@
--- Animal avatars: a reader changes only their own; only the twelve animals are
+-- Animal avatars: a reader changes only their own; only short lowercase names are
 -- accepted; friends, group members and likers see it without new profile access.
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(16);
+select plan(19);
 
 create function pg_temp.sign_in(uid uuid) returns void language sql as $$
   select set_config('request.jwt.claims', json_build_object('sub', uid, 'role', 'authenticated')::text, true);
@@ -33,8 +33,14 @@ select lives_ok($$ update public.profiles set avatar = 'owl' where id = 'a300000
   'a reader picks an animal');
 select is((select avatar from public.profiles where id = 'a3000000-0000-4000-8000-000000000002'), 'owl',
   '...and it is saved');
-select throws_ok($$ update public.profiles set avatar = 'dragon' where id = 'a3000000-0000-4000-8000-000000000002' $$,
-  '23514', null, 'an animal outside the twelve is rejected');
+select throws_ok($$ update public.profiles set avatar = '../owl' where id = 'a3000000-0000-4000-8000-000000000002' $$,
+  '23514', null, 'a value that is not a short lowercase name is rejected (no paths)');
+select throws_ok($$ update public.profiles set avatar = 'Owl' where id = 'a3000000-0000-4000-8000-000000000002' $$,
+  '23514', null, '...nor capitals');
+select throws_ok($$ update public.profiles set avatar = repeat('a', 21) where id = 'a3000000-0000-4000-8000-000000000002' $$,
+  '23514', null, '...nor more than 20 letters');
+select lives_ok($$ update public.profiles set avatar = 'zula' where id = 'a3000000-0000-4000-8000-000000000002' $$,
+  'a newer animal needs no migration');
 select lives_ok($$ update public.profiles set avatar = null where id = 'a3000000-0000-4000-8000-000000000002' $$,
   'going back to initials is allowed');
 update public.profiles set avatar = 'owl' where id = 'a3000000-0000-4000-8000-000000000002';

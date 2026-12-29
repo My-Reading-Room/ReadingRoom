@@ -30,7 +30,7 @@ function Result({ state }: { state: SettingsState }) {
 }
 
 /**
- * Pick one of the twelve animals (or initials) as a fieldset of real radio
+ * Pick one of the sixteen animals (or initials) as a fieldset of real radio
  * buttons: arrow keys and screen readers work without extra code. The choice
  * is marked by a gold patch, bold text and an underline, not colour alone.
  */
