@@ -135,7 +135,7 @@ export function ShelfHeader({ books, prefs, name, avatar, loading }: ShelfChrome
                     "No books match that."
                   ) : (
                     <>
-                      Your shelf is empty. <Link href="/library/add">Add your first book</Link>
+                      Your shelf is empty. <Link href="/books/add">Add your first book</Link>
                     </>
                   )}
                 </li>
@@ -176,15 +176,11 @@ export function ShelfHeader({ books, prefs, name, avatar, loading }: ShelfChrome
             value={query}
             onChange={(e) => setQuery(e.target.value)}
           />
-          {/* Every book becomes /books in step 8; Arrange shelf moves into Settings then. */}
-          <Link className="btn-link" href="/library">
+          <Link className="btn-link" href="/books">
             See every book
           </Link>
-          <Link className="btn-link" href="/library/add">
+          <Link className="btn-link" href="/books/add">
             Add a book
-          </Link>
-          <Link className="btn-link" href="/shelf">
-            Arrange shelf
           </Link>
         </div>
       </div>

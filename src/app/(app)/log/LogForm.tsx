@@ -150,7 +150,7 @@ export function LogForm({ userId, books, selected, bookSessions, date, today, ed
       {books.length === 0 ? (
         <div className="notice warn">
           Add a book to your library before logging reading.{" "}
-          <Link href="/library/add?from=log">Add a book</Link>
+          <Link href="/books/add?from=log">Add a book</Link>
         </div>
       ) : (
         <form onSubmit={save.onSubmit} className="log-form">
@@ -193,7 +193,7 @@ export function LogForm({ userId, books, selected, bookSessions, date, today, ed
               >
                 {scope === "all" ? "Only books I am reading" : "A different book"}
               </button>
-              <Link className="btn-link" href="/library/add?from=log">
+              <Link className="btn-link" href="/books/add?from=log">
                 Add a new book
               </Link>
             </div>

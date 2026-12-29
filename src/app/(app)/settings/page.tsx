@@ -3,6 +3,7 @@ import Link from "next/link";
 
 import { LogoutButton } from "@/components/LogoutButton";
 import { getSettingsData } from "@/data/settings";
+import { getShelfPrefs } from "@/data/shelf";
 import { IDLE_DAYS } from "@/lib/session-policy";
 import { profileTrackingStart } from "@/lib/tracking-start";
 import { localToday } from "@/utils/local-today";
@@ -16,14 +17,13 @@ import {
   TrackingForm,
   AvatarPicker,
 } from "./SettingsForms";
+import { ShelfStyleForm } from "./ShelfStyleForm";
 
 export const metadata: Metadata = { title: "Settings" };
 
 export default async function SettingsPage() {
-  const [{ me, email, profile, friendships, friendshipsError }, today] = await Promise.all([
-    getSettingsData(),
-    localToday(),
-  ]);
+  const [{ me, email, profile, friendships, friendshipsError }, today, shelfPrefs] =
+    await Promise.all([getSettingsData(), localToday(), getShelfPrefs()]);
   return (
     <>
       <div className="eyebrow">Personalization &amp; friends</div>
@@ -39,6 +39,14 @@ export default async function SettingsPage() {
         </h2>
         <p className="section-sub">Friends and group members see it beside your name.</p>
         <AvatarPicker name={profile.display_name} current={profile.avatar ?? null} />
+      </section>
+
+      <section className="settings-animal" id="shelf" aria-labelledby="settings-shelf-title">
+        <h2 id="settings-shelf-title" className="section-title">
+          Your shelf
+        </h2>
+        <p className="section-sub">How the shelf at the top of every page looks.</p>
+        <ShelfStyleForm prefs={shelfPrefs} />
       </section>
 
       <div className="grid2">
@@ -106,7 +114,7 @@ export default async function SettingsPage() {
           <h2 className="section-title">Import and backup</h2>
           <p className="section-sub">Your own reading records are yours to export.</p>
           <div className="toolbar form-footer">
-            <Link className="btn" href="/library/import">
+            <Link className="btn" href="/books/add?section=import">
               ⇧ Import Goodreads CSV
             </Link>
             <a className="btn" href="/api/export?format=json" download>

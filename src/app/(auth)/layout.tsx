@@ -1,14 +1,42 @@
-import Image from "next/image";
+import { ShelfCat, ShelfPlant } from "@/components/shelf/ShelfDecor";
 
+// A few painted spines for the wall beside the form (decorative only).
+const SPINES = [
+  ["#a94e34", 58, 230],
+  ["#9dbb8b", 44, 196],
+  ["#6e2327", 50, 216],
+  ["#eadfc2", 40, 188],
+  ["#336d78", 64, 222],
+] as const;
+
+/**
+ * Sign in, sign up and both password pages: the green wall with a little shelf
+ * on one side, the form on the other (stacked on phones, wall on top).
+ */
 export default function AuthLayout({ children }: LayoutProps<"/">) {
   return (
-    <main className="login-wrap">
-      <div className="auth-card">
-        <div className="auth-head">
-          <Image src="/icon.svg" alt="" width={56} height={56} priority />
-          <h1>My Reading Room</h1>
+    <main className="auth-page">
+      <div className="auth-wall paint-wall" aria-hidden="true">
+        <div className="auth-shelf">
+          <ShelfPlant width={110} />
+          {SPINES.map(([color, w, h]) => (
+            <span
+              key={color}
+              className="auth-spine"
+              style={{ background: color, width: w, height: h }}
+            />
+          ))}
+          <ShelfCat width={160} />
         </div>
-        {children}
+        <div className="auth-plank" />
+      </div>
+      <div className="auth-side">
+        <div className="auth-card">
+          <p className="auth-brand">
+            reading <em>room.</em>
+          </p>
+          {children}
+        </div>
       </div>
     </main>
   );

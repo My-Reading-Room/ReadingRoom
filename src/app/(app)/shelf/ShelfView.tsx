@@ -50,10 +50,13 @@ export function ShelfView({
   books,
   prefs,
   editable,
+  showStyle = true,
 }: {
   books: LibraryBook[];
   prefs: ShelfPrefs;
   editable: boolean;
+  /** Wood, display and decor menus; Every book leaves them to Settings. */
+  showStyle?: boolean;
 }) {
   const [filter, setFilter] = useState("all");
   const [mode, setMode] = useState("all");
@@ -114,28 +117,29 @@ export function ShelfView({
             </option>
           ))}
         </select>
-        {(
-          [
-            ["finish", "Wood finish", FINISHES],
-            ["display_mode", "Book display mode", DISPLAY],
-            ["decor", "Shelf decoration", DECOR],
-          ] as const
-        ).map(([key, label, options]) => (
-          <select
-            key={key}
-            className="select"
-            aria-label={label}
-            value={prefs[key]}
-            disabled={!editable || pending}
-            onChange={(e) => savePref(key, e.target.value)}
-          >
-            {options.map(([id, text]) => (
-              <option key={id} value={id}>
-                {text}
-              </option>
-            ))}
-          </select>
-        ))}
+        {showStyle &&
+          (
+            [
+              ["finish", "Wood finish", FINISHES],
+              ["display_mode", "Book display mode", DISPLAY],
+              ["decor", "Shelf decoration", DECOR],
+            ] as const
+          ).map(([key, label, options]) => (
+            <select
+              key={key}
+              className="select"
+              aria-label={label}
+              value={prefs[key]}
+              disabled={!editable || pending}
+              onChange={(e) => savePref(key, e.target.value)}
+            >
+              {options.map(([id, text]) => (
+                <option key={id} value={id}>
+                  {text}
+                </option>
+              ))}
+            </select>
+          ))}
       </div>
       {(result.error || result.message) && (
         <div

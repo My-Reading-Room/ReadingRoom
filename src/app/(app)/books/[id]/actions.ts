@@ -183,7 +183,7 @@ export async function deleteBook(id: string): Promise<BookActionState> {
   if (error) return { error: "Could not delete the book." };
   revalidatePath("/library");
   revalidateShelf();
-  redirect("/library");
+  redirect("/books");
 }
 
 const passEntries = z

@@ -9,7 +9,7 @@ export const metadata: Metadata = { title: "Create account" };
 export default function SignUpPage() {
   return (
     <>
-      <p className="auth-sub">Create your reading room.</p>
+      <p className="auth-sub">Make a room of your own.</p>
       <AuthForm
         action={signUp}
         submitLabel="Create account"

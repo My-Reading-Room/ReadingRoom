@@ -39,7 +39,7 @@ function SideRow({
   } else if (!side.inLibrary) {
     label = isMe ? (
       <>
-        Not in your library yet · <Link href="/library/add">Add it</Link>
+        Not in your library yet · <Link href="/books/add">Add it</Link>
       </>
     ) : (
       "Hasn't added the book yet"

@@ -111,3 +111,32 @@
   align-items: center;
   gap: 10px;
 }
+
+/* Every book, Add a book, Welcome */
+.every-book-count {
+  margin-bottom: 12px;
+}
+.every-book-tools {
+  margin-top: 18px;
+}
+.welcome-note {
+  margin: 6px 0 10px;
+  font-size: 32px;
+  color: var(--color-link);
+}
+.shelf-style-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+  gap: 12px 32px;
+}
+.shelf-style fieldset {
+  margin: 0;
+  padding: 0;
+  border: 0;
+  display: flex;
+  flex-direction: column;
+}
+.shelf-style legend {
+  margin-bottom: 4px;
+  font-weight: 700;
+}

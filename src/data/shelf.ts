@@ -22,6 +22,17 @@ export async function getShelfData(ownerId?: string) {
   return { books, editable, prefs: (prefs ?? DEFAULT_SHELF_PREFS) as ShelfPrefs };
 }
 
+/** The signed-in reader's shelf style for the Settings form (defaults when none saved). */
+export async function getShelfPrefs(): Promise<ShelfPrefs> {
+  const { supabase, claims } = await requireUser();
+  const { data } = await supabase
+    .from("shelf_settings")
+    .select("finish,display_mode,decor")
+    .eq("user_id", claims.sub)
+    .maybeSingle();
+  return (data ?? DEFAULT_SHELF_PREFS) as ShelfPrefs;
+}
+
 // Only what a spine, cover or stack row shows; getLibrary() loads 24 columns plus sessions.
 const SHELF_COLUMNS =
   "id,title,author,genres,status,favorite,page_count,current_page," +

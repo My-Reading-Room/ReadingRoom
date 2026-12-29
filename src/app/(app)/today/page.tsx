@@ -186,7 +186,7 @@ function Suggestions({ books }: { books: UserBook[] }) {
   if (!books.length) {
     return (
       <div className="today-actions">
-        <Link className="btn-paint" href="/library/add">
+        <Link className="btn-paint" href="/books/add">
           Add a book
         </Link>
       </div>

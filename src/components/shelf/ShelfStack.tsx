@@ -215,14 +215,11 @@ export function ShelfStack({ books, prefs, name, avatar, loading }: ShelfChromeD
             </>
           )}
           <div className="shelf-stack-links">
-            <Link className="btn-link" href="/library">
+            <Link className="btn-link" href="/books">
               See every book
             </Link>
-            <Link className="btn-link" href="/library/add">
+            <Link className="btn-link" href="/books/add">
               Add a book
-            </Link>
-            <Link className="btn-link" href="/shelf">
-              Arrange shelf
             </Link>
           </div>
         </div>

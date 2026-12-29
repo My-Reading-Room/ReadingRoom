@@ -57,8 +57,7 @@ export default async function ReadingHistoryPage({ searchParams }: PageProps<"/l
       <Link href="/log" className="back-link">
         ← Log Reading
       </Link>
-      <div className="eyebrow">Your reading journal</div>
-      <h1 className="heading">Reading history</h1>
+      <h1 className="page-title">Your reading journal</h1>
       <p className="subtitle">
         Browse, edit and delete your sessions across many days. Deleting a session puts its
         book&apos;s page back if that session set it.

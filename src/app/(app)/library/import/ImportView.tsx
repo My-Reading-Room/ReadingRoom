@@ -345,7 +345,7 @@ export function ImportView({
           </>
         )}
         <div className="toolbar form-footer">
-          <Link className="btn" href="/library">
+          <Link className="btn" href="/books">
             Back to library
           </Link>
           <button
