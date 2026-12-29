@@ -2159,113 +2159,6 @@ a.btn.primary {
 .tbr-transition-row small {
   color: var(--color-muted);
 }
-.series-card {
-  border: 1px solid var(--color-border);
-  background: var(--color-surface);
-  border-radius: 12px;
-  margin: 13px 0;
-  overflow: hidden;
-}
-.series-card > summary {
-  list-style: none;
-  cursor: pointer;
-  display: flex;
-  gap: 12px;
-  align-items: center;
-  justify-content: space-between;
-  padding: 14px 12px;
-}
-.series-card > summary::-webkit-details-marker {
-  display: none;
-}
-.series-card > summary:after {
-  content: "⌄";
-  color: var(--color-muted);
-  font-size: 18px;
-}
-.series-card[open] > summary:after {
-  content: "⌃";
-}
-.series-card > summary > span:first-child {
-  flex: 1;
-  min-width: 0;
-}
-.series-card > summary strong {
-  display: block;
-  font-size: 13px;
-  color: var(--color-primary-dark);
-}
-.series-card > summary small {
-  display: block;
-  font-size: 10px;
-  color: var(--color-muted);
-  margin-top: 4px;
-  line-height: 1.5;
-}
-.series-status {
-  background: var(--color-surface-sunk);
-  border-radius: 40px;
-  padding: 6px 10px;
-  font-size: 10px;
-  font-weight: 800;
-  white-space: nowrap;
-  color: var(--color-primary-dark);
-}
-.series-installments {
-  padding: 4px 12px 10px;
-}
-.series-installment {
-  display: grid;
-  grid-template-columns: minmax(92px, 1.6fr) minmax(68px, 0.75fr) 64px;
-  gap: 7px;
-  align-items: center;
-  padding: 10px 0;
-  border-top: 1px solid var(--color-border);
-  font-size: 11px;
-}
-.series-installment > button {
-  border: 0;
-  background: transparent;
-  color: var(--color-primary-dark);
-  text-align: left;
-  cursor: pointer;
-  padding: 4px 0;
-  font-size: 11px;
-  overflow-wrap: anywhere;
-}
-.series-installment > span {
-  color: var(--color-muted);
-}
-.series-installment > small {
-  grid-column: 1/-1;
-  color: var(--color-muted);
-}
-.series-rating-track,
-.series-mode-chart {
-  height: 9px;
-  background: var(--color-surface-sunk);
-  border-radius: 50px;
-  overflow: hidden;
-  position: relative;
-  grid-column: 1/-1;
-  display: flex;
-}
-.series-rating-track i {
-  display: block;
-  background: var(--color-accent);
-  height: 100%;
-  border-radius: 50px;
-}
-.series-mode-chart i {
-  display: block;
-  height: 100%;
-  flex: none;
-}
-.series-card > p.tiny {
-  padding: 4px 12px 14px;
-  margin: 0;
-  line-height: 1.6;
-}
 @media (max-width: 520px) {
   .chart-area {
     gap: 3px;
@@ -2431,17 +2324,6 @@ a.btn.primary {
   .tbr-transition-row {
     padding: 10px 7px;
     gap: 4px;
-    font-size: 10px;
-  }
-  .series-card > summary {
-    gap: 7px;
-  }
-  .series-status {
-    font-size: 9px;
-    padding: 6px;
-  }
-  .series-installment {
-    grid-template-columns: minmax(90px, 1.5fr) 65px 52px;
     font-size: 10px;
   }
 }

@@ -1,7 +1,4 @@
-import Link from "next/link";
-
 import { RereadComparisonCard } from "@/components/RereadComparisonCard";
-import { STATUS_TEXT } from "@/lib/book-display";
 import { formatRatio, formatTime } from "@/lib/insights-period";
 import {
   activityDistribution,
@@ -22,11 +19,9 @@ import {
   rereadingStats,
 } from "@/lib/reading-history";
 import { bookReadingDays, dailyReadingGoalStats, readingSpeedByMode } from "@/lib/reading-metrics";
-import { seriesStatistics } from "@/lib/series-insights";
 import { tbrTransitions } from "@/lib/tbr-transitions";
 
 import { Bar, HabitKpi, SpeedTrend } from "./charts";
-import { FillSeriesButton } from "./FillSeriesButton";
 import { MODE_COLORS, MODE_TEXT, SPEED_COLORS, SPEED_KEYS, type InsightsContext } from "./context";
 
 const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? "" : "s"}`;
@@ -534,7 +529,6 @@ export function LibrarySection({ ctx }: { ctx: InsightsContext }) {
   const genreMax = Math.max(1, ...lib.genres.map((x) => x.books));
   const primary = lib.genres.filter((g) => g.genre !== "Uncategorized").slice(0, 10);
   const transitions = tbrTransitions(all);
-  const series = seriesStatistics(all, ctx.sessions);
   const rereads = rereadingStats(all, ctx.sessions);
   const compare = rereadComparisonStats(all, ctx.sessions, { today: ctx.today });
   const tbrMax = Math.max(1, ...lib.tbr.distribution.buckets.map((b) => b.count));
@@ -873,91 +867,6 @@ export function LibrarySection({ ctx }: { ctx: InsightsContext }) {
           Means use only books with usable dates; {transitions.overall.approximateCount} use an
           approximate starting date. Unknown and negative intervals are excluded.
         </p>
-      </div>
-
-      <div className="card settings-row">
-        <h3 className="small-title">Series progress &amp; reading patterns</h3>
-        <p className="section-sub">
-          Series order from Goodreads titles such as “Dune (Dune #1)” or Book Details metadata.
-        </p>
-        <div className="habit-kpis">
-          <HabitKpi value={series.fullSeries} label="All known volumes read" />
-          <HabitKpi value={series.startedNotComplete} label="Started, not confirmed complete" />
-          <HabitKpi value={series.tracked} label="Series in library" />
-          <HabitKpi value={series.unverified} label="Started · total unknown" />
-        </div>
-        {series.series.length ? (
-          series.series.map((x) => (
-            <details key={x.name} className="series-card">
-              <summary>
-                <span>
-                  <strong>{x.name}</strong>
-                  <small>
-                    {x.finishedCount} finished · {x.trackedCount} tracked installments
-                    {x.expectedTotal
-                      ? ` of ${x.expectedTotal} known main books`
-                      : " · total unknown"}
-                    {x.inconsistentTotals ? " · conflicting totals" : ""}
-                  </small>
-                </span>
-                <span className="series-status">
-                  {x.fullyRead ? "✓ Fully read" : x.started ? "In progress" : "Not started"}
-                </span>
-              </summary>
-              <div className="series-installments">
-                {x.rows.map((b) => (
-                  <div key={b.bookId} className="series-installment">
-                    <Link href={`/books/${b.bookId}`}>
-                      <strong>
-                        #{b.number} {b.title}
-                      </strong>
-                    </Link>
-                    <span>{STATUS_TEXT[b.status as keyof typeof STATUS_TEXT] ?? b.status}</span>
-                    <span>{b.rating === null ? "Unrated" : `${b.rating.toFixed(2)} ★`}</span>
-                    <div
-                      className="series-rating-track"
-                      title={b.rating === null ? "No rating" : `${b.rating} stars`}
-                    >
-                      <i style={{ width: `${((b.rating || 0) / 5) * 100}%` }} />
-                    </div>
-                    <div
-                      className="series-mode-chart"
-                      aria-label="Reading modes by recorded minutes"
-                    >
-                      {SPEED_KEYS.map((mode) => {
-                        const m = b.speed[mode].minutes;
-                        return m > 0 ? (
-                          <i
-                            key={mode}
-                            style={{
-                              width: `${b.speed.overall.minutes ? (m / b.speed.overall.minutes) * 100 : 0}%`,
-                              background: MODE_COLORS[mode],
-                            }}
-                            title={`${MODE_TEXT[mode]}: ${Math.round(m)} measured minutes`}
-                          />
-                        ) : null;
-                      })}
-                    </div>
-                    <small>
-                      {b.speed.overall.pagesPerHour == null
-                        ? "Speed unavailable"
-                        : `${b.speed.overall.pagesPerHour.toFixed(1)} pg/hr`}{" "}
-                      · {b.sessions} logs
-                    </small>
-                  </div>
-                ))}
-              </div>
-              {ctx.editable && <FillSeriesButton name={x.name} />}
-              <p className="tiny">
-                Totals are only filled where blank; manually entered totals are never overwritten.
-              </p>
-            </details>
-          ))
-        ) : (
-          <p className="tiny">
-            No series detected yet. Edit name, order or known total in Book Details.
-          </p>
-        )}
       </div>
     </section>
   );
