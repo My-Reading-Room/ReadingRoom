@@ -69,7 +69,7 @@ export default async function SettingsPage() {
             lose access within an hour.
           </p>
         </section>
-        <section className="card">
+        <section className="card" id="friends">
           <h2 className="section-title">Add a friend</h2>
           <p className="section-sub">
             Each person signs up for their own account. Friends see each other&apos;s full profile,

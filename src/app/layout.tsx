@@ -14,6 +14,7 @@ import "./today.css";
 import "./book.css";
 import "./log.css";
 import "./insights.css";
+import "./friends.css";
 
 // next/font downloads these at build time and serves them from our own origin
 // (the CSP only allows font-src 'self'). Roles: docs/DESIGN_SYSTEM.md.

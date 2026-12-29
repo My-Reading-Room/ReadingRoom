@@ -124,8 +124,6 @@ export function ChallengesView({
   );
   return (
     <>
-      <div className="eyebrow">Reading together</div>
-      <h1 className="heading">Challenges</h1>
       <p className="subtitle">
         Race a friend to a number of books this year, or to the end of the same book. Progress comes
         from what you each log, so there&apos;s nothing extra to update.

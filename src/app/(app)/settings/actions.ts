@@ -123,7 +123,7 @@ export async function changeFriendship(otherId: string, action: string): Promise
   });
   if (error) return { error: "Could not update this friendship. Refresh and try again." };
   revalidatePath("/settings");
-  revalidatePath("/friends");
+  revalidatePath("/friends", "layout");
   return {
     message: {
       accept: "Request accepted. You can now see each other's profiles.",

@@ -3,6 +3,7 @@ import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { z } from "zod";
 
+import { Avatar } from "@/components/Avatar";
 import { getInsightsData } from "@/data/insights";
 import { getShelfData } from "@/data/shelf";
 import { localToday } from "@/utils/local-today";
@@ -11,20 +12,18 @@ import { requireUser } from "@/utils/supabase/server";
 import { InsightsView } from "../../insights/InsightsView";
 import { LibraryView } from "../../library/LibraryView";
 import { ReplayView } from "../../recaps/ReplayView";
-import { ShelfView } from "../../shelf/ShelfView";
 
-export const metadata: Metadata = { title: "Friend profile" };
+export const metadata: Metadata = { title: "A friend's room" };
 
 const TABS = [
   ["insights", "Insights"],
   ["replay", "Replay"],
-  ["library", "Library"],
-  ["shelf", "Bookshelf"],
+  ["books", "Books"],
 ] as const;
 /**
- * An accepted friend's profile, read-only: Insights, Replay, Library and
- * Bookshelf without editing. Anyone else (pending, declined, blocked, or no
- * relationship) gets the same 404 as a profile that doesn't exist.
+ * An accepted friend's room, read-only: Insights, Replay and their Books (the
+ * old Library and Bookshelf tabs, merged). Anyone else (pending, declined,
+ * blocked, or no relationship) gets the same 404 as a room that doesn't exist.
  */
 export default async function FriendProfilePage({
   params,
@@ -38,45 +37,55 @@ export default async function FriendProfilePage({
 
   const [{ data: friends }, { data: profile }] = await Promise.all([
     supabase.rpc("are_friends", { p_other: ownerId }),
-    supabase.from("profiles").select("display_name").eq("id", ownerId).maybeSingle(),
+    supabase.from("profiles").select("display_name,avatar").eq("id", ownerId).maybeSingle(),
   ]);
   if (!friends || !profile) notFound();
   const name = profile.display_name || "Reader";
   const today = await localToday();
 
   const requested = (await searchParams).tab;
-  const tab = TABS.find(([id]) => id === requested)?.[0] ?? "insights";
+  // Old ?tab=library and ?tab=shelf links open the merged Books tab.
+  const tab =
+    requested === "library" || requested === "shelf"
+      ? "books"
+      : (TABS.find(([id]) => id === requested)?.[0] ?? "insights");
   const nav = (
-    <>
-      <div className="eyebrow">Friend · read-only</div>
-      <nav className="segmented book-tabs" aria-label={`${name}'s profile`}>
+    <header className="insights-head friend-room-head">
+      <div className="friend-room-title">
+        <Avatar name={name} avatar={profile.avatar} size={64} />
+        <div>
+          <h1 className="page-title">{name}&apos;s room</h1>
+          <p className="insights-sub">You can look around, but only {name} can change things.</p>
+        </div>
+      </div>
+      <div className="friend-room-links">
+        <Link className="btn-link" href={`/friends/compare?friend=${ownerId}`}>
+          Compare with {name}
+        </Link>
+        <Link className="btn-link" href="/friends/challenges">
+          Start a challenge
+        </Link>
+      </div>
+      <nav className="insights-nav" aria-label={`${name}'s room`}>
         {TABS.map(([id, label]) => (
           <Link
             key={id}
             href={`/friends/${ownerId}?tab=${id}`}
-            className={`seg-btn ${tab === id ? "active" : ""}`}
             aria-current={tab === id ? "page" : undefined}
           >
             {label}
           </Link>
         ))}
       </nav>
-    </>
+    </header>
   );
 
-  if (tab === "library" || tab === "shelf") {
-    const { books, prefs } = await getShelfData(ownerId);
+  if (tab === "books") {
+    const { books } = await getShelfData(ownerId);
     return (
       <>
         {nav}
-        <h1 className="heading">
-          {name}&apos;s {tab === "shelf" ? "bookshelf" : "library"}
-        </h1>
-        {tab === "shelf" ? (
-          <ShelfView books={books} prefs={prefs} editable={false} />
-        ) : (
-          <LibraryView books={books} />
-        )}
+        <LibraryView books={books} />
       </>
     );
   }
@@ -87,10 +96,7 @@ export default async function FriendProfilePage({
       {tab === "replay" ? (
         <ReplayView data={data} today={today} readerName={name} />
       ) : (
-        <>
-          <h1 className="heading">{name}&apos;s Reading Insights</h1>
-          <InsightsView data={data} today={today} section="friend" />
-        </>
+        <InsightsView data={data} today={today} section="friend" />
       )}
     </>
   );

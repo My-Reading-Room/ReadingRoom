@@ -1,0 +1,113 @@
+/* Friends (/friends/*), a friend's room and Groups (/groups/*). */
+
+.friends-layout {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 32px 48px;
+  align-items: flex-start;
+}
+.friends-layout > :first-child {
+  flex: 999 1 520px;
+  min-width: 0;
+}
+.friends-panel {
+  flex: 1 1 260px;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  font-size: 18px;
+}
+.friends-panel h2,
+.groups-start h2 {
+  margin: 0;
+  font: 29px/1.1 var(--font-heading);
+  color: var(--color-primary-dark);
+}
+.friends-panel ul {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.friends-panel li {
+  display: flex;
+  gap: 14px;
+  align-items: flex-start;
+  padding: 14px 0;
+  border-bottom: 1.5px dotted var(--color-line-soft);
+}
+.friends-panel li p {
+  margin: 2px 0 0;
+  color: var(--color-muted);
+}
+.friends-panel-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 18px;
+}
+.friends-invite p {
+  margin: 0 0 4px;
+}
+.friends-muted {
+  margin: 0;
+  font-size: 16px;
+  color: var(--color-muted);
+}
+
+.friend-room-title {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+}
+.friend-room-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 24px;
+}
+
+.groups-page {
+  font-size: 18px;
+}
+.groups-layout {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 32px 56px;
+  align-items: flex-start;
+}
+.groups-list {
+  flex: 999 1 480px;
+  min-width: 0;
+}
+.groups-list ul {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.groups-list li {
+  padding: 18px 0;
+  border-bottom: 1.5px dotted var(--color-line-soft);
+}
+.groups-name {
+  font: 32px/1.1 var(--font-heading);
+  color: var(--color-link);
+}
+.groups-list li p {
+  margin: 4px 0 0;
+  color: var(--color-muted);
+}
+.groups-empty p {
+  margin: 4px 0 0;
+  color: var(--color-muted);
+}
+.groups-start {
+  flex: 1 1 280px;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.group-member {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+}

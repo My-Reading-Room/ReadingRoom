@@ -208,7 +208,7 @@ export async function saveSession(
     if (error?.code === "22023") return { error: error.message };
     if (error || !saved) return { error: "Could not finish the book. Nothing was saved." };
     refreshSessionViews(book.id);
-    if (review.review) revalidatePath("/friends");
+    if (review.review) revalidatePath("/friends", "layout");
     return {
       message: `Finished ${book.title} on ${finish.date}! Reading session${review.review ? " and review" : ""} saved.`,
     };

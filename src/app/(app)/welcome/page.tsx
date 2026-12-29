@@ -118,7 +118,7 @@ export default async function WelcomePage() {
               <Link className="btn" href="/groups">
                 Groups
               </Link>
-              <Link className="btn" href="/friends?view=challenges">
+              <Link className="btn" href="/friends/challenges">
                 Challenges
               </Link>
             </>
