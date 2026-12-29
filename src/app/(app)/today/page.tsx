@@ -20,7 +20,7 @@ import { anchoredGoalHistory, profileTrackingStart } from "@/lib/tracking-start"
 import type { ReadingSession, UserBook } from "@/lib/types";
 import { localToday } from "@/utils/local-today";
 
-import { TodayCandle } from "./TodayCandle";
+import { TodayCandle } from "@/components/TodayCandle";
 import { WeekStack } from "./WeekStack";
 
 export const metadata: Metadata = { title: "Today" };
@@ -170,8 +170,7 @@ function BookProgress({ book, sessions }: { book: UserBook; sessions: ReadingSes
       )}
       {hours != null && <p className="today-muted">{hoursLeftText(hours)}</p>}
       <div className="today-actions">
-        {/* The stopwatch page (/log/timer) arrives in redesign step 4. */}
-        <Link className="btn-paint" href={`/log?book=${book.id}`}>
+        <Link className="btn-paint" href={`/log/timer?book=${book.id}`}>
           Start reading
         </Link>
         <Link className="btn-link" href={`/log?book=${book.id}`}>

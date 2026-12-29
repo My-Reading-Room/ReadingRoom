@@ -12,7 +12,7 @@ export function DeleteSessionButton({ sessionId }: { sessionId: string }) {
     return (
       <button
         type="button"
-        className="btn text"
+        className="btn-link danger"
         aria-label="Delete session"
         onClick={() => setConfirming(true)}
       >
@@ -24,7 +24,7 @@ export function DeleteSessionButton({ sessionId }: { sessionId: string }) {
     <span className="inline">
       <button
         type="button"
-        className="btn sm danger"
+        className="btn-link danger"
         disabled={pending}
         onClick={() =>
           startTransition(async () => {
@@ -35,7 +35,7 @@ export function DeleteSessionButton({ sessionId }: { sessionId: string }) {
       >
         Delete session
       </button>
-      <button type="button" className="btn sm" onClick={() => setConfirming(false)}>
+      <button type="button" className="btn-link" onClick={() => setConfirming(false)}>
         Cancel
       </button>
       {error && (

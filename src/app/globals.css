@@ -291,3 +291,8 @@ img {
   white-space: nowrap;
   border: 0;
 }
+
+/* Component display rules must never un-hide an element with the hidden attribute. */
+[hidden] {
+  display: none !important;
+}

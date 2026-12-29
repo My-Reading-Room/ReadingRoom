@@ -90,6 +90,7 @@
   text-underline-offset: 5px;
   display: inline-flex;
   align-items: center;
+  gap: 6px;
 }
 
 /* Painted progress: rough track with a brush-stroke fill. Set width on the fill. */
@@ -130,4 +131,33 @@
   .paint-fill {
     background: Highlight;
   }
+}
+
+/* Page titles on redesigned pages: Fell (one weight, never bold), sized for laptops. */
+.page-title {
+  margin: 0;
+  font: clamp(34px, 4.2vw, 56px) / 1.02 var(--font-heading);
+  letter-spacing: -0.01em;
+  color: var(--color-primary-dark);
+  text-wrap: balance;
+}
+.page-title em {
+  font-style: italic;
+}
+.back-link {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  color: var(--color-link);
+  font-weight: 600;
+  text-decoration: none;
+}
+.back-link:hover {
+  text-decoration: underline;
+}
+.btn-link.danger {
+  color: var(--color-danger);
+}
+.btn-link[aria-pressed="true"] {
+  text-decoration-style: solid;
 }

@@ -2,9 +2,11 @@ import "server-only";
 
 import { friendActivityFeed } from "@/lib/friend-feed";
 import { acceptedFriendIds, type FriendRow } from "@/lib/friendship";
-import { addDays } from "@/lib/insights-period";
+import { addDays, dailyGoalForYear } from "@/lib/insights-period";
+import { dailyGoalTargetAt } from "@/lib/reading-metrics";
 import type { FriendUpdate } from "@/lib/today";
-import type { IsoDate, ReadingSession, UserBook } from "@/lib/types";
+import { anchoredGoalHistory, profileTrackingStart } from "@/lib/tracking-start";
+import type { GoalHistoryRow, GoalInput, IsoDate, ReadingSession, UserBook } from "@/lib/types";
 import { requireUser } from "@/utils/supabase/server";
 
 import { fetchAllRows } from "./fetch-all";
@@ -73,4 +75,34 @@ export async function getLatestFriendUpdate(today: IsoDate): Promise<FriendUpdat
     console.error("Friend update failed to load", error);
     return null;
   }
+}
+
+/**
+ * The signed-in reader's daily minutes goal on a date, from the same dated goal
+ * history Insights and Today use (30 when nothing is set).
+ */
+export async function getDailyTarget(date: IsoDate): Promise<number> {
+  const { supabase, claims } = await requireUser();
+  const [goals, history, profile] = await Promise.all([
+    supabase.from("reading_goals").select("*").eq("user_id", claims.sub),
+    supabase
+      .from("reading_goal_history")
+      .select("effective_date,target_minutes")
+      .eq("user_id", claims.sub),
+    supabase
+      .from("profiles")
+      .select("created_at,tracking_start_date,tracking_start_goal_minutes")
+      .eq("id", claims.sub)
+      .maybeSingle(),
+  ]);
+  const goalHistory = anchoredGoalHistory(
+    (history.data ?? []) as GoalHistoryRow[],
+    profileTrackingStart(profile.data),
+    profile.data?.tracking_start_goal_minutes,
+  );
+  return dailyGoalTargetAt(
+    goalHistory,
+    date,
+    dailyGoalForYear((goals.data ?? []) as GoalInput[], Number(date.slice(0, 4))),
+  );
 }
