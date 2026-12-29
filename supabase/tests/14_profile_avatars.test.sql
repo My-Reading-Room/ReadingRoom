@@ -2,7 +2,7 @@
 -- accepted; friends, group members and likers see it without new profile access.
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(12);
+select plan(16);
 
 create function pg_temp.sign_in(uid uuid) returns void language sql as $$
   select set_config('request.jwt.claims', json_build_object('sub', uid, 'role', 'authenticated')::text, true);
@@ -81,6 +81,21 @@ reset role;
 select pg_temp.sign_in('a3000000-0000-4000-8000-000000000001');
 select is((public.feed_social(array['a3000000-1111-4000-8000-000000000001'::uuid]) -> 'likes' -> 0 ->> 'avatar'), 'owl',
   'feed_social returns the avatar of whoever liked it');
+
+-- Only the columns the app edits can be updated (20261229153059_profile_update_columns)
+reset role;
+select pg_temp.sign_in('a3000000-0000-4000-8000-000000000002');
+select throws_ok($$ update public.profiles set created_at = now() - interval '10 years'
+  where id = 'a3000000-0000-4000-8000-000000000002' $$,
+  '42501', null, 'a reader cannot change when their profile was created');
+select throws_ok($$ update public.profiles set id = id where id = 'a3000000-0000-4000-8000-000000000002' $$,
+  '42501', null, '...or its id');
+select lives_ok($$ update public.profiles set display_name = 'Fern', tracking_start_goal_minutes = 25
+  where id = 'a3000000-0000-4000-8000-000000000002' $$,
+  'a reader still edits their name and goal');
+select lives_ok($$ update public.profiles set tracking_start_date = '2026-01-01', avatar = 'deer'
+  where id = 'a3000000-0000-4000-8000-000000000002' $$,
+  '...and their tracking start and animal');
 
 select * from finish();
 rollback;
