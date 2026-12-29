@@ -6,6 +6,8 @@ import { FeedSocialBar } from "@/components/FeedSocialBar";
 import { formatDate } from "@/lib/book-display";
 import { EMPTY_SOCIAL, feedTargetKey, feedTargetOf, type FeedSocial } from "@/lib/feed-social";
 import type { FeedEvent } from "@/lib/friend-feed";
+import { Rating } from "./Rating";
+import { Icon } from "./Icon";
 
 export type FeedBook = {
   id: string;
@@ -148,11 +150,17 @@ export function FeedEventList({
                 )}
               </BookLink>
               <footer className="feed-post-footer">
-                <span className={`feed-kind-pill ${word}`}>{kindName}</span>
+                <span className={`feed-kind-pill ${word}`}>
+                  {e.kind === "finished" && <Icon name="finished" />}
+                  {kindName}
+                </span>
                 {reread && <span className="feed-pass">Reread #{(e.readNumber ?? 1) - 1}</span>}
                 {e.kind === "finished" && Number.isFinite(e.rating) && (
                   <span className="feed-post-rating">
-                    Current rating: <strong>{Number(e.rating).toFixed(2)} ★</strong>
+                    Current rating:{" "}
+                    <strong>
+                      <Rating value={Number(e.rating)} />
+                    </strong>
                   </span>
                 )}
               </footer>

@@ -7,6 +7,8 @@ import { allowedCoverUrl } from "@/lib/cover-hosts";
 import { buildReadingReplay, yearSoFarPeriod } from "@/lib/reading-replay";
 import { profileTrackingStart } from "@/lib/tracking-start";
 import type { IsoDate } from "@/lib/types";
+import { Rating } from "@/components/Rating";
+import { Icon } from "@/components/Icon";
 
 type Kind = "week" | "month" | "year";
 type Recap = ReturnType<typeof buildReadingReplay>;
@@ -373,7 +375,9 @@ function cards(r: Recap): Card[] {
       title: "The story keeps going",
       content: (
         <>
-          <div className="replay-final-mark">✦</div>
+          <div className="replay-final-mark">
+            <Icon name="replay" />
+          </div>
           <p className="replay-ending">{story(r)}</p>
           <p className="replay-muted">{compareMessage(r)}</p>
           {r.yearOnlyCount > 0 && (
@@ -517,7 +521,9 @@ function cards(r: Recap): Card[] {
         </p>
         {r.ratingCount > 0 && r.averageRating != null && (
           <div className="replay-challenge">
-            <strong>{r.averageRating.toFixed(2)} ★</strong>
+            <strong>
+              <Rating value={r.averageRating} />
+            </strong>
             <span>Current ratings of {nf(r.ratingCount)} completed books</span>
           </div>
         )}
@@ -620,7 +626,7 @@ export function ReplayView({
         aria-label={`Recap card ${index + 1} of ${set.length}`}
       >
         <div className="replay-story-decoration" aria-hidden="true">
-          ✦
+          <Icon name="replay" />
         </div>
         <div className="replay-story-body">
           <div className="replay-story-top">

@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 
 import { getWelcomeData } from "@/data/welcome";
+import { Icon } from "@/components/Icon";
 
 import { AnnualGoalForm, DailyGoalForm } from "../insights/GoalForms";
 
@@ -22,7 +23,7 @@ function Step({
     <section className={`card welcome-step ${done ? "done" : ""}`}>
       <h2 className="section-title">
         <span className="welcome-check" role="img" aria-label={done ? "Done:" : "To do:"}>
-          {done ? "✓" : "○"}
+          {done ? <Icon name="finished" className="tinted" /> : "○"}
         </span>{" "}
         {title}
         {optional && <span className="tiny"> · optional</span>}

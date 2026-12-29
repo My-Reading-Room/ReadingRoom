@@ -17,6 +17,7 @@ import {
   type ImportEntry,
 } from "@/lib/goodreads-import";
 import { IMPORT_BATCH } from "@/lib/import-limits";
+import { Icon } from "@/components/Icon";
 
 import { booksNeedingMetadata, importGoodreadsBatch } from "./actions";
 
@@ -354,7 +355,13 @@ export function ImportView({
             disabled={!chosen.length || saving || fill.progress.running}
             onClick={runImport}
           >
-            {saving ? "Importing…" : `⇧ Import ${chosen.length} selected`}
+            {saving ? (
+              "Importing…"
+            ) : (
+              <>
+                <Icon name="import" /> Import {chosen.length} selected
+              </>
+            )}
           </button>
         </div>
         {report && (

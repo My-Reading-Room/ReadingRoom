@@ -7,6 +7,7 @@ import { getShelfPrefs } from "@/data/shelf";
 import { IDLE_DAYS } from "@/lib/session-policy";
 import { profileTrackingStart } from "@/lib/tracking-start";
 import { localToday } from "@/utils/local-today";
+import { Icon } from "@/components/Icon";
 
 import {
   FriendCodeForms,
@@ -115,13 +116,13 @@ export default async function SettingsPage() {
           <p className="section-sub">Your own reading records are yours to export.</p>
           <div className="toolbar form-footer">
             <Link className="btn" href="/books/add?section=import">
-              ⇧ Import Goodreads CSV
+              <Icon name="import" /> Import Goodreads CSV
             </Link>
             <a className="btn" href="/api/export?format=json" download>
-              ⇩ Export my data (JSON)
+              <Icon name="export" /> Export my data (JSON)
             </a>
             <a className="btn" href="/api/export?format=csv" download>
-              ⇩ Export books (CSV)
+              <Icon name="export" /> Export books (CSV)
             </a>
           </div>
           <p className="tiny">

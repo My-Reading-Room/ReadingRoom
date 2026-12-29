@@ -4,6 +4,7 @@ import { useState } from "react";
 
 import { useGenreSelection } from "@/hooks/useGenreSelection";
 import { STANDARD_GENRES } from "@/lib/book-detail-metadata";
+import { Icon } from "@/components/Icon";
 
 /** Submits the chosen genres as a comma-separated hidden field named `name`. */
 export function GenrePicker({ name, initial }: { name: string; initial: string[] }) {
@@ -43,11 +44,11 @@ export function GenrePicker({ name, initial }: { name: string; initial: string[]
               )}
               <button
                 type="button"
-                className="genre-remove"
+                className="genre-remove icon-button"
                 aria-label={`Remove genre ${genre}`}
                 onClick={() => remove(genre)}
               >
-                ×
+                <Icon name="remove" />
               </button>
             </span>
           );

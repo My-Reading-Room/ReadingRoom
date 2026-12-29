@@ -6,6 +6,7 @@ import { addComment, deleteComment, setLike } from "@/app/(app)/friends/social-a
 import { Avatar } from "@/components/Avatar";
 import { formatDate } from "@/lib/book-display";
 import { COMMENT_MAX, type FeedSocial, type FeedTarget } from "@/lib/feed-social";
+import { Icon } from "@/components/Icon";
 
 /** Like button and comment thread under one feed item. */
 export function FeedSocialBar({
@@ -51,7 +52,8 @@ export function FeedSocialBar({
             })
           }
         >
-          <span aria-hidden="true">{shownLiked ? "♥" : "♡"}</span> {shownLiked ? "Liked" : "Like"}
+          <Icon name="heart" className={shownLiked ? "tinted" : "off"} />{" "}
+          {shownLiked ? "Liked" : "Like"}
           {likeCount > 0 && <span className="feed-social-count">{likeCount}</span>}
         </button>
         <button
@@ -60,7 +62,7 @@ export function FeedSocialBar({
           aria-expanded={open}
           onClick={() => setOpen((o) => !o)}
         >
-          <span aria-hidden="true">💬</span> Comment
+          <Icon name="comment" /> Comment
           {commentCount > 0 && <span className="feed-social-count">{commentCount}</span>}
         </button>
         {likers && <span className="feed-social-likers">Liked by {likers}</span>}

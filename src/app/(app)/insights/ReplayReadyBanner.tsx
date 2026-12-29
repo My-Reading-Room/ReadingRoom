@@ -7,6 +7,7 @@ import type { InsightsData } from "@/data/insights";
 import { replayWindowOpen } from "@/lib/reading-replay";
 import { replaySeenKey } from "@/lib/replay-ready";
 import type { IsoDate } from "@/lib/types";
+import { Icon } from "@/components/Icon";
 
 import { replayModel } from "./replay/ReplayView";
 
@@ -57,7 +58,9 @@ export function ReplayReadyBanner({
   return (
     <aside className="replay-ready-banner" aria-label="Your Reading Replay" role="status">
       <div className="replay-ready-content">
-        <p className="hand-note">Your {year} Replay is here</p>
+        <p className="hand-note">
+          <Icon name="replay" className="tinted" /> Your {year} Replay is here
+        </p>
         <p>Look back on the year so far: your books, your hours and when you read most.</p>
         <div className="replay-ready-actions">
           <Link className="btn-paint" href="/insights/replay" onClick={markSeen}>

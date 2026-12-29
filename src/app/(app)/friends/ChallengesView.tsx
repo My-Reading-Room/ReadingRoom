@@ -3,6 +3,7 @@ import Link from "next/link";
 import type { ChallengeView } from "@/data/challenges";
 import { formatDate } from "@/lib/book-display";
 import { challengeTitle, type Side } from "@/lib/challenges";
+import { Icon } from "@/components/Icon";
 
 import { ChallengeForm, EndChallengeButton } from "./ChallengeForms";
 
@@ -75,7 +76,7 @@ function SideRow({
 
 function statusLine(c: ChallengeView, me: string) {
   const { winner, over } = c.standings;
-  if (winner === "me") return "You won! 🎉";
+  if (winner === "me") return "You won!";
   if (winner === "them") return `${c.opponentName} won`;
   if (winner === "tie") return "It's a tie";
   if (c.ended_at) return `Ended by ${c.ended_by === me ? "you" : c.opponentName}`;
@@ -103,7 +104,10 @@ export function ChallengesView({
     <article key={c.id} className="card challenge-card">
       <div className="toolbar space">
         <div>
-          <h3 className="section-title">{challengeTitle(c)}</h3>
+          <h3 className="section-title">
+            {c.standings.winner === "me" && <Icon name="trophy" className="tinted" />}{" "}
+            {challengeTitle(c)}
+          </h3>
           <p className="tiny">
             With {c.opponentName}
             {c.kind === "same_book" && c.book_author ? ` · ${c.book_author}` : ""} ·{" "}

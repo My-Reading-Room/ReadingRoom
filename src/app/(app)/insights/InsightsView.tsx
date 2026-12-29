@@ -25,6 +25,7 @@ import { completedBooksInYear, readingPasses } from "@/lib/reading-history";
 import { bookActivitySummary, dailyReadingGoalStats } from "@/lib/reading-metrics";
 import { numberInWords } from "@/lib/today";
 import type { IsoDate } from "@/lib/types";
+import { Rating } from "@/components/Rating";
 
 import { ActivityChart, GoalVsActualChart, Heatmap, Kpi } from "./charts";
 import { MODE_TEXT, SPEED_KEYS, type ModeFilter } from "./context";
@@ -263,7 +264,12 @@ export function InsightsView({
                 <small>
                   {b.author || "Unknown author"} ·{" "}
                   {STATUS_TEXT[b.status as keyof typeof STATUS_TEXT] ?? b.status}
-                  {b.rating != null ? ` · ${Number(b.rating).toFixed(2)} ★` : ""}
+                  {b.rating != null && (
+                    <>
+                      {" · "}
+                      <Rating value={Number(b.rating)} />
+                    </>
+                  )}
                 </small>
               </span>
               <span aria-hidden="true">›</span>
@@ -539,7 +545,7 @@ export function InsightsView({
                   })
                 }
               >
-                <span>{rating.toFixed(2)} ★</span>
+                <Rating value={rating} />
                 <div className="bar-track">
                   <div
                     className="bar-fill"

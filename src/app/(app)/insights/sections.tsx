@@ -20,6 +20,7 @@ import {
 } from "@/lib/reading-history";
 import { bookReadingDays, dailyReadingGoalStats, readingSpeedByMode } from "@/lib/reading-metrics";
 import { tbrTransitions } from "@/lib/tbr-transitions";
+import { Rating } from "@/components/Rating";
 
 import { Bar, HabitKpi, SpeedTrend } from "./charts";
 import { MODE_COLORS, MODE_TEXT, SPEED_COLORS, SPEED_KEYS, type InsightsContext } from "./context";
@@ -657,7 +658,7 @@ export function LibrarySection({ ctx }: { ctx: InsightsContext }) {
                 <strong>{x.genre}</strong>
                 <Bar fraction={(x.avgRating || 0) / 5} color="#e3a857" />
                 <span>
-                  {x.avgRating === null ? "—" : `${x.avgRating.toFixed(2)} ★`}{" "}
+                  {x.avgRating === null ? "—" : <Rating value={x.avgRating} />}{" "}
                   <small>({x.rated})</small>
                 </span>
               </button>
@@ -667,7 +668,7 @@ export function LibrarySection({ ctx }: { ctx: InsightsContext }) {
           )}
           <p className="tiny">
             {lib.rated} rated books ·{" "}
-            {lib.averageRating === null ? "—" : `${lib.averageRating.toFixed(2)} ★`} mean rating.
+            {lib.averageRating === null ? "—" : <Rating value={lib.averageRating} />} mean rating.
           </p>
         </div>
       </div>

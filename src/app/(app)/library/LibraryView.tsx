@@ -7,6 +7,7 @@ import { ACTIVITY_LABELS } from "@/lib/book-display";
 import { availableGenres, filterLibraryBooks } from "@/lib/library-view";
 import type { LibraryBook } from "@/data/library";
 import type { ReaderShelf } from "@/data/reader-shelves";
+import { Icon } from "@/components/Icon";
 
 import { BookCard } from "./BookCard";
 import { BulkShelfBar } from "./BulkShelfBar";
@@ -18,7 +19,7 @@ const SHELVES: [id: string, label: string][] = [
   ["reading", "Reading"],
   ["finished", "Finished"],
   ["dnf", "DNF"],
-  ["favorites", "♥ Favorites"],
+  ["favorites", "Favorites"],
 ];
 
 export function LibraryView({
@@ -85,7 +86,7 @@ export function LibraryView({
             aria-pressed={filters.shelf === id}
             onClick={() => update({ shelf: id })}
           >
-            {label}
+            {id === "favorites" && <Icon name="heart" className="tinted" />} {label}
           </button>
         ))}
         <select

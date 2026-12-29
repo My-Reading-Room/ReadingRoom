@@ -3,6 +3,7 @@
 import { useActionState, useState, useTransition } from "react";
 
 import { useLocalToday } from "@/hooks/useLocalToday";
+import { Icon } from "@/components/Icon";
 
 import { startReread, toggleFavorite, type BookActionState } from "./actions";
 
@@ -19,7 +20,7 @@ export function FavoriteToggle({ bookId, favorite }: { bookId: string; favorite:
         disabled={pending}
         onClick={() => startTransition(async () => setResult(await toggleFavorite(bookId)))}
       >
-        <span aria-hidden="true">{favorite ? "♥" : "♡"}</span>{" "}
+        <Icon name="heart" className={favorite ? "tinted" : "off"} />{" "}
         {favorite ? "In your favorites" : "Add to favorites"}
       </button>
       {(result.error || result.message) && (
