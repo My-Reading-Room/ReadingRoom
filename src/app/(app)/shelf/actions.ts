@@ -5,6 +5,7 @@ import { z } from "zod";
 
 import { planShelfMove, SHELF_DECOR, SHELF_DISPLAY_MODES, SHELF_FINISHES } from "@/lib/shelf";
 import { requireUser } from "@/utils/supabase/server";
+import { revalidateShelf } from "@/utils/revalidate-shelf";
 
 export type ShelfResult = { error?: string; message?: string };
 
@@ -36,6 +37,7 @@ export async function moveShelfBook(fromId: string, toId: string): Promise<Shelf
   if (results.some((r) => r.error)) return { error: "Could not save the new shelf order." };
   revalidatePath("/shelf");
   revalidatePath("/library");
+  revalidateShelf();
   return { message: "Bookshelf order saved." };
 }
 
@@ -57,5 +59,6 @@ export async function saveShelfPrefs(prefs: unknown): Promise<ShelfResult> {
     );
   if (error) return { error: "Could not save the bookshelf style." };
   revalidatePath("/shelf");
+  revalidateShelf();
   return { message: "Bookshelf style saved." };
 }

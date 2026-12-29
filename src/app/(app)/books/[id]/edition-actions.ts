@@ -11,6 +11,7 @@ import { rateLimit } from "@/utils/api/rate-limit";
 import { catalogServer } from "@/utils/catalog-server";
 import { switchEdition } from "@/utils/supabase/book-writes";
 import { requireUser } from "@/utils/supabase/server";
+import { revalidateShelf } from "@/utils/revalidate-shelf";
 
 /** One edition the reader can switch to (Open Library editions of this work). */
 export type EditionChoice = {
@@ -132,6 +133,7 @@ export async function switchToEdition(_prev: SwitchState, form: FormData): Promi
   if (result.error) return { error: result.error };
   revalidatePath(`/books/${owned.book.id}`);
   revalidatePath("/library");
+  revalidateShelf();
   const label = [edition.publisher, edition.edition_year, edition.binding]
     .filter(Boolean)
     .join(" ");

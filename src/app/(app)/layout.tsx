@@ -1,37 +1,49 @@
-import Image from "next/image";
-import Link from "next/link";
 import { Suspense } from "react";
 
-import { AppNav } from "@/components/AppNav";
-import { LogoutButton } from "@/components/LogoutButton";
+import { PhoneNav } from "@/components/shelf/PhoneNav";
+import { ShelfHeader } from "@/components/shelf/ShelfHeader";
+import { ShelfStack } from "@/components/shelf/ShelfStack";
 import { TimeZoneCookie } from "@/components/TimeZoneCookie";
-import { requireUser } from "@/utils/supabase/server";
+import { getShelfBooks, type ShelfChromeData } from "@/data/shelf";
+import { DEFAULT_SHELF_PREFS } from "@/lib/shelf";
 
-async function SignedInAs() {
-  const { claims } = await requireUser();
-  return <span className="top-sub">{claims.email}</span>;
+// Shown while the library loads, so a slow query never holds up the page.
+const LOADING_SHELF: ShelfChromeData = {
+  books: [],
+  prefs: DEFAULT_SHELF_PREFS,
+  name: "",
+  loading: true,
+};
+
+/** Laptop header and phone strip both render; CSS shows the one that fits. */
+function ShelfChrome(data: ShelfChromeData) {
+  return (
+    <>
+      <ShelfHeader {...data} />
+      <ShelfStack {...data} />
+    </>
+  );
+}
+
+async function LoadedShelf() {
+  return <ShelfChrome {...await getShelfBooks()} />;
 }
 
 export default function AppLayout({ children }: LayoutProps<"/">) {
   return (
     <div className="app-shell">
       <TimeZoneCookie />
-      <header className="topbar">
-        <Link className="brand" href="/insights">
-          <Image src="/icon.svg" alt="" width={34} height={34} />
-          <strong>
-            reading <em>room.</em>
-          </strong>
-        </Link>
-        <AppNav />
-        <div className="top-actions">
-          <Suspense>
-            <SignedInAs />
-          </Suspense>
-          <LogoutButton />
-        </div>
-      </header>
-      <main className="page">{children}</main>
+      {/* The shelf adds a link per book before the page, so let keyboards skip it. */}
+      <a className="skip-link" href="#content">
+        Skip to content
+      </a>
+      <Suspense fallback={<ShelfChrome {...LOADING_SHELF} />}>
+        <LoadedShelf />
+      </Suspense>
+      <main id="content" className="page" tabIndex={-1}>
+        {children}
+      </main>
+      <PhoneNav />
     </div>
   );
 }

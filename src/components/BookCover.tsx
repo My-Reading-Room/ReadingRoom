@@ -2,8 +2,8 @@
 
 import { useState } from "react";
 
-import { coverColor } from "@/lib/book-display";
 import { allowedCoverUrl } from "@/lib/cover-hosts";
+import { spineColors } from "@/lib/shelf-header";
 
 type Props = {
   title: string;
@@ -20,10 +20,12 @@ type Props = {
 export function BookCover({ title, author, coverUrl, size }: Props) {
   const [failed, setFailed] = useState(false);
   const src = allowedCoverUrl(coverUrl);
+  // Same paint as the book's spine on the shelf, so it is recognisable in both.
+  const { bg, ink } = spineColors(title);
   return (
     <div
       className={size ? `cover ${size}` : "cover"}
-      style={{ "--cover": coverColor(title), "--cover-ink": "#f6eacd" } as React.CSSProperties}
+      style={{ "--cover": bg, "--cover-ink": ink } as React.CSSProperties}
       aria-hidden="true"
     >
       <span className="cover-title">{title}</span>

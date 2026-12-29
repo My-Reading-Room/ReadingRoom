@@ -14,6 +14,7 @@ import { catalogServer } from "@/utils/catalog-server";
 import { lookupSeriesOnServer, seriesChanges } from "@/utils/series-catalog-server";
 import { saveBook } from "@/utils/supabase/book-writes";
 import { requireUser } from "@/utils/supabase/server";
+import { revalidateShelf } from "@/utils/revalidate-shelf";
 
 import type { BookActionState } from "./actions";
 
@@ -120,6 +121,7 @@ export async function applyMetadata(
     };
   revalidatePath(`/books/${owned.book.id}`);
   revalidatePath("/library");
+  revalidateShelf();
   return { message: "Missing details applied. Your existing values were kept." };
 }
 

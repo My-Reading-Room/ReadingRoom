@@ -22,6 +22,7 @@ import { rateLimit } from "@/utils/api/rate-limit";
 import { catalogServer } from "@/utils/catalog-server";
 import { addBook, saveBook, saveNote } from "@/utils/supabase/book-writes";
 import { requireUser } from "@/utils/supabase/server";
+import { revalidateShelf } from "@/utils/revalidate-shelf";
 
 const date = z
   .string()
@@ -325,6 +326,7 @@ export async function importGoodreadsBatch(rows: unknown): Promise<ImportBatchRe
     }),
   );
   revalidatePath("/library");
+  revalidateShelf();
   revalidatePath("/library/shelves");
   return {
     shelvesCreated: shelves.created,
@@ -397,6 +399,7 @@ export async function enrichBooks(ids: unknown): Promise<EnrichResult> {
     },
   });
   revalidatePath("/library");
+  revalidateShelf();
   return {
     saved: result.saved,
     genreFilled: result.genreFilled,
@@ -477,5 +480,6 @@ export async function bulkCatalogUpdate(ids: unknown, mode: unknown): Promise<En
     }
   }
   revalidatePath("/library");
+  revalidateShelf();
   return result;
 }

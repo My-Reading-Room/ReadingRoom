@@ -10,6 +10,7 @@ import { fetchAllRows } from "@/data/fetch-all";
 import { LOG_SESSION_COLUMNS } from "@/data/log";
 import { clientToday } from "@/utils/client-date";
 import { requireUser } from "@/utils/supabase/server";
+import { revalidateShelf } from "@/utils/revalidate-shelf";
 
 const QUEUED_CONFLICT =
   "This book changed after the log was saved offline. Check its progress, then apply the log.";
@@ -56,6 +57,7 @@ function refreshSessionViews(bookId: string) {
   revalidatePath("/log/history");
   revalidatePath(`/books/${bookId}`);
   revalidatePath("/library");
+  revalidateShelf();
   revalidatePath("/insights");
 }
 

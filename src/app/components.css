@@ -59,10 +59,7 @@
   left: 26%;
 }
 .cover-title {
-  font:
-    600 14px/1.05 "Newsreader",
-    Georgia,
-    serif;
+  font: 15px/1.05 var(--font-heading);
   position: relative;
   z-index: 1;
   overflow-wrap: anywhere;
