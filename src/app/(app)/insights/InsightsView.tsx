@@ -21,7 +21,7 @@ import {
 } from "@/lib/insights-period";
 import { insightBooks } from "@/lib/library-drilldown";
 import { replayWindowOpen } from "@/lib/reading-replay";
-import { completedBooksInYear, readingPasses } from "@/lib/reading-history";
+import { annualGoalPercent, completedBooksInYear, readingPasses } from "@/lib/reading-history";
 import { bookActivitySummary, dailyReadingGoalStats } from "@/lib/reading-metrics";
 import { numberInWords } from "@/lib/today";
 import type { IsoDate } from "@/lib/types";
@@ -117,7 +117,7 @@ export function InsightsView({
   );
   const complete = completedBooksInYear(data.books, year);
   const goal = Number(data.goals.find((g) => Number(g.year) === year)?.books_target) || 12;
-  const pct = Math.min(100, Math.round((complete.length / goal) * 100));
+  const pct = annualGoalPercent(complete.length, goal);
   const dailyTarget = ctx.targetForDate(today);
   const goalOptions = {
     targetMinutes: 30,
@@ -585,28 +585,31 @@ export function InsightsView({
           {complete.length} <span>of {goal} books completed</span>
         </div>
         <div className="progress goal-progress">
-          <div style={{ width: `${pct}%` }} />
+          <div style={{ width: `${Math.min(100, pct)}%` }} />
         </div>
         <div className="inline goal-remaining">
           <span>{Math.max(0, goal - complete.length)} books remaining</span>
           <strong>{pct}% complete</strong>
         </div>
         {complete.length ? (
-          <div className="inline form-footer">
-            {complete.map((b) => {
-              const pass = readingPasses(b).find(
-                (x) =>
-                  x.status === "finished" &&
-                  Number(x.finished_year || x.finished_on?.slice(0, 4)) === year,
-              );
-              return (
-                <span key={b.id} className="status-pill finished">
-                  {b.title} ·{" "}
-                  {pass?.finished_on ? shortDate(pass.finished_on) : `${year} (year only)`}
-                </span>
-              );
-            })}
-          </div>
+          <details className="book-fold">
+            <summary>Books finished in {year}</summary>
+            <div className="inline form-footer">
+              {complete.map((b) => {
+                const pass = readingPasses(b).find(
+                  (x) =>
+                    x.status === "finished" &&
+                    Number(x.finished_year || x.finished_on?.slice(0, 4)) === year,
+                );
+                return (
+                  <span key={b.id} className="status-pill finished">
+                    {b.title} ·{" "}
+                    {pass?.finished_on ? shortDate(pass.finished_on) : `${year} (year only)`}
+                  </span>
+                );
+              })}
+            </div>
+          </details>
         ) : (
           <p className="tiny">
             Finished books with a completion year or date count even if imported before tracking

@@ -347,6 +347,11 @@ export function completedBooksInYear<B extends BookInput>(books: B[], year: numb
   );
 }
 
+/** Share of the annual books goal reached, as a whole percent. Goes past 100 when the goal is beaten. */
+export function annualGoalPercent(completed: number, goal: number): number {
+  return Math.round((completed / goal) * 100);
+}
+
 const positiveMinutes = (s: SessionInput) =>
   Number(s.duration_minutes) > 0 ? Number(s.duration_minutes) : 0;
 
