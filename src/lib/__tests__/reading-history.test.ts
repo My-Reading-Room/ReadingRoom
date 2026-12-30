@@ -7,6 +7,7 @@ import {
   currentReadNumber,
   readNumberForDate,
   updateLatestPass,
+  annualGoalPercent,
   completedBooksInYear,
   rereadingStats,
 } from "@/lib/reading-history";
@@ -47,6 +48,12 @@ test("a second read preserves the original completion date and resets progress",
   assert.equal(stats.rereadsFinished, 1);
   assert.equal(stats.rereadMinutes, 60);
   assert.equal(stats.rereadSessions, 1);
+});
+test("the annual goal percent is not capped when the goal is beaten", () => {
+  assert.equal(annualGoalPercent(0, 12), 0);
+  assert.equal(annualGoalPercent(6, 12), 50);
+  assert.equal(annualGoalPercent(12, 12), 100);
+  assert.equal(annualGoalPercent(15, 12), 125);
 });
 test("legacy books are not falsely counted as rereads", () => {
   assert.equal(readingPasses(original).length, 1);

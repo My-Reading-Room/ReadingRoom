@@ -107,6 +107,10 @@
   font: 32px/1 var(--font-hand);
   color: var(--color-link);
 }
+/* Room for the focus ring under the books-remaining line. */
+.goal > .book-fold {
+  margin-top: 10px;
+}
 .insights-goals {
   margin: 14px 0;
 }
