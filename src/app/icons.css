@@ -40,6 +40,9 @@
 .icon-remove {
   --icon: url("/icons/remove.svg");
 }
+.icon-info {
+  --icon: url("/icons/info.svg");
+}
 
 /* The colours saved in the drawings, for icons that stand on their own. */
 .icon-heart.tinted {

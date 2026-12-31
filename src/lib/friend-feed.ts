@@ -9,6 +9,16 @@ import type { BookInput, IsoDate, ProfileInput, SessionInput } from "./types";
 
 export type FeedEventKind = "started" | "session" | "finished";
 
+/** Events per "Show older" step, and the most one feed shows until it pages by cursor (#87). */
+export const FEED_PAGE = 30;
+export const FEED_MAX = 500;
+
+/** A ?limit= value as a feed length: FEED_PAGE to FEED_MAX, FEED_PAGE when missing or invalid. */
+export function feedLimit(value: unknown): number {
+  const n = Math.floor(Number(value)) || FEED_PAGE;
+  return Math.min(FEED_MAX, Math.max(FEED_PAGE, n));
+}
+
 type FeedExtras = {
   readNumber?: number;
   sessionId?: string;
@@ -41,7 +51,7 @@ export function friendActivityFeed({
   books = [],
   sessions = [],
   today = "9999-12-31",
-  limit = 30,
+  limit = FEED_PAGE,
   type = "all",
 }: {
   viewerId?: string | null;
@@ -125,11 +135,14 @@ export function friendActivityFeed({
   const filtered = ["started", "session", "finished"].includes(type)
     ? events.filter((e) => e.kind === type)
     : events;
-  const cap = Math.max(1, Math.min(500, Math.floor(Number(limit) || 30)));
+  const cap = Math.max(1, Math.min(FEED_MAX, Math.floor(Number(limit) || FEED_PAGE)));
+  const more = filtered.length > cap;
   return {
     events: filtered.slice(0, cap),
     total: filtered.length,
     friendCount: friendIds.size,
-    hasMore: filtered.length > cap,
+    // Past FEED_MAX "Show older" would load the same events again, so stop and say why.
+    hasMore: more && cap < FEED_MAX,
+    capped: more && cap >= FEED_MAX,
   };
 }

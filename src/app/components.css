@@ -4919,3 +4919,24 @@ dialog.modal::backdrop {
   text-align: center;
   font-size: 14px;
 }
+
+/* LimitNote: a reached limit and the reason for it, behind the info icon. */
+.limit-note {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  margin: 12px 0;
+  padding: 10px 14px;
+  border-radius: 10px;
+  background: var(--color-teal-light);
+  color: var(--color-text);
+  font-size: 16px;
+  line-height: 1.45;
+}
+.limit-note .icon {
+  color: var(--color-teal);
+  width: 1.4em;
+  height: 1.4em;
+  margin-top: 0.05em;
+  vertical-align: 0;
+}

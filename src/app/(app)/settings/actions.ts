@@ -121,6 +121,8 @@ export async function changeFriendship(otherId: string, action: string): Promise
     p_other: other.data,
     p_action: parsed.data,
   });
+  // 22023: a friend limit (social_limits migration); its message says which and why.
+  if (error?.code === "22023") return { error: error.message };
   if (error) return { error: "Could not update this friendship. Refresh and try again." };
   revalidatePath("/settings");
   revalidatePath("/friends", "layout");

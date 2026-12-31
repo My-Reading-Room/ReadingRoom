@@ -9,7 +9,9 @@ import { getFeedSocial } from "@/data/feed-social";
 import { getGroup, getGroupActivity, getGroupPosts, getMyFriends } from "@/data/groups";
 import { formatDate } from "@/lib/book-display";
 import { EMPTY_SOCIAL, feedTargetKey } from "@/lib/feed-social";
-import { friendActivityFeed } from "@/lib/friend-feed";
+import { LimitNote } from "@/components/LimitNote";
+import { FEED_PAGE, feedLimit, friendActivityFeed } from "@/lib/friend-feed";
+import { GROUP_MEMBER_LIMIT, LIMIT_REASONS } from "@/lib/social-limits";
 import { localDateOf, localToday } from "@/utils/local-today";
 import { requireUser } from "@/utils/supabase/server";
 
@@ -92,8 +94,12 @@ export default async function GroupPage({ params, searchParams }: PageProps<"/gr
             </li>
           ))}
         </ul>
-        {isOwner && (
-          <AddMemberForm groupId={id} friends={friends.filter((f) => !memberIds.has(f.id))} />
+        {group.members.length >= GROUP_MEMBER_LIMIT ? (
+          <LimitNote>{LIMIT_REASONS.group}</LimitNote>
+        ) : (
+          isOwner && (
+            <AddMemberForm groupId={id} friends={friends.filter((f) => !memberIds.has(f.id))} />
+          )
         )}
         <p className="tiny">
           Members see each other&apos;s reading activity here, but not each other&apos;s libraries,
@@ -110,7 +116,7 @@ export default async function GroupPage({ params, searchParams }: PageProps<"/gr
           viewerId={me}
           members={group.members.map((m) => ({ id: m.id, display_name: m.name }))}
           canOpenIds={new Set([me, ...friendIds])}
-          limit={Math.min(600, Math.max(30, Math.floor(Number(one(query.limit)) || 30)))}
+          limit={feedLimit(one(query.limit))}
         />
       )}
     </>
@@ -231,12 +237,13 @@ async function Activity({
       {feed.hasMore && (
         <Link
           className="btn block feed-more"
-          href={`/groups/${groupId}?view=activity&limit=${limit + 30}`}
+          href={`/groups/${groupId}?view=activity&limit=${limit + FEED_PAGE}`}
           scroll={false}
         >
           Show older activity ({feed.total - feed.events.length} more)
         </Link>
       )}
+      {feed.capped && <LimitNote>{LIMIT_REASONS.feed}</LimitNote>}
     </div>
   );
 }

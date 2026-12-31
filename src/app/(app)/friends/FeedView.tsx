@@ -1,8 +1,10 @@
 import Link from "next/link";
 
 import { FeedEventList, type FeedBook } from "@/components/FeedEventList";
+import { LimitNote } from "@/components/LimitNote";
 import type { FeedSocial } from "@/lib/feed-social";
-import type { friendActivityFeed } from "@/lib/friend-feed";
+import { FEED_PAGE, type friendActivityFeed } from "@/lib/friend-feed";
+import { LIMIT_REASONS } from "@/lib/social-limits";
 
 type Feed = ReturnType<typeof friendActivityFeed>;
 
@@ -68,12 +70,13 @@ export function FeedView({
             {feed.hasMore && (
               <Link
                 className="btn block feed-more"
-                href={`/friends?type=${type}&limit=${limit + 30}`}
+                href={`/friends?type=${type}&limit=${limit + FEED_PAGE}`}
                 scroll={false}
               >
                 Show older activity ({feed.total - feed.events.length} more)
               </Link>
             )}
+            {feed.capped && <LimitNote>{LIMIT_REASONS.feed}</LimitNote>}
           </>
         ) : (
           <div className="feed-empty">

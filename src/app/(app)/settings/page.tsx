@@ -1,10 +1,12 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 
+import { LimitNote } from "@/components/LimitNote";
 import { LogoutButton } from "@/components/LogoutButton";
 import { getSettingsData } from "@/data/settings";
 import { getShelfPrefs } from "@/data/shelf";
 import { IDLE_DAYS } from "@/lib/session-policy";
+import { FRIEND_LIMIT, LIMIT_REASONS } from "@/lib/social-limits";
 import { profileTrackingStart } from "@/lib/tracking-start";
 import { localToday } from "@/utils/local-today";
 import { Icon } from "@/components/Icon";
@@ -84,6 +86,9 @@ export default async function SettingsPage() {
             Each person signs up for their own account. Friends see each other&apos;s full profile,
             read-only, once a request is accepted.
           </p>
+          {friendships.filter((f) => f.state === "accepted").length >= FRIEND_LIMIT && (
+            <LimitNote>{LIMIT_REASONS.friends}</LimitNote>
+          )}
           <FriendCodeForms />
         </section>
       </div>
