@@ -1,7 +1,12 @@
 // A Hardcover series lined up against a reader's shelf, and the Goodreads-style title label.
 import { afterEach, describe, expect, test, vi } from "vitest";
 
-import { hardcoverSeries, resetHardcover, type SeriesView } from "@/lib/hardcover";
+import {
+  hardcoverBookSeries,
+  hardcoverSeries,
+  resetHardcover,
+  type SeriesView,
+} from "@/lib/hardcover";
 import { plainTitle, seriesLabel, seriesWithShelf, type ShelfBook } from "@/lib/series-shelf";
 
 const view: SeriesView = {
@@ -167,5 +172,44 @@ describe("hardcoverSeries", () => {
         author: "Pierce Brown",
       }),
     ).toBeNull();
+  });
+});
+
+describe("which Hardcover series count as a series", () => {
+  const auth = { token: "t", userAgent: "test" };
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    resetHardcover();
+  });
+  const featured = (extra: object) => ({
+    position: 1,
+    collection: false,
+    details: "1",
+    series: { id: 7, name: "Some Series", primary_books_count: 6 },
+    ...extra,
+  });
+  const lookup = async (cached_featured_series: object) => {
+    vi.stubGlobal("fetch", async () => ({
+      ok: true,
+      status: 200,
+      json: async () => ({ data: { editions: [{ book: { cached_featured_series } }] } }),
+    }));
+    resetHardcover();
+    return hardcoverBookSeries(auth, "9780000000002");
+  };
+
+  test("a numbered book in a series of two or more main books", async () => {
+    expect(await lookup(featured({ position: 2.5, details: "2.5" }))).toEqual({
+      series_name: "Some Series",
+      series_number: 2.5,
+      series_id: 7,
+    });
+  });
+  test("not one-book 'series' named after the novel, box sets, or unknown sizes", async () => {
+    const one = { id: 8, name: "The Martian", primary_books_count: 1 };
+    expect(await lookup(featured({ series: one }))).toBeNull();
+    expect(await lookup(featured({ details: "1-3" }))).toBeNull();
+    expect(await lookup(featured({ series: { id: 9, name: "Unsized" } }))).toBeNull();
+    expect(await lookup(featured({ collection: true }))).toBeNull();
   });
 });
