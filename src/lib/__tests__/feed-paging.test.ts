@@ -1,11 +1,18 @@
-// Cursor paging (#87): reading the feed a page at a time, with only the
-// sessions feed_sessions() returns, gives exactly the full feed: same events,
-// same order, nothing skipped or repeated.
+// Cursor paging (#87): reading the feed a page at a time from feed_events()
+// rows gives exactly the feed built from whole libraries: same events with the
+// same details, same order, nothing skipped or repeated.
 import { test } from "vitest";
 import assert from "node:assert/strict";
 
 import { decodeFeedCursor, encodeFeedCursor } from "@/lib/feed-cursor";
-import { friendActivityFeed, type FeedCursor, type FeedEventKind } from "@/lib/friend-feed";
+import {
+  feedPageFromRows,
+  friendActivityFeed,
+  type FeedCursor,
+  type FeedEventKind,
+  type FeedRow,
+} from "@/lib/friend-feed";
+import { readingPasses } from "@/lib/reading-history";
 import type { BookInput, SessionInput } from "@/lib/types";
 
 // A small fixed pseudo-random sequence, so the data is varied but repeatable.
@@ -18,14 +25,23 @@ const books: BookInput[] = readers.flatMap((r, ri) =>
   Array.from({ length: 6 }, (_, bi) => {
     const start = rand(40);
     const finished = rand(2) === 0;
-    return {
+    const book: BookInput = {
       id: `${r}-b${bi}`,
       user_id: r,
       title: `Book ${ri}.${bi}`,
+      author: `Author ${ri}`,
+      rating: rand(3) ? 1 + rand(5) : null,
       status: finished ? "finished" : "reading",
       started_on: day(start),
       finished_on: finished ? day(start + rand(10)) : null,
     };
+    // Some books were reread: two passes in read_history.
+    if (bi % 3 === 0)
+      book.read_history = [
+        { number: 1, status: "finished", started_on: day(start), finished_on: day(start + 3) },
+        { number: 2, status: "reading", started_on: day(start + 5 + rand(10)) },
+      ];
+    return book;
   }),
 );
 // Many sessions share a day and often a time, across readers: the hard cases for a cursor.
@@ -43,32 +59,79 @@ const sessions: SessionInput[] = Array.from({ length: 160 }, (_, i) => {
 
 const base = { viewerId: "me", acceptedFriendIds: ["bob", "cy", "dee"], books, today: day(60) };
 
-/** feed_sessions() in TypeScript: the cursor's day plus the newest limit + 1 before it, whole days. */
-function feedSessions(through: string, limit: number) {
-  const before = sessions
-    .filter((s) => String(s.session_date) < through)
-    .sort((a, b) => String(b.session_date).localeCompare(String(a.session_date)));
-  const floor = before.length > limit ? String(before[limit].session_date) : null;
-  return sessions.filter(
-    (s) => String(s.session_date) <= through && (!floor || String(s.session_date) >= floor),
-  );
+// Every row feed_events() could return, as the database stores them.
+const bookById = new Map(books.map((b) => [b.id, b]));
+const allRows: FeedRow[] = [
+  ...books.flatMap((b) =>
+    readingPasses(b).flatMap((pass) => {
+      const row = {
+        user_id: String(b.user_id),
+        user_book_id: String(b.id),
+        local_time: null,
+        session_id: null,
+        read_number: pass.number,
+        duration_minutes: null,
+        activity_mode: null,
+        title: b.title ?? null,
+        author: b.author ?? null,
+        cover_url: null,
+        rating: b.rating == null ? null : Number(b.rating),
+      };
+      return [
+        ...(pass.started_on ? [{ ...row, kind: "started", event_date: pass.started_on }] : []),
+        ...(pass.status === "finished" && pass.finished_on
+          ? [{ ...row, kind: "finished", event_date: pass.finished_on }]
+          : []),
+      ];
+    }),
+  ),
+  ...sessions.map((s) => {
+    const b = bookById.get(String(s.user_book_id))!;
+    return {
+      kind: "session",
+      event_date: String(s.session_date),
+      local_time: s.start_local_time ? `${s.start_local_time}:00` : null,
+      user_id: String(s.user_id),
+      user_book_id: String(s.user_book_id),
+      session_id: String(s.id),
+      read_number: 1,
+      duration_minutes: Number(s.duration_minutes),
+      activity_mode: "reading",
+      title: b.title ?? null,
+      author: b.author ?? null,
+      cover_url: null,
+      rating: b.rating == null ? null : Number(b.rating),
+    };
+  }),
+];
+
+/** feed_events() in TypeScript: the cursor's day plus the newest limit + 1 before it, whole days. */
+function feedEvents(through: string, limit: number, kind: FeedEventKind | "all") {
+  const rows = allRows.filter((r) => kind === "all" || r.kind === kind);
+  const before = rows
+    .filter((r) => r.event_date < through)
+    .sort((a, b) => b.event_date.localeCompare(a.event_date));
+  const floor = before.length > limit ? before[limit].event_date : null;
+  return rows.filter((r) => r.event_date <= through && (!floor || r.event_date >= floor));
 }
 
 function readPaged(type: FeedEventKind | "all", limit: number) {
-  const ids: string[] = [];
+  const events: unknown[] = [];
   let cursor: string | null = null;
   for (let pages = 0; pages < 1000; pages++) {
     const after: FeedCursor | null = decodeFeedCursor(cursor);
-    const page = friendActivityFeed({
-      ...base,
+    const page = feedPageFromRows({
+      rows: feedEvents(after?.date ?? base.today, limit, type),
+      viewerId: "me",
+      readerIds: readers,
+      profiles: [],
+      today: base.today,
       type,
       limit,
       after,
-      sessions:
-        type === "all" || type === "session" ? feedSessions(after?.date ?? base.today, limit) : [],
     });
-    ids.push(...page.events.map((e) => e.id));
-    if (!page.nextCursor) return ids;
+    events.push(...page.events);
+    if (!page.nextCursor) return events;
     cursor = encodeFeedCursor(page.nextCursor);
   }
   throw new Error("paging never ended");
@@ -77,12 +140,9 @@ function readPaged(type: FeedEventKind | "all", limit: number) {
 for (const type of ["all", "session", "started", "finished"] as const) {
   for (const limit of [1, 7, 30]) {
     test(`paging "${type}" ${limit} at a time matches the full feed`, () => {
-      const full = friendActivityFeed({ ...base, type, sessions, limit: 500 }).events.map(
-        (e) => e.id,
-      );
+      const full = friendActivityFeed({ ...base, type, sessions, limit: 500 }).events;
       assert.ok(full.length > 0 && full.length < 500);
       const paged = readPaged(type, limit);
-      assert.equal(new Set(paged).size, paged.length, "no event appears twice");
       assert.deepEqual(paged, full);
     });
   }

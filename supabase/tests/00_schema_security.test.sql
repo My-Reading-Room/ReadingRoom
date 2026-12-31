@@ -36,7 +36,8 @@ select is(
 select is(
   (select array_agg(p.proname::text) from pg_proc p join pg_namespace n on n.oid = p.pronamespace
     where n.nspname = 'public' and p.prorettype <> 'trigger'::regtype
-      and p.proname not in (select unnest(array['catalog_resolve_edition']))
+      -- Internal helpers: called only by triggers or other definer functions (reading_passes, catalog).
+      and p.proname not in (select unnest(array['catalog_resolve_edition', 'rebuild_reading_passes', 'reading_pass_date']))
       and not has_function_privilege('authenticated', p.oid, 'execute')),
   null,
   'signed-in readers can call every non-trigger function the app uses'

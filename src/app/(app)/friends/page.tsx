@@ -53,9 +53,7 @@ function FriendsPanel({ data }: { data: FriendsData }) {
       {data.friends.length ? (
         <ul>
           {data.friends.map((f) => {
-            const reading = data.books.find(
-              (b) => b.user_id === f.other_id && b.status === "reading",
-            );
+            const reading = data.reading.find((b) => b.user_id === f.other_id);
             return (
               <li key={f.other_id}>
                 <Avatar name={f.display_name} avatar={f.avatar} size={48} />
