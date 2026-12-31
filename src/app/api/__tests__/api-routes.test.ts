@@ -9,6 +9,7 @@ import { GET as editions } from "../books/editions/route";
 import { GET as isbnLookup } from "../books/isbn/[isbn]/route";
 import { GET as search } from "../books/search/route";
 import { GET as series } from "../books/series/route";
+import { GET as feed } from "../feed/route";
 import { GET as seriesLookup } from "../series-lookup/route";
 
 let claims: { sub: string } | null = { sub: "user-1" };
@@ -64,6 +65,7 @@ describe("every route requires a verified signed-in user", () => {
     ["editions", () => editions(req("/api/books/editions?work=/works/OL1W"))],
     ["series", () => series(req("/api/books/series?book=00000000-0000-4000-8000-000000000000"))],
     ["series", () => seriesLookup(req("/api/series-lookup?mode=status"))],
+    ["feed", () => feed(req("/api/feed?cursor=abc"))],
   ])("%s → 401 without claims, and no outbound request", async (_name, call) => {
     claims = null;
     stubFetch(() => ({}));
@@ -374,4 +376,21 @@ test("/api/books/series only accepts a book id, before any lookup", async () => 
   const res = await series(req("/api/books/series?book=163339e0-0869-cad0-93d2-842622d9313b"));
   expect(res.status).toBe(404);
   expect(fetchCalls).toHaveLength(0);
+});
+
+test("/api/feed rejects a missing or forged cursor, type or group before any query", async () => {
+  const valid = Buffer.from(
+    JSON.stringify({ date: "2026-01-05", localTime: null, kind: "started", ownerId: "u", id: "e" }),
+  ).toString("base64url");
+  for (const query of [
+    "",
+    "cursor=",
+    "cursor=not-a-cursor",
+    `cursor=${Buffer.from(JSON.stringify({ date: "2026-01-05" })).toString("base64url")}`,
+    `cursor=${valid}&type=everything`,
+    `cursor=${valid}&group=../../etc`,
+  ]) {
+    const res = await feed(req(`/api/feed?${query}`));
+    expect(res.status, query).toBe(400);
+  }
 });

@@ -3,7 +3,6 @@ import "server-only";
 import { z } from "zod";
 
 import type { FriendRow } from "@/lib/friendship";
-import type { BookInput, SessionInput } from "@/lib/types";
 import { requireUser } from "@/utils/supabase/server";
 
 export type GroupSummary = { id: string; name: string; owner_id: string; member_count: number };
@@ -45,17 +44,6 @@ export async function getGroupPosts(groupId: string, limit: number): Promise<Gro
     .limit(limit);
   if (error) throw new Error("Could not load the group's posts.");
   return data;
-}
-
-/** Members' started/finished books and sessions, only the fields the feed shows. */
-export async function getGroupActivity(
-  groupId: string,
-): Promise<{ books: BookInput[]; sessions: SessionInput[] }> {
-  const { supabase } = await requireUser();
-  const { data, error } = await supabase.rpc("reading_group_activity", { p_group: groupId });
-  if (error) throw new Error("Could not load the group's activity.");
-  const activity = (data ?? {}) as { books?: BookInput[]; sessions?: SessionInput[] };
-  return { books: activity.books ?? [], sessions: activity.sessions ?? [] };
 }
 
 /** Your accepted friends (id and name): who an owner may add. */

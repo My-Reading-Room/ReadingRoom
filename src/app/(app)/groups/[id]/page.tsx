@@ -3,16 +3,17 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 
 import { Avatar } from "@/components/Avatar";
-import { FeedEventList, type FeedBook } from "@/components/FeedEventList";
+import { FeedEventList } from "@/components/FeedEventList";
 import { FeedSocialBar } from "@/components/FeedSocialBar";
+import { OlderFeed } from "@/components/OlderFeed";
+import { getFeedInputs, getFeedPage } from "@/data/feed";
 import { getFeedSocial } from "@/data/feed-social";
-import { getGroup, getGroupActivity, getGroupPosts, getMyFriends } from "@/data/groups";
+import { getGroup, getGroupPosts, getMyFriends } from "@/data/groups";
 import { formatDate } from "@/lib/book-display";
 import { EMPTY_SOCIAL, feedTargetKey } from "@/lib/feed-social";
 import { LimitNote } from "@/components/LimitNote";
-import { FEED_PAGE, feedLimit, friendActivityFeed } from "@/lib/friend-feed";
 import { GROUP_MEMBER_LIMIT, LIMIT_REASONS } from "@/lib/social-limits";
-import { localDateOf, localToday } from "@/utils/local-today";
+import { localDateOf } from "@/utils/local-today";
 import { requireUser } from "@/utils/supabase/server";
 
 import {
@@ -32,7 +33,7 @@ export async function generateMetadata({ params }: PageProps<"/groups/[id]">): P
 
 /**
  * A group: members, posts, and members' reading activity. ?view=activity
- * switches to activity; ?limit= pages it.
+ * switches to activity, which pages through /api/feed on "Show older".
  */
 export default async function GroupPage({ params, searchParams }: PageProps<"/groups/[id]">) {
   const [{ id }, query, { claims }] = await Promise.all([params, searchParams, requireUser()]);
@@ -43,7 +44,6 @@ export default async function GroupPage({ params, searchParams }: PageProps<"/gr
   const view = one(query.view) === "activity" ? "activity" : "posts";
   const nameOf = new Map(group.members.map((m) => [m.id, m.id === me ? "You" : m.name]));
   const friends = await getMyFriends();
-  const friendIds = new Set(friends.map((f) => f.id));
   const memberIds = new Set(group.members.map((m) => m.id));
 
   const tabs = (
@@ -111,13 +111,7 @@ export default async function GroupPage({ params, searchParams }: PageProps<"/gr
       {view === "posts" ? (
         <Posts groupId={id} viewerId={me} isOwner={isOwner} nameOf={nameOf} />
       ) : (
-        <Activity
-          groupId={id}
-          viewerId={me}
-          members={group.members.map((m) => ({ id: m.id, display_name: m.name }))}
-          canOpenIds={new Set([me, ...friendIds])}
-          limit={feedLimit(one(query.limit))}
-        />
+        <Activity groupId={id} viewerId={me} />
       )}
     </>
   );
@@ -179,71 +173,36 @@ async function Posts({
   );
 }
 
-async function Activity({
-  groupId,
-  viewerId,
-  members,
-  canOpenIds,
-  limit,
-}: {
-  groupId: string;
-  viewerId: string;
-  members: { id: string; display_name: string }[];
-  /** Readers whose book pages the viewer may open (themselves and friends). */
-  canOpenIds: Set<string>;
-  limit: number;
-}) {
-  const [{ books, sessions }, today] = await Promise.all([getGroupActivity(groupId), localToday()]);
-  const feed = friendActivityFeed({
-    viewerId,
-    acceptedFriendIds: members.map((m) => m.id),
-    profiles: members,
-    books,
-    sessions,
-    today,
-    limit,
-  });
-  const ids = new Set(feed.events.map((e) => e.bookId).filter((b): b is string => Boolean(b)));
-  const covers = new Map<string, FeedBook>(
-    books
-      .filter((b) => b.id && ids.has(b.id))
-      .map((b) => [
-        b.id!,
-        {
-          id: b.id!,
-          title: b.title ?? "",
-          author: b.author ?? null,
-          cover_url: b.cover_url ?? null,
-        },
-      ]),
-  );
-  const social = await getFeedSocial([...ids]);
-  if (!feed.total)
+/** Members' reading activity: the first page here, older pages from OlderFeed. */
+async function Activity({ groupId, viewerId }: { groupId: string; viewerId: string }) {
+  const inputs = await getFeedInputs(groupId);
+  if (!inputs) notFound();
+  const page = await getFeedPage(inputs);
+  if (!page.events.length)
     return (
       <div className="card feed-empty">
         <strong>No reading activity yet</strong>
         <p>When members start, finish or log reading, it shows here.</p>
       </div>
     );
+  const openIds = new Set(inputs.openIds);
   return (
     <div className="friends-feed-wrap">
       <FeedEventList
-        events={feed.events}
-        books={covers}
-        social={social}
+        events={page.events}
+        books={new Map(page.books.map((b) => [b.id, b]))}
+        social={new Map(page.social)}
         viewerId={viewerId}
-        canOpen={(e) => Boolean(e.ownerId && canOpenIds.has(e.ownerId))}
+        canOpen={(e) => Boolean(e.ownerId && openIds.has(e.ownerId))}
       />
-      {feed.hasMore && (
-        <Link
-          className="btn block feed-more"
-          href={`/groups/${groupId}?view=activity&limit=${limit + FEED_PAGE}`}
-          scroll={false}
-        >
-          Show older activity ({feed.total - feed.events.length} more)
-        </Link>
-      )}
-      {feed.capped && <LimitNote>{LIMIT_REASONS.feed}</LimitNote>}
+      <OlderFeed
+        firstCursor={page.nextCursor}
+        lastDate={page.events.at(-1)?.date ?? null}
+        type="all"
+        groupId={groupId}
+        viewerId={viewerId}
+        openIds={inputs.openIds}
+      />
     </div>
   );
 }

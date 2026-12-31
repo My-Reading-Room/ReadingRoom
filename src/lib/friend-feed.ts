@@ -9,14 +9,48 @@ import type { BookInput, IsoDate, ProfileInput, SessionInput } from "./types";
 
 export type FeedEventKind = "started" | "session" | "finished";
 
-/** Events per "Show older" step, and the most one feed shows until it pages by cursor (#87). */
+/** Events per feed page ("Show older" loads the next one). */
 export const FEED_PAGE = 30;
-export const FEED_MAX = 500;
 
-/** A ?limit= value as a feed length: FEED_PAGE to FEED_MAX, FEED_PAGE when missing or invalid. */
-export function feedLimit(value: unknown): number {
-  const n = Math.floor(Number(value)) || FEED_PAGE;
-  return Math.min(FEED_MAX, Math.max(FEED_PAGE, n));
+/**
+ * Where a page of the feed ended: the last event's place in the sort order.
+ * The next page is every event that sorts after it (see feed-cursor.ts).
+ */
+export type FeedCursor = {
+  date: IsoDate;
+  localTime: string | null;
+  kind: FeedEventKind;
+  ownerId: string;
+  id: string;
+};
+
+const PRIORITY: Record<FeedEventKind, number> = { finished: 3, session: 2, started: 1 };
+
+/**
+ * The feed's order: newest day first; within a day, timed events (latest
+ * first) before untimed; then finished, session, started; then by reader and
+ * event id so every event has one fixed place (the cursor relies on it).
+ */
+export function compareFeedEvents(a: FeedCursor, b: FeedCursor): number {
+  return (
+    b.date.localeCompare(a.date) ||
+    Number(Boolean(b.localTime)) - Number(Boolean(a.localTime)) ||
+    (b.localTime || "").localeCompare(a.localTime || "") ||
+    PRIORITY[b.kind] - PRIORITY[a.kind] ||
+    (a.ownerId < b.ownerId ? -1 : a.ownerId > b.ownerId ? 1 : 0) ||
+    (a.id < b.id ? -1 : a.id > b.id ? 1 : 0)
+  );
+}
+
+/** The cursor that continues the feed after this event. */
+export function feedCursorOf(e: FeedEvent): FeedCursor {
+  return {
+    date: e.date,
+    localTime: e.localTime ?? null,
+    kind: e.kind,
+    ownerId: e.ownerId ?? "",
+    id: e.id,
+  };
 }
 
 type FeedExtras = {
@@ -53,6 +87,7 @@ export function friendActivityFeed({
   today = "9999-12-31",
   limit = FEED_PAGE,
   type = "all",
+  after = null,
 }: {
   viewerId?: string | null;
   /** Readers with an accepted friendship with the viewer (my_friendships). */
@@ -63,6 +98,8 @@ export function friendActivityFeed({
   today?: IsoDate;
   limit?: number | string;
   type?: FeedEventKind | "all";
+  /** Only events after this one (the previous page's last); null for the first page. */
+  after?: FeedCursor | null;
 } = {}) {
   const friendIds = new Set(acceptedFriendIds.filter((id) => id !== viewerId));
   const allowed = new Set([viewerId, ...friendIds].filter(Boolean));
@@ -122,27 +159,21 @@ export function friendActivityFeed({
       sessionId: session.id || "",
     });
   }
-  const priority: Record<FeedEventKind, number> = { finished: 3, session: 2, started: 1 };
-  events.sort(
-    (a, b) =>
-      b.date.localeCompare(a.date) ||
-      Number(Boolean(b.localTime)) - Number(Boolean(a.localTime)) ||
-      (b.localTime || "").localeCompare(a.localTime || "") ||
-      priority[b.kind] - priority[a.kind] ||
-      a.readerName.localeCompare(b.readerName) ||
-      a.id.localeCompare(b.id),
+  events.sort((a, b) => compareFeedEvents(feedCursorOf(a), feedCursorOf(b)));
+  const ofKind = ["started", "session", "finished"].includes(type);
+  const filtered = events.filter(
+    (e) =>
+      (!ofKind || e.kind === type) && (!after || compareFeedEvents(feedCursorOf(e), after) > 0),
   );
-  const filtered = ["started", "session", "finished"].includes(type)
-    ? events.filter((e) => e.kind === type)
-    : events;
-  const cap = Math.max(1, Math.min(FEED_MAX, Math.floor(Number(limit) || FEED_PAGE)));
-  const more = filtered.length > cap;
+  const cap = Math.max(1, Math.min(500, Math.floor(Number(limit) || FEED_PAGE)));
+  const page = filtered.slice(0, cap);
+  const hasMore = filtered.length > cap;
   return {
-    events: filtered.slice(0, cap),
+    events: page,
+    /** Events after the cursor among those given (a page's inputs, not the whole history). */
     total: filtered.length,
     friendCount: friendIds.size,
-    // Past FEED_MAX "Show older" would load the same events again, so stop and say why.
-    hasMore: more && cap < FEED_MAX,
-    capped: more && cap >= FEED_MAX,
+    hasMore,
+    nextCursor: hasMore ? feedCursorOf(page[page.length - 1]) : null,
   };
 }
