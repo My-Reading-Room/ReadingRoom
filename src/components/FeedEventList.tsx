@@ -54,6 +54,7 @@ export function FeedEventList({
   social,
   viewerId,
   canOpen = () => true,
+  continuesFrom = null,
 }: {
   events: FeedEvent[];
   books: Map<string, FeedBook>;
@@ -61,6 +62,8 @@ export function FeedEventList({
   social: Map<string, FeedSocial>;
   viewerId: string;
   canOpen?: (e: FeedEvent) => boolean;
+  /** The day the list above ended on (an earlier page), so its heading isn't repeated. */
+  continuesFrom?: string | null;
 }) {
   return (
     <div className="feed-events">
@@ -98,7 +101,7 @@ export function FeedEventList({
               for <strong>{minutes} minutes</strong>
             </>
           );
-        const dayBreak = i === 0 || e.date !== events[i - 1].date;
+        const dayBreak = e.date !== (i === 0 ? continuesFrom : events[i - 1].date);
         const book = e.bookId ? books.get(e.bookId) : undefined;
         const time = clock(e.localTime);
         const target = feedTargetOf(e);

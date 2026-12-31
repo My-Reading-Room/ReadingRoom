@@ -1302,6 +1302,19 @@ export type Database = {
         };
         Returns: string;
       };
+      feed_sessions: {
+        Args: { p_group?: string; p_limit: number; p_through: string };
+        Returns: {
+          activity_mode: string;
+          duration_minutes: number;
+          id: string;
+          read_number: number;
+          session_date: string;
+          start_local_time: string;
+          user_book_id: string;
+          user_id: string;
+        }[];
+      };
       feed_social: { Args: { p_book_ids: string[]; p_post_ids?: string[] }; Returns: Json };
       finish_reading_session: {
         Args: {
@@ -1361,6 +1374,7 @@ export type Database = {
       normalize_isbn13: { Args: { p_input: string }; Returns: string };
       reading_group_activity: { Args: { p_group: string }; Returns: Json };
       reading_group_details: { Args: { p_group: string }; Returns: Json };
+      reading_group_feed_books: { Args: { p_group: string }; Returns: Json };
       request_friendship: { Args: { p_code: string }; Returns: string };
       save_read_history_atomic: {
         Args: { p_book_id: string; p_expected_updated_at: string; p_moves: Json; p_updates: Json };

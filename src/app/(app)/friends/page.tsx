@@ -2,10 +2,8 @@ import type { Metadata } from "next";
 import Link from "next/link";
 
 import { Avatar } from "@/components/Avatar";
-import { getFeedSocial } from "@/data/feed-social";
+import { friendsFeedInputs, getFeedPage } from "@/data/feed";
 import { getFriendsFeedData } from "@/data/friends";
-import { feedLimit, friendActivityFeed, type FeedEventKind } from "@/lib/friend-feed";
-import { localToday } from "@/utils/local-today";
 
 import { FeedView } from "./FeedView";
 import { FriendsHeader } from "./FriendsNav";
@@ -17,44 +15,26 @@ const TYPES = ["all", "started", "session", "finished"] as const;
 
 /**
  * Friends › Activity: your reading and your friends' in one feed, with your
- * friends beside it. Everything is computed on the server; friends' raw books
- * and sessions never reach the browser. Filters: ?type=&limit=.
+ * friends beside it. The first page renders here; "Show older" pages through
+ * /api/feed. Friends' raw books and sessions never reach the browser. Filter: ?type=.
  */
 export default async function FriendsPage({ searchParams }: PageProps<"/friends">) {
   const params = await searchParams;
-  const [today, data] = await Promise.all([localToday(), getFriendsFeedData()]);
   const type = TYPES.find((t) => t === one(params.type)) ?? "all";
-  const limit = feedLimit(one(params.limit));
-  const feed = friendActivityFeed({
-    viewerId: data.me,
-    acceptedFriendIds: data.friendIds,
-    profiles: data.profiles,
-    books: data.books,
-    sessions: data.sessions,
-    today,
-    limit,
-    type: type as FeedEventKind | "all",
-  });
-  // Only the covers of books that appear in this page of the feed.
-  const ids = new Set(feed.events.map((e) => e.bookId));
-  const books = new Map(
-    data.books
-      .filter((b) => ids.has(b.id))
-      .map((b) => [b.id, { id: b.id, title: b.title, author: b.author, cover_url: b.cover_url }]),
-  );
-  const social = await getFeedSocial([...ids].filter((id): id is string => Boolean(id)));
+  const data = await getFriendsFeedData();
+  const inputs = friendsFeedInputs(data);
+  const page = await getFeedPage(inputs, { type });
   return (
     <>
       <FriendsHeader title="What everyone is reading" />
       <div className="friends-layout">
         <div className="friends-main">
           <FeedView
-            feed={feed}
-            books={books}
-            social={social}
+            page={page}
+            friendCount={data.friendIds.length}
             viewerId={data.me}
+            openIds={inputs.openIds}
             type={type}
-            limit={limit}
           />
         </div>
         <FriendsPanel data={data} />
