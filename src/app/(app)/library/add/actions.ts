@@ -11,13 +11,11 @@ import {
   type AddResult,
   type ManualBookInput,
 } from "@/lib/book-add";
-import { seriesMetadata } from "@/lib/series-insights";
 import { clientToday } from "@/utils/client-date";
-import { lookupSeriesOnServer, seriesChanges } from "@/utils/series-catalog-server";
+import { hardcoverSeriesChanges } from "@/utils/series-fill";
 import { providerIds, providerMeta } from "@/lib/book-write";
-import { fetchCatalogBook } from "@/lib/catalog";
 import type { UserBook } from "@/lib/types";
-import { catalogServer } from "@/utils/catalog-server";
+import { fetchChosenBook } from "@/utils/catalog-server";
 import { addBook, saveBook, type ProviderBook } from "@/utils/supabase/book-writes";
 import { requireUser } from "@/utils/supabase/server";
 import { revalidateShelf } from "@/utils/revalidate-shelf";
@@ -32,11 +30,11 @@ export type AddState = { error?: string };
 const catalogRef = z
   .object({
     kind: z.enum(["work", "edition"]),
-    source: z.enum(["openlibrary", "googlebooks"]).optional(),
+    source: z.enum(["hardcover", "openlibrary", "googlebooks"]).optional(),
     key: z.string().max(80),
     edition_key: z
       .string()
-      .regex(/^(\/books\/OL\d+M|google:[\w-]{1,40})$/)
+      .regex(/^(\/books\/OL\d+M|google:[\w-]{1,40}|hardcover:\d{1,12})$/)
       .optional()
       .or(z.literal("")),
   })
@@ -71,8 +69,8 @@ async function insertAndOpen(
   if (error) return { error };
   revalidatePath("/books");
   revalidateShelf();
-  // Legacy enrichOneSeriesOnAdd: once the response is sent, fill blank series
-  // fields from List Of Books (when configured). Adding never waits on it.
+  // Once the response is sent, fill a blank series from Hardcover (books added from
+  // Open Library, Google or by hand with an ISBN). Adding never waits on it.
   const { id } = result.book;
   after(async () => {
     try {
@@ -83,13 +81,8 @@ async function insertAndOpen(
         .eq("user_id", ctx.userId)
         .single();
       if (!book) return;
-      const name = seriesMetadata(book).series_name;
-      const details = await lookupSeriesOnServer(
-        name ? { series: name } : { title: book.title, author: book.author },
-      );
-      if (!details || details === "unconfigured") return;
-      const changes = seriesChanges(book, details);
-      // Found by title or series name, so kept as this reader's overrides.
+      const changes = await hardcoverSeriesChanges(book);
+      // Kept as this reader's own values, like other lookups.
       if (changes) await saveBook(ctx.supabase, ctx.userId, book, changes);
     } catch {
       // The book is already added; series details can be looked up later.
@@ -113,7 +106,7 @@ export async function addCatalogBook(_prev: AddState, formData: FormData): Promi
     return {
       error: "That catalog result couldn't be used. Try another edition or add it manually.",
     };
-  const edition = await fetchCatalogBook(ref.data, catalogServer().googleKey);
+  const edition = await fetchChosenBook(ref.data);
   if (!edition)
     return {
       error: "That edition couldn't be loaded from the catalog. Try again or add it manually.",

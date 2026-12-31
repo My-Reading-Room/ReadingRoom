@@ -235,6 +235,10 @@ const GENRE_RULES: [RegExp, string][] = [
   [/historical fiction/i, "Historical Fiction"],
   [/romance|love stor/i, "Romance"],
   [/western/i, "Western"],
+  // Before Classics, so "Children's literature" isn't filed as a classic.
+  [/children|juvenile|picture book|middle grade|\bkids\b/i, "Children's"],
+  [/young adult|\bya\b|\bteens?\b/i, "Young Adult"],
+  [/humou?r|comedy|comedic|satire|funny/i, "Humor"],
   [/classic|literature/i, "Classics"],
   [/adventure|survival/i, "Adventure"],
   [/biograph|autobiograph/i, "Biography"],
@@ -418,10 +422,12 @@ export async function googleGenresByISBN(isbn: unknown, googleKey = ""): Promise
   return [];
 }
 
+export type CatalogSource = "hardcover" | "openlibrary" | "googlebooks";
+
 /** A search result or looked-up edition, normalized across catalog sources. */
 export type CatalogBook = {
   kind: "work" | "edition";
-  source: "openlibrary" | "googlebooks";
+  source: CatalogSource;
   key: string;
   edition_key?: string;
   work_key?: string;
@@ -438,6 +444,9 @@ export type CatalogBook = {
   isbn: string;
   genres: string[];
   edition_count: number | null;
+  /** The book's main series (Hardcover only), e.g. "Dune" #1. */
+  series_name?: string;
+  series_number?: number;
 };
 
 function OLwork(doc: Raw): CatalogBook {
@@ -629,7 +638,7 @@ async function openLibraryRecord(path: string): Promise<Raw> {
 /** A catalog result as the browser may name it: identifiers only. */
 export type CatalogRef = {
   kind: "work" | "edition";
-  source?: "openlibrary" | "googlebooks";
+  source?: CatalogSource;
   key: string;
   edition_key?: string;
 };
@@ -1043,8 +1052,8 @@ export function toLibraryBook(book: Partial<CatalogBook> & BookInput, userId: st
     thickness_mm: null,
     cover_url: book.cover_url || null,
     genres: book.genres || [],
-    series_name: null,
-    series_number: null,
+    series_name: book.series_name || null,
+    series_number: book.series_number ?? null,
     status: "tbr",
     favorite: false,
     rating: null,

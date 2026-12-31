@@ -64,6 +64,9 @@ export type CatalogIds = {
   googlebooks?: string;
 };
 
+const OL_EDITION = /^\/books\/OL\d+M$/;
+const OL_WORK = /^\/works\/OL\d+W$/;
+
 type Identified = Partial<Pick<UserBook, "isbn" | "edition_key" | "work_key">>;
 
 /**
@@ -74,10 +77,12 @@ export function catalogIds(book: Identified): CatalogIds {
   const ids: CatalogIds = {};
   const isbn = normalizeISBN(book.isbn ?? "");
   if (isbn) ids.isbn = isbn;
+  // Only Open Library and Google keys are stored; others (e.g. "hardcover:1") are ignored.
   const edition = book.edition_key?.trim();
   if (edition?.startsWith("google:")) ids.googlebooks = edition.slice("google:".length);
-  else if (edition) ids.openlibrary_edition = edition;
-  if (Object.keys(ids).length && book.work_key?.trim()) ids.openlibrary_work = book.work_key.trim();
+  else if (edition && OL_EDITION.test(edition)) ids.openlibrary_edition = edition;
+  const work = book.work_key?.trim();
+  if (Object.keys(ids).length && work && OL_WORK.test(work)) ids.openlibrary_work = work;
   return ids;
 }
 
@@ -140,7 +145,8 @@ export function providerIds(book: CatalogBook): CatalogIds {
     edition_key: book.edition_key,
     work_key: book.work_key,
   });
-  if (!hasEditionIds(ids) && book.work_key) ids.openlibrary_work = book.work_key;
+  if (!hasEditionIds(ids) && book.work_key && OL_WORK.test(book.work_key))
+    ids.openlibrary_work = book.work_key;
   return ids;
 }
 
@@ -157,6 +163,8 @@ export function providerMeta(book: CatalogBook): Partial<CatalogValues> {
     page_count: book.page_count,
     cover_url: book.cover_url || null,
     description: book.description || null,
+    series_name: book.series_name || null,
+    series_number: book.series_number ?? null,
   };
   return Object.fromEntries(
     Object.entries(meta).filter(([, v]) => !blank(v)),

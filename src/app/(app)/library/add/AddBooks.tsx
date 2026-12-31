@@ -1,10 +1,11 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 
 import { BookCover } from "@/components/BookCover";
 import { useActionForm } from "@/hooks/useActionForm";
 import { useCatalogSearch } from "@/hooks/useCatalogSearch";
+import { useDebouncedCallback } from "@/hooks/useDebouncedCallback";
 import { useIsbnScanner } from "@/hooks/useIsbnScanner";
 import { useLocalToday } from "@/hooks/useLocalToday";
 import { STATUS_TEXT } from "@/lib/book-display";
@@ -15,6 +16,10 @@ import { GenrePicker } from "../../books/[id]/GenrePicker";
 import { addCatalogBook, addManualBook, type AddState } from "./actions";
 
 type Step = "search" | "editions" | "add";
+
+/** Typing searches on its own after this pause, once the query is long enough. */
+const SEARCH_DELAY_MS = 700;
+const AUTO_SEARCH_MIN = 3;
 
 function ShelfSelect({ id, initial }: { id: string; initial: string }) {
   return (
@@ -28,24 +33,38 @@ function ShelfSelect({ id, initial }: { id: string; initial: string }) {
   );
 }
 
-/** `fromLog`: opened from Log Reading, so the book starts as Currently Reading and returns there. */
-export function AddBooks({ fromLog = false }: { fromLog?: boolean }) {
+/**
+ * `fromLog`: opened from Log Reading, so the book starts as Currently Reading and returns there.
+ * `initialQuery` (?q=, e.g. "Find it" in a book's series) is searched straight away.
+ */
+export function AddBooks({
+  fromLog = false,
+  initialQuery = "",
+}: {
+  fromLog?: boolean;
+  initialQuery?: string;
+}) {
   const shelf = fromLog ? "reading" : "tbr";
   const today = useLocalToday();
-  const [tab, setTab] = useState<"search" | "manual">("search");
   const [step, setStep] = useState<Step>("search");
-  const [query, setQuery] = useState("");
+  const [query, setQuery] = useState(initialQuery);
   const [chosen, setChosen] = useState<CatalogBook | null>(null);
   const catalog = useCatalogSearch();
+  const searchSoon = useDebouncedCallback((q: string) => void catalog.search(q), SEARCH_DELAY_MS);
+  const { search } = catalog;
+  useEffect(() => {
+    if (initialQuery.trim()) void search(initialQuery.trim());
+  }, [initialQuery, search]);
   const addCatalog = useActionForm<AddState>(addCatalogBook, {});
-  const addManual = useActionForm<AddState>(addManualBook, {});
   const { videoRef, ...scanner } = useIsbnScanner((isbn) => {
     setQuery(isbn);
     setStep("search");
+    searchSoon.cancel();
     void catalog.search(isbn);
   });
 
   const choose = async (book: CatalogBook) => {
+    searchSoon.cancel();
     setChosen(book);
     if (book.kind === "edition") return setStep("add");
     setStep("editions");
@@ -54,37 +73,29 @@ export function AddBooks({ fromLog = false }: { fromLog?: boolean }) {
 
   return (
     <>
-      <nav className="segmented book-tabs" aria-label="How to add">
-        {(["search", "manual"] as const).map((id) => (
-          <button
-            key={id}
-            type="button"
-            className={`seg-btn ${tab === id ? "active" : ""}`}
-            aria-pressed={tab === id}
-            onClick={() => setTab(id)}
-          >
-            {id === "search" ? "Find a book" : "Add manually"}
-          </button>
-        ))}
-      </nav>
-
-      {tab === "search" && step === "search" && (
+      {step === "search" && (
         <section className="card">
           <p className="section-sub">
-            Search by title, author, or ISBN. Open Library is the primary catalog, with Google Books
-            as a fallback.
+            Search by title, author, or ISBN. Hardcover is searched first, with Open Library and
+            Google Books as fallbacks.
           </p>
           <form
             className="toolbar add-search"
             onSubmit={(e) => {
               e.preventDefault();
+              searchSoon.cancel();
               if (query.trim()) void catalog.search(query.trim());
             }}
           >
             <input
               className="input add-search-input"
               value={query}
-              onChange={(e) => setQuery(e.target.value)}
+              onChange={(e) => {
+                setQuery(e.target.value);
+                const q = e.target.value.trim();
+                if (q.length >= AUTO_SEARCH_MIN) searchSoon.run(q);
+                else searchSoon.cancel();
+              }}
               placeholder="Search titles, authors or ISBNs…"
               aria-label="Search the book catalog"
               maxLength={200}
@@ -155,7 +166,7 @@ export function AddBooks({ fromLog = false }: { fromLog?: boolean }) {
         </section>
       )}
 
-      {tab === "search" && step === "editions" && chosen && (
+      {step === "editions" && chosen && (
         <section className="card">
           <p className="text-sm muted">
             {chosen.title} · {chosen.author}. Select the edition you are reading so the page count
@@ -208,7 +219,7 @@ export function AddBooks({ fromLog = false }: { fromLog?: boolean }) {
         </section>
       )}
 
-      {tab === "search" && step === "add" && chosen && (
+      {step === "add" && chosen && (
         <form className="card" onSubmit={addCatalog.onSubmit}>
           <input type="hidden" name="edition" value={JSON.stringify(chosen)} />
           <input type="hidden" name="today" value={today} />
@@ -276,83 +287,89 @@ export function AddBooks({ fromLog = false }: { fromLog?: boolean }) {
           </div>
         </form>
       )}
-
-      {tab === "manual" && (
-        <form className="card" onSubmit={addManual.onSubmit}>
-          <input type="hidden" name="today" value={today} />
-          {fromLog && <input type="hidden" name="from" value="log" />}
-          <p className="section-sub">For books missing from the catalog or custom editions.</p>
-          <div className="formgrid">
-            <div className="formfield">
-              <label htmlFor="manual-title">Title *</label>
-              <input className="input" id="manual-title" name="title" required maxLength={500} />
-            </div>
-            <div className="formfield">
-              <label htmlFor="manual-author">Author *</label>
-              <input className="input" id="manual-author" name="author" required maxLength={300} />
-            </div>
-            <div className="formfield">
-              <label htmlFor="manual-pages">Total pages</label>
-              <input className="input" id="manual-pages" name="pages" type="number" min={1} />
-            </div>
-            <div className="formfield">
-              <label htmlFor="manual-isbn">ISBN-10 / ISBN-13 (optional)</label>
-              <input className="input" id="manual-isbn" name="isbn" placeholder="978..." />
-            </div>
-            <div className="formfield">
-              <label htmlFor="manual-asin">Amazon ASIN (optional)</label>
-              <input
-                className="input"
-                id="manual-asin"
-                name="asin"
-                maxLength={10}
-                placeholder="B0..."
-              />
-            </div>
-            <div className="formfield">
-              <label htmlFor="manual-year">Publication year</label>
-              <input
-                className="input"
-                id="manual-year"
-                name="year"
-                type="number"
-                min={1400}
-                max={2200}
-              />
-            </div>
-            <div className="formfield span2">
-              <label>Genres (select from standardized list)</label>
-              <GenrePicker name="genres" initial={[]} />
-            </div>
-            <div className="formfield span2">
-              <label htmlFor="manual-cover">Custom cover URL (HTTPS)</label>
-              <input
-                className="input"
-                id="manual-cover"
-                name="coverUrl"
-                type="url"
-                placeholder="https://.../cover.jpg"
-              />
-            </div>
-            <div className="formfield">
-              <label htmlFor="manual-status">Shelf</label>
-              <ShelfSelect id="manual-status" initial={shelf} />
-            </div>
-          </div>
-          <p className="tiny">
-            Saving an identifier does not contact a catalog. Open the book later and choose Look up
-            metadata &amp; cover.
-          </p>
-          {addManual.state.error && (
-            <div className="notice error" role="alert">
-              {addManual.state.error}
-            </div>
-          )}
-          <button className="btn primary" type="submit" disabled={addManual.pending}>
-            {addManual.pending ? "Adding…" : "+ Add to library"}
-          </button>
-        </form>
-      )}
     </>
+  );
+}
+
+/** Add a book by typing its details, for books missing from every catalog. */
+export function AddManualBook({ fromLog = false }: { fromLog?: boolean }) {
+  const shelf = fromLog ? "reading" : "tbr";
+  const today = useLocalToday();
+  const addManual = useActionForm<AddState>(addManualBook, {});
+  return (
+    <form className="card" onSubmit={addManual.onSubmit}>
+      <input type="hidden" name="today" value={today} />
+      {fromLog && <input type="hidden" name="from" value="log" />}
+      <p className="section-sub">For books missing from the catalog or custom editions.</p>
+      <div className="formgrid">
+        <div className="formfield">
+          <label htmlFor="manual-title">Title *</label>
+          <input className="input" id="manual-title" name="title" required maxLength={500} />
+        </div>
+        <div className="formfield">
+          <label htmlFor="manual-author">Author *</label>
+          <input className="input" id="manual-author" name="author" required maxLength={300} />
+        </div>
+        <div className="formfield">
+          <label htmlFor="manual-pages">Total pages</label>
+          <input className="input" id="manual-pages" name="pages" type="number" min={1} />
+        </div>
+        <div className="formfield">
+          <label htmlFor="manual-isbn">ISBN-10 / ISBN-13 (optional)</label>
+          <input className="input" id="manual-isbn" name="isbn" placeholder="978..." />
+        </div>
+        <div className="formfield">
+          <label htmlFor="manual-asin">Amazon ASIN (optional)</label>
+          <input
+            className="input"
+            id="manual-asin"
+            name="asin"
+            maxLength={10}
+            placeholder="B0..."
+          />
+        </div>
+        <div className="formfield">
+          <label htmlFor="manual-year">Publication year</label>
+          <input
+            className="input"
+            id="manual-year"
+            name="year"
+            type="number"
+            min={1400}
+            max={2200}
+          />
+        </div>
+        <div className="formfield span2">
+          <label>Genres (select from standardized list)</label>
+          <GenrePicker name="genres" initial={[]} />
+        </div>
+        <div className="formfield span2">
+          <label htmlFor="manual-cover">Custom cover URL (HTTPS)</label>
+          <input
+            className="input"
+            id="manual-cover"
+            name="coverUrl"
+            type="url"
+            placeholder="https://.../cover.jpg"
+          />
+        </div>
+        <div className="formfield">
+          <label htmlFor="manual-status">Shelf</label>
+          <ShelfSelect id="manual-status" initial={shelf} />
+        </div>
+      </div>
+      <p className="tiny">
+        Saving an identifier does not contact a catalog. Open the book later and choose Look up
+        metadata &amp; cover.
+      </p>
+      {addManual.state.error && (
+        <div className="notice error" role="alert">
+          {addManual.state.error}
+        </div>
+      )}
+      <button className="btn primary" type="submit" disabled={addManual.pending}>
+        {addManual.pending ? "Adding…" : "+ Add to library"}
+      </button>
+    </form>
   );
 }
