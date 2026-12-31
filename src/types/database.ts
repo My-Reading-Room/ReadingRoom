@@ -764,6 +764,52 @@ export type Database = {
         };
         Relationships: [];
       };
+      reading_passes: {
+        Row: {
+          finished_on: string | null;
+          number: number;
+          position: number;
+          started_on: string | null;
+          status: string;
+          user_book_id: string;
+          user_id: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          finished_on?: string | null;
+          number: number;
+          position: number;
+          started_on?: string | null;
+          status: string;
+          user_book_id: string;
+          user_id: string;
+        };
+        Update: {
+          finished_on?: string | null;
+          number?: number;
+          position?: number;
+          started_on?: string | null;
+          status?: string;
+          user_book_id?: string;
+          user_id?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "reading_passes_user_book_id_fkey";
+            columns: ["user_book_id"];
+            isOneToOne: false;
+            referencedRelation: "library_books";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "reading_passes_user_book_id_fkey";
+            columns: ["user_book_id"];
+            isOneToOne: false;
+            referencedRelation: "user_books";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
       reading_plans: {
         Row: {
           activity_mode: string;
@@ -1174,6 +1220,30 @@ export type Database = {
       };
     };
     Views: {
+      library_book_modes: {
+        Row: {
+          modes: string[] | null;
+          user_book_id: string;
+          user_id: string;
+        };
+        ComputedFields: never;
+        Relationships: [
+          {
+            foreignKeyName: "reading_sessions_user_book_id_fkey";
+            columns: ["user_book_id"];
+            isOneToOne: false;
+            referencedRelation: "library_books";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "reading_sessions_user_book_id_fkey";
+            columns: ["user_book_id"];
+            isOneToOne: false;
+            referencedRelation: "user_books";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
       library_books: {
         Row: {
           asin: string | null;
@@ -1268,6 +1338,24 @@ export type Database = {
         Returns: string;
       };
       end_reading_challenge: { Args: { p_id: string }; Returns: boolean };
+      feed_events: {
+        Args: { p_group?: string; p_kind?: string; p_limit: number; p_through: string };
+        Returns: {
+          activity_mode: string;
+          author: string;
+          cover_url: string;
+          duration_minutes: number;
+          event_date: string;
+          kind: string;
+          local_time: string;
+          rating: number;
+          read_number: number;
+          session_id: string;
+          title: string;
+          user_book_id: string;
+          user_id: string;
+        }[];
+      };
       feed_item_owner: {
         Args: {
           p_book: string;
@@ -1337,6 +1425,8 @@ export type Database = {
       normalize_isbn13: { Args: { p_input: string }; Returns: string };
       reading_group_activity: { Args: { p_group: string }; Returns: Json };
       reading_group_details: { Args: { p_group: string }; Returns: Json };
+      reading_pass_date: { Args: { p_value: Json }; Returns: string };
+      rebuild_reading_passes: { Args: { p_book: string }; Returns: undefined };
       request_friendship: { Args: { p_code: string }; Returns: string };
       save_read_history_atomic: {
         Args: { p_book_id: string; p_expected_updated_at: string; p_moves: Json; p_updates: Json };

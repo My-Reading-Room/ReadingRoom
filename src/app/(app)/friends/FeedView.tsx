@@ -1,10 +1,8 @@
 import Link from "next/link";
 
-import { FeedEventList, type FeedBook } from "@/components/FeedEventList";
-import type { FeedSocial } from "@/lib/feed-social";
-import type { friendActivityFeed } from "@/lib/friend-feed";
-
-type Feed = ReturnType<typeof friendActivityFeed>;
+import { FeedEventList } from "@/components/FeedEventList";
+import { OlderFeed } from "@/components/OlderFeed";
+import type { FeedPage, FeedType } from "@/data/feed";
 
 const FILTERS = [
   ["all", "All activity"],
@@ -12,22 +10,22 @@ const FILTERS = [
   ["session", "Sessions"],
   ["finished", "Finished"],
 ] as const;
-/** Newest-first activity from you and your accepted friends (legacy renderFriendsFeed). */
+/**
+ * Newest-first activity from you and your accepted friends: the first page
+ * rendered here, older pages added by "Show older" (OlderFeed).
+ */
 export function FeedView({
-  feed,
-  books,
-  social,
+  page,
+  friendCount,
   viewerId,
+  openIds,
   type,
-  limit,
 }: {
-  feed: Feed;
-  books: Map<string, FeedBook>;
-  /** Likes and comments by feedTargetKey. */
-  social: Map<string, FeedSocial>;
+  page: FeedPage;
+  friendCount: number;
   viewerId: string;
-  type: string;
-  limit: number;
+  openIds: string[];
+  type: FeedType;
 }) {
   return (
     <>
@@ -42,10 +40,7 @@ export function FeedView({
           </div>
           <div className="feed-counts">
             <span>
-              <strong>{feed.friendCount}</strong> Friends
-            </span>
-            <span>
-              <strong>{feed.total}</strong> {type === "all" ? "Activities" : "Matches"}
+              <strong>{friendCount}</strong> Friends
             </span>
           </div>
         </div>
@@ -62,18 +57,22 @@ export function FeedView({
             </Link>
           ))}
         </div>
-        {feed.total ? (
+        {page.events.length ? (
           <>
-            <FeedEventList events={feed.events} books={books} social={social} viewerId={viewerId} />
-            {feed.hasMore && (
-              <Link
-                className="btn block feed-more"
-                href={`/friends?type=${type}&limit=${limit + 30}`}
-                scroll={false}
-              >
-                Show older activity ({feed.total - feed.events.length} more)
-              </Link>
-            )}
+            <FeedEventList
+              events={page.events}
+              books={new Map(page.books.map((b) => [b.id, b]))}
+              social={new Map(page.social)}
+              viewerId={viewerId}
+            />
+            <OlderFeed
+              key={type}
+              firstCursor={page.nextCursor}
+              lastDate={page.events.at(-1)?.date ?? null}
+              type={type}
+              viewerId={viewerId}
+              openIds={openIds}
+            />
           </>
         ) : (
           <div className="feed-empty">
@@ -81,7 +80,7 @@ export function FeedView({
               {type === "all" ? "No reading activity yet" : "No events match this filter"}
             </strong>
             <p>
-              {feed.friendCount
+              {friendCount
                 ? "Try a different filter, or log a new reading session."
                 : "Log a reading session, or add a friend with a friend code in Settings."}
             </p>

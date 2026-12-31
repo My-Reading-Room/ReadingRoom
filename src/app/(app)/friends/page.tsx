@@ -2,10 +2,8 @@ import type { Metadata } from "next";
 import Link from "next/link";
 
 import { Avatar } from "@/components/Avatar";
-import { getFeedSocial } from "@/data/feed-social";
-import { getFriendsData } from "@/data/friends";
-import { friendActivityFeed, type FeedEventKind } from "@/lib/friend-feed";
-import { localToday } from "@/utils/local-today";
+import { friendsFeedInputs, getFeedPage } from "@/data/feed";
+import { getFriendsFeedData } from "@/data/friends";
 
 import { FeedView } from "./FeedView";
 import { FriendsHeader } from "./FriendsNav";
@@ -17,44 +15,26 @@ const TYPES = ["all", "started", "session", "finished"] as const;
 
 /**
  * Friends › Activity: your reading and your friends' in one feed, with your
- * friends beside it. Everything is computed on the server; friends' raw books
- * and sessions never reach the browser. Filters: ?type=&limit=.
+ * friends beside it. The first page renders here; "Show older" pages through
+ * /api/feed. Friends' raw books and sessions never reach the browser. Filter: ?type=.
  */
 export default async function FriendsPage({ searchParams }: PageProps<"/friends">) {
   const params = await searchParams;
-  const [today, data] = await Promise.all([localToday(), getFriendsData()]);
   const type = TYPES.find((t) => t === one(params.type)) ?? "all";
-  const limit = Math.min(600, Math.max(30, Math.floor(Number(one(params.limit)) || 30)));
-  const feed = friendActivityFeed({
-    viewerId: data.me,
-    acceptedFriendIds: data.friendIds,
-    profiles: data.profiles,
-    books: data.books,
-    sessions: data.sessions,
-    today,
-    limit,
-    type: type as FeedEventKind | "all",
-  });
-  // Only the covers of books that appear in this page of the feed.
-  const ids = new Set(feed.events.map((e) => e.bookId));
-  const books = new Map(
-    data.books
-      .filter((b) => ids.has(b.id))
-      .map((b) => [b.id, { id: b.id, title: b.title, author: b.author, cover_url: b.cover_url }]),
-  );
-  const social = await getFeedSocial([...ids].filter((id): id is string => Boolean(id)));
+  const data = await getFriendsFeedData();
+  const inputs = friendsFeedInputs(data);
+  const page = await getFeedPage(inputs, { type });
   return (
     <>
       <FriendsHeader title="What everyone is reading" />
       <div className="friends-layout">
         <div className="friends-main">
           <FeedView
-            feed={feed}
-            books={books}
-            social={social}
+            page={page}
+            friendCount={data.friendIds.length}
             viewerId={data.me}
+            openIds={inputs.openIds}
             type={type}
-            limit={limit}
           />
         </div>
         <FriendsPanel data={data} />
@@ -63,7 +43,7 @@ export default async function FriendsPage({ searchParams }: PageProps<"/friends"
   );
 }
 
-type FriendsData = Awaited<ReturnType<typeof getFriendsData>>;
+type FriendsData = Awaited<ReturnType<typeof getFriendsFeedData>>;
 
 /** Each accepted friend with their animal, what they are reading, and where to look closer. */
 function FriendsPanel({ data }: { data: FriendsData }) {
@@ -73,9 +53,7 @@ function FriendsPanel({ data }: { data: FriendsData }) {
       {data.friends.length ? (
         <ul>
           {data.friends.map((f) => {
-            const reading = data.books.find(
-              (b) => b.user_id === f.other_id && b.status === "reading",
-            );
+            const reading = data.reading.find((b) => b.user_id === f.other_id);
             return (
               <li key={f.other_id}>
                 <Avatar name={f.display_name} avatar={f.avatar} size={48} />

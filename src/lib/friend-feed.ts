@@ -9,6 +9,50 @@ import type { BookInput, IsoDate, ProfileInput, SessionInput } from "./types";
 
 export type FeedEventKind = "started" | "session" | "finished";
 
+/** Events per feed page ("Show older" loads the next one). */
+export const FEED_PAGE = 30;
+
+/**
+ * Where a page of the feed ended: the last event's place in the sort order.
+ * The next page is every event that sorts after it (see feed-cursor.ts).
+ */
+export type FeedCursor = {
+  date: IsoDate;
+  localTime: string | null;
+  kind: FeedEventKind;
+  ownerId: string;
+  id: string;
+};
+
+const PRIORITY: Record<FeedEventKind, number> = { finished: 3, session: 2, started: 1 };
+
+/**
+ * The feed's order: newest day first; within a day, timed events (latest
+ * first) before untimed; then finished, session, started; then by reader and
+ * event id so every event has one fixed place (the cursor relies on it).
+ */
+export function compareFeedEvents(a: FeedCursor, b: FeedCursor): number {
+  return (
+    b.date.localeCompare(a.date) ||
+    Number(Boolean(b.localTime)) - Number(Boolean(a.localTime)) ||
+    (b.localTime || "").localeCompare(a.localTime || "") ||
+    PRIORITY[b.kind] - PRIORITY[a.kind] ||
+    (a.ownerId < b.ownerId ? -1 : a.ownerId > b.ownerId ? 1 : 0) ||
+    (a.id < b.id ? -1 : a.id > b.id ? 1 : 0)
+  );
+}
+
+/** The cursor that continues the feed after this event. */
+export function feedCursorOf(e: FeedEvent): FeedCursor {
+  return {
+    date: e.date,
+    localTime: e.localTime ?? null,
+    kind: e.kind,
+    ownerId: e.ownerId ?? "",
+    id: e.id,
+  };
+}
+
 type FeedExtras = {
   readNumber?: number;
   sessionId?: string;
@@ -34,6 +78,110 @@ export type FeedEvent = FeedExtras & {
   bookColor: string;
 };
 
+/** Who may appear and how they're named; events about anyone else are dropped. */
+type Readers = {
+  viewerId: string | null | undefined;
+  allowed: Set<string | null | undefined>;
+  names: Map<string | null | undefined, string>;
+  avatars: Map<string | null | undefined, string | null>;
+};
+
+function readersOf(
+  viewerId: string | null | undefined,
+  readerIds: string[],
+  profiles: ProfileInput[],
+): Readers {
+  const allowed = new Set([viewerId, ...readerIds].filter(Boolean));
+  const visible = profiles.filter((p) => allowed.has(p.id));
+  return {
+    viewerId,
+    allowed,
+    names: new Map(visible.map((p) => [p.id, p.display_name || "Reader"])),
+    avatars: new Map(visible.map((p) => [p.id, p.avatar ?? null])),
+  };
+}
+
+type EventBook = Pick<
+  BookInput,
+  "id" | "user_id" | "title" | "author" | "cover_url" | "demo_color"
+>;
+
+/** One feed event about a book, or null when its date isn't a real day on or before today. */
+function feedEvent(
+  readers: Readers,
+  today: IsoDate,
+  book: EventBook,
+  date: unknown,
+  kind: FeedEventKind,
+  extras: FeedExtras = {},
+): FeedEvent | null {
+  if (!isTrackingDate(date) || date > today) return null;
+  return {
+    id: `${kind}:${book.id}:${date}:${extras.readNumber || 1}:${extras.sessionId || ""}`,
+    kind,
+    date,
+    ownerId: book.user_id,
+    isOwn: book.user_id === readers.viewerId,
+    readerName: readers.names.get(book.user_id) || "Reader",
+    readerAvatar: readers.avatars.get(book.user_id) ?? null,
+    bookId: book.id,
+    title: book.title || "Untitled book",
+    author: book.author || "",
+    coverUrl: book.cover_url || "",
+    bookColor: book.demo_color || "",
+    ...extras,
+  };
+}
+
+/** A session's feed details, or null when it has no positive duration. */
+function sessionExtras(session: SessionInput): FeedExtras | null {
+  const minutes = Number(session.duration_minutes);
+  if (!Number.isFinite(minutes) || minutes <= 0) return null;
+  // A recorded session start is real local time; created_at is an upload
+  // timestamp and must NOT be passed off as the time reading happened.
+  const raw = typeof session.start_local_time === "string" ? session.start_local_time : "";
+  const match = raw.match(/^([01]\d|2[0-3]):([0-5]\d)(?::[0-5]\d(?:\.\d+)?)?$/);
+  return {
+    minutes,
+    mode: session.activity_mode || "reading",
+    localTime: match ? `${match[1]}:${match[2]}` : null,
+    readNumber: Number(session.read_number) || 1,
+    sessionId: session.id || "",
+  };
+}
+
+/** Sort, filter by kind and cursor, and cut one page. */
+function pageOf(
+  events: FeedEvent[],
+  {
+    limit,
+    type,
+    after,
+  }: { limit: number | string; type: FeedEventKind | "all"; after: FeedCursor | null },
+) {
+  events.sort((a, b) => compareFeedEvents(feedCursorOf(a), feedCursorOf(b)));
+  const ofKind = ["started", "session", "finished"].includes(type);
+  const filtered = events.filter(
+    (e) =>
+      (!ofKind || e.kind === type) && (!after || compareFeedEvents(feedCursorOf(e), after) > 0),
+  );
+  const cap = Math.max(1, Math.min(500, Math.floor(Number(limit) || FEED_PAGE)));
+  const page = filtered.slice(0, cap);
+  const hasMore = filtered.length > cap;
+  return {
+    events: page,
+    /** Events after the cursor among those given (a page's inputs, not the whole history). */
+    total: filtered.length,
+    hasMore,
+    nextCursor: hasMore ? feedCursorOf(page[page.length - 1]) : null,
+  };
+}
+
+/**
+ * The feed built from whole libraries: every visible book's passes and the
+ * given sessions. Today's friend update uses it; the paged feeds use
+ * feedPageFromRows() with rows from feed_events().
+ */
 export function friendActivityFeed({
   viewerId,
   acceptedFriendIds = [],
@@ -41,8 +189,9 @@ export function friendActivityFeed({
   books = [],
   sessions = [],
   today = "9999-12-31",
-  limit = 30,
+  limit = FEED_PAGE,
   type = "all",
+  after = null,
 }: {
   viewerId?: string | null;
   /** Readers with an accepted friendship with the viewer (my_friendships). */
@@ -53,83 +202,115 @@ export function friendActivityFeed({
   today?: IsoDate;
   limit?: number | string;
   type?: FeedEventKind | "all";
+  /** Only events after this one (the previous page's last); null for the first page. */
+  after?: FeedCursor | null;
 } = {}) {
   const friendIds = new Set(acceptedFriendIds.filter((id) => id !== viewerId));
-  const allowed = new Set([viewerId, ...friendIds].filter(Boolean));
-  const profileNames = new Map(
-    profiles.filter((p) => allowed.has(p.id)).map((p) => [p.id, p.display_name || "Reader"]),
+  const readers = readersOf(viewerId, [...friendIds], profiles);
+  const visibleBooks = new Map(
+    books.filter((b) => readers.allowed.has(b.user_id)).map((b) => [b.id, b]),
   );
-  const profileAvatars = new Map(
-    profiles.filter((p) => allowed.has(p.id)).map((p) => [p.id, p.avatar ?? null]),
-  );
-  const visibleBooks = new Map(books.filter((b) => allowed.has(b.user_id)).map((b) => [b.id, b]));
   const events: FeedEvent[] = [];
-  const add = (book: BookInput, date: unknown, kind: FeedEventKind, extras: FeedExtras = {}) => {
-    if (!isTrackingDate(date) || date > today) return;
-    events.push({
-      id: `${kind}:${book.id}:${date}:${extras.readNumber || 1}:${extras.sessionId || ""}`,
-      kind,
-      date,
-      ownerId: book.user_id,
-      isOwn: book.user_id === viewerId,
-      readerName: profileNames.get(book.user_id) || "Reader",
-      readerAvatar: profileAvatars.get(book.user_id) ?? null,
-      bookId: book.id,
-      title: book.title || "Untitled book",
-      author: book.author || "",
-      coverUrl: book.cover_url || "",
-      bookColor: book.demo_color || "",
-      ...extras,
-    });
-  };
+  const add = (e: FeedEvent | null) => e && events.push(e);
   for (const book of visibleBooks.values()) {
     for (const pass of readingPasses(book)) {
-      if (pass.started_on) add(book, pass.started_on, "started", { readNumber: pass.number });
+      if (pass.started_on)
+        add(
+          feedEvent(readers, today, book, pass.started_on, "started", { readNumber: pass.number }),
+        );
       // Year-only dates have no known day; don't pretend that they do.
       if (pass.status === "finished" && pass.finished_on) {
-        add(book, pass.finished_on, "finished", {
-          readNumber: pass.number,
-          rating: book.rating == null ? null : Number(book.rating),
-        });
+        add(
+          feedEvent(readers, today, book, pass.finished_on, "finished", {
+            readNumber: pass.number,
+            rating: book.rating == null ? null : Number(book.rating),
+          }),
+        );
       }
     }
   }
   for (const session of sessions) {
     const book = visibleBooks.get(session.user_book_id);
     if (!book || book.user_id !== session.user_id) continue;
-    const minutes = Number(session.duration_minutes);
-    if (!Number.isFinite(minutes) || minutes <= 0) continue;
-    // A recorded session start is real local time; created_at is an upload
-    // timestamp and must NOT be passed off as the time reading happened.
-    const raw = typeof session.start_local_time === "string" ? session.start_local_time : "";
-    const match = raw.match(/^([01]\d|2[0-3]):([0-5]\d)(?::[0-5]\d(?:\.\d+)?)?$/);
-    const localTime = match ? `${match[1]}:${match[2]}` : null;
-    add(book, session.session_date, "session", {
-      minutes,
-      mode: session.activity_mode || "reading",
-      localTime,
-      readNumber: Number(session.read_number) || 1,
-      sessionId: session.id || "",
-    });
+    const extras = sessionExtras(session);
+    if (extras) add(feedEvent(readers, today, book, session.session_date, "session", extras));
   }
-  const priority: Record<FeedEventKind, number> = { finished: 3, session: 2, started: 1 };
-  events.sort(
-    (a, b) =>
-      b.date.localeCompare(a.date) ||
-      Number(Boolean(b.localTime)) - Number(Boolean(a.localTime)) ||
-      (b.localTime || "").localeCompare(a.localTime || "") ||
-      priority[b.kind] - priority[a.kind] ||
-      a.readerName.localeCompare(b.readerName) ||
-      a.id.localeCompare(b.id),
-  );
-  const filtered = ["started", "session", "finished"].includes(type)
-    ? events.filter((e) => e.kind === type)
-    : events;
-  const cap = Math.max(1, Math.min(500, Math.floor(Number(limit) || 30)));
-  return {
-    events: filtered.slice(0, cap),
-    total: filtered.length,
-    friendCount: friendIds.size,
-    hasMore: filtered.length > cap,
-  };
+  return { ...pageOf(events, { limit, type, after }), friendCount: friendIds.size };
+}
+
+/** One row of feed_events(): a session, a start or a finish, with its book's details. */
+export type FeedRow = {
+  kind: string;
+  event_date: string;
+  local_time: string | null;
+  user_id: string;
+  user_book_id: string;
+  session_id: string | null;
+  read_number: number | null;
+  duration_minutes: number | null;
+  activity_mode: string | null;
+  title: string | null;
+  author: string | null;
+  cover_url: string | null;
+  rating: number | null;
+};
+
+/**
+ * One feed page from feed_events() rows (the cursor's day plus the next few
+ * older days). Same events, order and paging as friendActivityFeed() over the
+ * whole libraries; tests check that.
+ */
+export function feedPageFromRows({
+  rows,
+  viewerId,
+  readerIds,
+  profiles,
+  today,
+  limit = FEED_PAGE,
+  type = "all",
+  after = null,
+}: {
+  rows: FeedRow[];
+  viewerId: string;
+  /** Everyone the feed is about (you and friends, or a group's members). */
+  readerIds: string[];
+  profiles: ProfileInput[];
+  today: IsoDate;
+  limit?: number;
+  type?: FeedEventKind | "all";
+  after?: FeedCursor | null;
+}) {
+  const readers = readersOf(viewerId, readerIds, profiles);
+  const events: FeedEvent[] = [];
+  for (const row of rows) {
+    if (!readers.allowed.has(row.user_id)) continue;
+    const book = {
+      id: row.user_book_id,
+      user_id: row.user_id,
+      title: row.title,
+      author: row.author,
+      cover_url: row.cover_url,
+    };
+    const extras =
+      row.kind === "session"
+        ? sessionExtras({
+            id: row.session_id,
+            duration_minutes: row.duration_minutes,
+            activity_mode: row.activity_mode,
+            start_local_time: row.local_time,
+            read_number: row.read_number,
+          })
+        : row.kind === "finished"
+          ? {
+              readNumber: row.read_number ?? 1,
+              rating: row.rating == null ? null : Number(row.rating),
+            }
+          : row.kind === "started"
+            ? { readNumber: row.read_number ?? 1 }
+            : null;
+    const e =
+      extras && feedEvent(readers, today, book, row.event_date, row.kind as FeedEventKind, extras);
+    if (e) events.push(e);
+  }
+  return pageOf(events, { limit, type, after });
 }
