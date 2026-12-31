@@ -2,6 +2,7 @@
 
 import { useMemo, useState } from "react";
 
+import { useIncrementalList } from "@/hooks/useIncrementalList";
 import { useLibraryFilters } from "@/hooks/useLibraryFilters";
 import { ACTIVITY_LABELS } from "@/lib/book-display";
 import { availableGenres, filterLibraryBooks } from "@/lib/library-view";
@@ -59,6 +60,11 @@ export function LibraryView({
   const shown = currentShelf
     ? list.filter((b) => shelvesByBook[b.id]?.includes(currentShelf.id))
     : list;
+  // Draw 60 books at a time as the reader scrolls; counts and "select all" use the whole list.
+  const { shown: drawn, sentinel } = useIncrementalList<HTMLDivElement>(shown.length, {
+    resetKey: `${JSON.stringify(filters)}|${genre}|${selecting}`,
+  });
+  const visible = shown.slice(0, drawn);
   const toggle = (id: string) =>
     setSelected((prev) => {
       const next = new Set(prev);
@@ -190,7 +196,7 @@ export function LibraryView({
       ) : selecting ? (
         // Selecting always uses cards: each card gets a checkbox.
         <div className="book-grid">
-          {shown.map((book) => (
+          {visible.map((book) => (
             <div key={book.id} className={`book-select ${selected.has(book.id) ? "selected" : ""}`}>
               <input
                 type="checkbox"
@@ -204,18 +210,19 @@ export function LibraryView({
         </div>
       ) : filters.view === "table" ? (
         <LibraryTable
-          books={shown}
+          books={visible}
           sort={filters.sort}
           sortDirection={filters.sortDirection}
           onSort={toggleSort}
         />
       ) : (
         <div className="book-grid">
-          {shown.map((book) => (
+          {visible.map((book) => (
             <BookCard key={book.id} book={book} />
           ))}
         </div>
       )}
+      {drawn < shown.length && <div ref={sentinel} aria-hidden="true" />}
       {selecting && shelves && (
         <BulkShelfBar
           selected={[...selected]}

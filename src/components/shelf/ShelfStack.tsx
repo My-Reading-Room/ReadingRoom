@@ -6,6 +6,7 @@ import { useEffect, useRef, useState } from "react";
 
 import { Avatar } from "@/components/Avatar";
 import type { ShelfChromeData } from "@/data/shelf";
+import { useIncrementalList } from "@/hooks/useIncrementalList";
 import {
   filterShelf,
   headerShelfOrder,
@@ -244,19 +245,7 @@ function StackList({
   label: string;
   empty?: string;
 }) {
-  const [shown, setShown] = useState(PAGE);
-  const sentinel = useRef<HTMLDivElement>(null);
-
-  useEffect(() => {
-    const el = sentinel.current;
-    if (!el || shown >= books.length) return;
-    const observer = new IntersectionObserver(
-      ([entry]) => entry.isIntersecting && setShown((n) => n + PAGE),
-      { rootMargin: "400px" },
-    );
-    observer.observe(el);
-    return () => observer.disconnect();
-  }, [shown, books.length]);
+  const { shown, sentinel } = useIncrementalList<HTMLDivElement>(books.length, { page: PAGE });
 
   if (!books.length) return empty ? <p className="shelf-empty">{empty}</p> : null;
   return (

@@ -146,6 +146,12 @@
   padding: 0 14px;
   content-visibility: visible;
 }
+/* Marks the end of the drawn spines; more are drawn as it scrolls near. */
+.shelf-sentinel {
+  flex: none;
+  width: 1px;
+  align-self: stretch;
+}
 .shelf-empty {
   align-self: center;
   color: var(--color-cream);
