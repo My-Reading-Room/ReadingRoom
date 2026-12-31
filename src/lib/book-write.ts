@@ -163,6 +163,8 @@ export function providerMeta(book: CatalogBook): Partial<CatalogValues> {
     page_count: book.page_count,
     cover_url: book.cover_url || null,
     description: book.description || null,
+    series_name: book.series_name || null,
+    series_number: book.series_number ?? null,
   };
   return Object.fromEntries(
     Object.entries(meta).filter(([, v]) => !blank(v)),

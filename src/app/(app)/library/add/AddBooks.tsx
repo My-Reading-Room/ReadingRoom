@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 
 import { BookCover } from "@/components/BookCover";
 import { useActionForm } from "@/hooks/useActionForm";
@@ -33,15 +33,28 @@ function ShelfSelect({ id, initial }: { id: string; initial: string }) {
   );
 }
 
-/** `fromLog`: opened from Log Reading, so the book starts as Currently Reading and returns there. */
-export function AddBooks({ fromLog = false }: { fromLog?: boolean }) {
+/**
+ * `fromLog`: opened from Log Reading, so the book starts as Currently Reading and returns there.
+ * `initialQuery` (?q=, e.g. "Find it" in a book's series) is searched straight away.
+ */
+export function AddBooks({
+  fromLog = false,
+  initialQuery = "",
+}: {
+  fromLog?: boolean;
+  initialQuery?: string;
+}) {
   const shelf = fromLog ? "reading" : "tbr";
   const today = useLocalToday();
   const [step, setStep] = useState<Step>("search");
-  const [query, setQuery] = useState("");
+  const [query, setQuery] = useState(initialQuery);
   const [chosen, setChosen] = useState<CatalogBook | null>(null);
   const catalog = useCatalogSearch();
   const searchSoon = useDebouncedCallback((q: string) => void catalog.search(q), SEARCH_DELAY_MS);
+  const { search } = catalog;
+  useEffect(() => {
+    if (initialQuery.trim()) void search(initialQuery.trim());
+  }, [initialQuery, search]);
   const addCatalog = useActionForm<AddState>(addCatalogBook, {});
   const { videoRef, ...scanner } = useIsbnScanner((isbn) => {
     setQuery(isbn);

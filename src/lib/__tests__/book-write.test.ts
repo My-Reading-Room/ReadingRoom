@@ -120,6 +120,11 @@ describe("provider results", () => {
       openlibrary_work: "/works/OL1W",
     });
   });
+  test("a Hardcover printing's series is provider data for the shared work", () => {
+    expect(
+      providerMeta({ ...edition, source: "hardcover", series_name: "Dune", series_number: 1 }),
+    ).toMatchObject({ series_name: "Dune", series_number: 1 });
+  });
   test("a Hardcover edition is resolved by its ISBN alone", () => {
     expect(
       providerIds({

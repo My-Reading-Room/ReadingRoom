@@ -145,6 +145,38 @@
 .book-journal li span:last-child {
   color: var(--color-muted);
 }
+/* "(Dune, #1)" after a title: quieter than the title itself. */
+.book-title-series {
+  display: inline-block; /* moves to the next line whole when it can, wraps when it's long */
+  color: var(--color-muted);
+  font-size: 0.6em;
+}
+/* A book's series, in reading order; the book being viewed is marked "This book". */
+.book-series ol {
+  list-style: none;
+  margin: 10px 0 0;
+  padding: 0;
+}
+.book-series li {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 4px 20px;
+  padding: 12px 0;
+  border-bottom: 1.5px dotted var(--color-line-soft);
+}
+.book-series li span:last-child {
+  color: var(--color-muted);
+}
+.book-series li[aria-current] span:last-child {
+  color: var(--color-link);
+  font-weight: 700;
+}
+.series-number {
+  display: inline-block;
+  min-width: 2.6em;
+  color: var(--color-muted);
+}
 .book-insights {
   display: grid;
   gap: 14px;

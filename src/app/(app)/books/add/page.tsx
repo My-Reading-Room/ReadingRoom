@@ -58,7 +58,10 @@ export default async function AddBookPage({ searchParams }: PageProps<"/books/ad
               Add the book, and you&apos;ll go straight back to Log reading with it selected.
             </p>
           )}
-          <AddBooks fromLog={fromLog} />
+          <AddBooks
+            fromLog={fromLog}
+            initialQuery={typeof params.q === "string" ? params.q.slice(0, 200) : ""}
+          />
         </>
       )}
       {section === "manual" && <AddManualBook fromLog={fromLog} />}

@@ -10,11 +10,15 @@ import {
 } from "@/lib/catalog";
 import {
   fetchHardcoverBook,
+  hardcoverBookSeries,
   hardcoverEditions,
   hardcoverId,
+  hardcoverSeries,
   resetHardcover,
   searchHardcover,
+  type BookSeries,
   type HardcoverAuth,
+  type SeriesView,
 } from "@/lib/hardcover";
 
 import { serverEnv } from "./server-env";
@@ -75,6 +79,22 @@ export async function fetchChosenBook(ref: CatalogRef): Promise<CatalogBook | nu
     return auth ? fetchHardcoverBook(auth, ref).catch(() => null) : null;
   }
   return fetchCatalogBook(ref, catalogServer().googleKey);
+}
+
+/** A series' books in order (from a printing's ISBN, else the series name), or null. */
+export async function seriesView(lookup: {
+  isbn?: string | null;
+  name?: string | null;
+  author?: string | null;
+}): Promise<SeriesView | null> {
+  const auth = hardcover();
+  return auth ? hardcoverSeries(auth, lookup).catch(() => null) : null;
+}
+
+/** The series an exact printing belongs to, by ISBN, or null. */
+export async function seriesForIsbn(isbn: string | null | undefined): Promise<BookSeries | null> {
+  const auth = hardcover();
+  return auth && isbn ? hardcoverBookSeries(auth, isbn).catch(() => null) : null;
 }
 
 /** Test helper: forget the server configuration and clear the catalog caches. */

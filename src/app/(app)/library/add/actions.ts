@@ -11,9 +11,8 @@ import {
   type AddResult,
   type ManualBookInput,
 } from "@/lib/book-add";
-import { seriesMetadata } from "@/lib/series-insights";
 import { clientToday } from "@/utils/client-date";
-import { lookupSeriesOnServer, seriesChanges } from "@/utils/series-catalog-server";
+import { hardcoverSeriesChanges } from "@/utils/series-fill";
 import { providerIds, providerMeta } from "@/lib/book-write";
 import type { UserBook } from "@/lib/types";
 import { fetchChosenBook } from "@/utils/catalog-server";
@@ -70,8 +69,8 @@ async function insertAndOpen(
   if (error) return { error };
   revalidatePath("/books");
   revalidateShelf();
-  // Legacy enrichOneSeriesOnAdd: once the response is sent, fill blank series
-  // fields from List Of Books (when configured). Adding never waits on it.
+  // Once the response is sent, fill a blank series from Hardcover (books added from
+  // Open Library, Google or by hand with an ISBN). Adding never waits on it.
   const { id } = result.book;
   after(async () => {
     try {
@@ -82,13 +81,8 @@ async function insertAndOpen(
         .eq("user_id", ctx.userId)
         .single();
       if (!book) return;
-      const name = seriesMetadata(book).series_name;
-      const details = await lookupSeriesOnServer(
-        name ? { series: name } : { title: book.title, author: book.author },
-      );
-      if (!details || details === "unconfigured") return;
-      const changes = seriesChanges(book, details);
-      // Found by title or series name, so kept as this reader's overrides.
+      const changes = await hardcoverSeriesChanges(book);
+      // Kept as this reader's own values, like other lookups.
       if (changes) await saveBook(ctx.supabase, ctx.userId, book, changes);
     } catch {
       // The book is already added; series details can be looked up later.

@@ -50,6 +50,20 @@ const tagged = z
   .nullish()
   .catch(null);
 
+/** A book's main series and its place in it; collections ("Classic Collection") are skipped. */
+const featuredSeries = z
+  .object({
+    position: z.number().nonnegative().max(9999).nullish(),
+    collection: z.boolean().nullish(),
+    series: z.object({
+      id,
+      name: text(200),
+      primary_books_count: z.number().int().nonnegative().nullish(),
+    }),
+  })
+  .nullish()
+  .catch(null);
+
 const searchDoc = z.object({
   id,
   title: text(500),
@@ -59,6 +73,7 @@ const searchDoc = z.object({
   isbns: z.array(z.string()).nullish().catch(null),
   genres: z.array(z.string()).nullish().catch(null),
   users_count: z.number().int().nonnegative().nullish().catch(null),
+  featured_series: featuredSeries,
 });
 
 const book = z.object({
@@ -68,6 +83,7 @@ const book = z.object({
   description: text(20000),
   cached_contributors: contributors,
   cached_tags: tagged,
+  cached_featured_series: featuredSeries,
 });
 
 const edition = z.object({
@@ -92,7 +108,8 @@ type Book = z.infer<typeof book>;
 type Edition = z.infer<typeof edition>;
 
 // Depth stays at 2 (Hardcover plans a maximum of 3), using the book's cached JSON columns.
-const BOOK_FIELDS = "id title release_year description cached_contributors cached_tags";
+const BOOK_FIELDS =
+  "id title release_year description cached_contributors cached_tags cached_featured_series";
 const EDITION_FIELDS = `id title isbn_10 isbn_13 pages edition_format release_date release_year
   reading_format { format } publisher { name } book { ${BOOK_FIELDS} }`;
 
@@ -119,6 +136,22 @@ function bindingOf(e: Edition): string {
   return format === "ebook" ? "ebook" : format === "audiobook" ? "audio" : "";
 }
 
+export type BookSeries = { series_name: string; series_number: number; series_id: number };
+
+/** The series fields for a book, or null for collections and unnumbered entries. */
+function seriesOf(featured: z.infer<typeof featuredSeries>): BookSeries | null {
+  if (!featured || featured.collection || featured.position == null || !featured.series.name)
+    return null;
+  return {
+    series_name: featured.series.name,
+    series_number: featured.position,
+    series_id: featured.series.id,
+  };
+}
+
+const seriesFields = (series: BookSeries | null) =>
+  series ? { series_name: series.series_name, series_number: series.series_number } : {};
+
 /** A book from search: a work with many printings, so no ISBN is chosen yet. */
 function workFrom(doc: SearchDoc): CatalogBook {
   const isbns = (doc.isbns || []).filter((value) => /^\d{13}$/.test(value));
@@ -139,6 +172,7 @@ function workFrom(doc: SearchDoc): CatalogBook {
     isbn: "",
     genres: normalizeGenres(doc.genres || []),
     edition_count: null,
+    ...seriesFields(seriesOf(doc.featured_series)),
   };
 }
 
@@ -165,6 +199,7 @@ function editionFrom(e: Edition): CatalogBook {
     isbn: number,
     genres: genresOf(e.book.cached_tags),
     edition_count: 1,
+    ...seriesFields(seriesOf(e.book.cached_featured_series)),
   };
 }
 
@@ -388,4 +423,138 @@ export async function fetchHardcoverBook(
   return fallbackId && hardcoverId(`hardcover:${fallbackId}`)
     ? fetchHardcoverBook(auth, { kind: "edition", key: `hardcover:${fallbackId}` })
     : null;
+}
+
+// --- Series. -----------------------------------------------------------------------------------
+
+const seriesInfo = z.object({
+  id,
+  name: text(200),
+  primary_books_count: z.number().int().nonnegative().nullish(),
+  is_completed: z.boolean().nullish(),
+});
+const seriesEntry = z.object({
+  position: z.number().nonnegative().max(9999),
+  details: text(80),
+  book: z.object({
+    id,
+    title: text(500),
+    release_year: year,
+    cached_contributors: contributors,
+  }),
+});
+const seriesDoc = z.object({
+  id,
+  name: text(200),
+  author_name: text(300),
+  readers_count: z.number().int().nonnegative().nullish().catch(null),
+});
+
+export type SeriesEntry = {
+  position: number;
+  title: string;
+  author: string;
+  year: number | null;
+  /** A numbered main book (1…total), not a novella, part or later add-on. */
+  main: boolean;
+};
+export type SeriesView = {
+  name: string;
+  total: number | null;
+  completed: boolean | null;
+  entries: SeriesEntry[];
+};
+
+/** The series an exact printing belongs to (by ISBN), or null. */
+export async function hardcoverBookSeries(
+  auth: HardcoverAuth,
+  isbnValue: string,
+): Promise<BookSeries | null> {
+  const value = isbnValue.replace(/[-\s]/g, "").toUpperCase();
+  if (!/^(\d{9}[\dX]|\d{13})$/.test(value)) return null;
+  const data = await request(
+    auth,
+    `query ($isbn: String!) { editions(where: {_or: [{isbn_13: {_eq: $isbn}}, {isbn_10: {_eq: $isbn}}]}, limit: 1) { book { cached_featured_series } } }`,
+    { isbn: value },
+  );
+  const [found] = rows(
+    z.object({ book: z.object({ cached_featured_series: featuredSeries }) }),
+    data.editions,
+  );
+  return found ? seriesOf(found.book.cached_featured_series) : null;
+}
+
+/** A series by name: same name, preferring the given author, then the most readers. */
+async function seriesIdByName(
+  auth: HardcoverAuth,
+  name: string,
+  author: string,
+): Promise<number | null> {
+  const data = await request(
+    auth,
+    `query ($q: String!) { search(query: $q, query_type: "series", per_page: 10, page: 1) { results } }`,
+    { q: name },
+  );
+  const results = (data.search as { results?: { hits?: { document?: unknown }[] } } | null)
+    ?.results;
+  const wanted = [...words(name)].join(" ");
+  const authorWords = words(author);
+  const same = rows(
+    seriesDoc,
+    (results?.hits || []).map((hit) => hit?.document),
+  )
+    .filter((doc) => [...words(doc.name)].join(" ") === wanted)
+    .map((doc) => ({
+      doc,
+      byAuthor: [...words(doc.author_name)].some((word) => authorWords.has(word)) ? 1 : 0,
+    }))
+    .sort(
+      (a, b) => b.byAuthor - a.byAuthor || (b.doc.readers_count || 0) - (a.doc.readers_count || 0),
+    );
+  return same[0]?.doc.id ?? null;
+}
+
+/**
+ * A series' books in reading order, found from a printing's ISBN or else the series name.
+ * One entry per position: the most-read book there, skipping box sets ("1-3") and split
+ * editions ("1, part 2/2"), which Hardcover files at the same positions.
+ */
+export async function hardcoverSeries(
+  auth: HardcoverAuth,
+  lookup: { isbn?: string | null; name?: string | null; author?: string | null },
+): Promise<SeriesView | null> {
+  const byIsbn = lookup.isbn ? await hardcoverBookSeries(auth, lookup.isbn) : null;
+  const seriesId =
+    byIsbn?.series_id ??
+    (lookup.name ? await seriesIdByName(auth, lookup.name, lookup.author || "") : null);
+  if (!seriesId) return null;
+  const data = await request(
+    auth,
+    `query ($id: Int!) {
+      series_by_pk(id: $id) { id name primary_books_count is_completed }
+      book_series(where: {series_id: {_eq: $id}, position: {_is_null: false}, book: {compilation: {_eq: false}}},
+        order_by: [{position: asc}, {book: {users_count: desc}}], limit: 250) {
+        position details book { id title release_year cached_contributors }
+      }
+    }`,
+    { id: seriesId },
+  );
+  const [info] = rows(seriesInfo, [data.series_by_pk]);
+  if (!info) return null;
+  const total = info.primary_books_count || null;
+  const seen = new Set<number>();
+  const entries: SeriesEntry[] = [];
+  for (const row of rows(seriesEntry, data.book_series)) {
+    if (seen.has(row.position) || /-|part/i.test(row.details)) continue;
+    seen.add(row.position);
+    entries.push({
+      position: row.position,
+      title: row.book.title,
+      author: authorsOf(row.book.cached_contributors),
+      year: row.book.release_year,
+      main:
+        Number.isInteger(row.position) && row.position >= 1 && (!total || row.position <= total),
+    });
+  }
+  return { name: info.name, total, completed: info.is_completed ?? null, entries };
 }

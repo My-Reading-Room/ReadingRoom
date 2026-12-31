@@ -8,12 +8,17 @@ import { fetchChosenBook, resetCatalogServer } from "@/utils/catalog-server";
 import { GET as editions } from "../books/editions/route";
 import { GET as isbnLookup } from "../books/isbn/[isbn]/route";
 import { GET as search } from "../books/search/route";
+import { GET as series } from "../books/series/route";
 import { GET as seriesLookup } from "../series-lookup/route";
 
 let claims: { sub: string } | null = { sub: "user-1" };
 vi.mock("@/utils/supabase/server", () => ({
   createClient: async () => ({
     auth: { getClaims: async () => ({ data: claims ? { claims } : null }) },
+    // No rows: a valid book id that isn't visible to this reader.
+    from: () => ({
+      select: () => ({ eq: () => ({ maybeSingle: async () => ({ data: null }) }) }),
+    }),
   }),
 }));
 
@@ -57,6 +62,7 @@ describe("every route requires a verified signed-in user", () => {
         }),
     ],
     ["editions", () => editions(req("/api/books/editions?work=/works/OL1W"))],
+    ["series", () => series(req("/api/books/series?book=00000000-0000-4000-8000-000000000000"))],
     ["series", () => seriesLookup(req("/api/series-lookup?mode=status"))],
   ])("%s → 401 without claims, and no outbound request", async (_name, call) => {
     claims = null;
@@ -355,4 +361,17 @@ describe("Hardcover (HARDCOVER_SECRET set)", () => {
       await fetchChosenBook({ kind: "edition", source: "hardcover", key: "hardcover:1" }),
     ).toBeNull();
   });
+});
+
+test("/api/books/series only accepts a book id, before any lookup", async () => {
+  stubFetch(() => ({}));
+  for (const book of ["", "1", "../x", "hardcover:1"]) {
+    const res = await series(req(`/api/books/series?book=${encodeURIComponent(book)}`));
+    expect(res.status, book).toBe(400);
+  }
+  expect(fetchCalls).toHaveLength(0);
+  // Seed and imported ids aren't always RFC 4122 v4; any 8-4-4-4-12 hex id passes validation.
+  const res = await series(req("/api/books/series?book=163339e0-0869-cad0-93d2-842622d9313b"));
+  expect(res.status).toBe(404);
+  expect(fetchCalls).toHaveLength(0);
 });
