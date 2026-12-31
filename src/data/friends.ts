@@ -57,45 +57,28 @@ async function getReaders() {
   return { supabase, me, friends, friendIds, readers: [me, ...friendIds] };
 }
 
-// Only what friendActivityFeed() and the friends panel read: never notes or other private fields.
-const FEED_BOOK_COLUMNS =
-  "id,user_id,title,author,cover_url,status,rating,started_on,finished_on,read_history";
-type FeedBookRow = Pick<
-  UserBook,
-  | "id"
-  | "user_id"
-  | "title"
-  | "author"
-  | "cover_url"
-  | "status"
-  | "rating"
-  | "started_on"
-  | "finished_on"
-  | "read_history"
->;
-
 /**
- * The Activity feed's readers and books for you and your accepted friends:
- * slim rows instead of getFriendsData()'s full ones (Compare needs those).
- * Sessions come a page at a time from feed_sessions() (src/data/feed.ts).
+ * The Activity feed's readers for you and your accepted friends, plus what
+ * each friend is reading for the side panel. Feed events come a page at a
+ * time from feed_events() (src/data/feed.ts), not from whole libraries.
  */
 export async function getFriendsFeedData() {
   const { supabase, me, friends, friendIds, readers } = await getReaders();
-  const [profiles, books] = await Promise.all([
+  const [profiles, reading] = await Promise.all([
     supabase
       .from("profiles")
       .select("id,display_name,avatar")
       .in("id", readers)
       .then((r) => r.data ?? []),
-    fetchAllRows((from, to) =>
-      supabase
-        .from("library_books")
-        .select(FEED_BOOK_COLUMNS)
-        .in("user_id", readers)
-        .order("id")
-        .range(from, to)
-        .overrideTypes<FeedBookRow[], { merge: false }>(),
-    ),
+    friendIds.length
+      ? supabase
+          .from("library_books")
+          .select("user_id,title")
+          .in("user_id", friendIds)
+          .eq("status", "reading")
+          .order("updated_at", { ascending: false })
+          .then((r) => (r.data ?? []) as { user_id: string; title: string }[])
+      : [],
   ]);
-  return { me, friends, friendIds, profiles, books };
+  return { me, friends, friendIds, profiles, reading };
 }
