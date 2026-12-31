@@ -30,6 +30,10 @@
   text-decoration: underline;
   text-underline-offset: 6px;
 }
+/* A section set apart from the rest, e.g. "Add manually" on Add a book. */
+.insights-nav .nav-end {
+  margin-left: auto;
+}
 .insights-nav a[aria-current="page"] {
   color: var(--color-link);
   font-weight: 700;

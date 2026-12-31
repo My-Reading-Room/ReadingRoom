@@ -10,6 +10,11 @@ const optional = (value: string | undefined) => value?.trim() || null;
 export const serverEnv = {
   /** Optional. Raises Google Books quota for catalog fallback lookups. */
   googleBooksApiKey: () => optional(process.env.GOOGLE_BOOKS_API_KEY),
+  /**
+   * Optional. Hardcover API token, scoped to read:catalog:search only; makes Hardcover
+   * the first catalog searched. Never log it or send it to the browser.
+   */
+  hardcoverToken: () => optional(process.env.HARDCOVER_SECRET),
   /** Optional. Enables series reading-order lookups (List Of Books). */
   listOfBooksApiKey: () => optional(process.env.LOB_API_KEY),
   /** Optional contact email sent to Open Library, which triples its rate limit. */

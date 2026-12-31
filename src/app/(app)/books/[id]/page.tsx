@@ -10,6 +10,8 @@ import { getMyShelves } from "@/data/reader-shelves";
 import { getBookReview } from "@/data/reviews";
 import { recentJournal } from "@/lib/book-journal";
 import { readingPassMetrics } from "@/lib/reading-history";
+import { seriesMetadata } from "@/lib/series-insights";
+import { plainTitle, seriesLabel } from "@/lib/series-shelf";
 import { forecastFinish } from "@/lib/reading-plan";
 import { hoursLeft, hoursLeftText } from "@/lib/today";
 import { localToday } from "@/utils/local-today";
@@ -20,6 +22,7 @@ import { ReadHistoryCard, ReadingDaysCard, SpeedCard } from "./BookInsights";
 import { BookShelves } from "./BookShelves";
 import { PacePlanner } from "./PacePlanner";
 import { ReviewEditor } from "./ReviewEditor";
+import { SeriesPanel } from "./SeriesPanel";
 
 export async function generateMetadata({ params }: PageProps<"/books/[id]">): Promise<Metadata> {
   const { book } = await getBookDetail((await params).id);
@@ -59,6 +62,9 @@ export default async function BookPage({ params, searchParams }: PageProps<"/boo
   )[0]?.activity_mode;
   const journal = recentJournal(sessions, today);
   const passMetrics = readingPassMetrics(book, sessions, { today });
+  // Goodreads style: "Dune (Dune, #1)", from saved series fields or a Goodreads title.
+  const series = seriesLabel(book);
+  const seriesName = seriesMetadata(book).series_name;
 
   return (
     <article className="book-page">
@@ -102,7 +108,10 @@ export default async function BookPage({ params, searchParams }: PageProps<"/boo
                   </span>
                 )}
               </p>
-              <h1 className="page-title book-title">{book.title}</h1>
+              <h1 className="page-title book-title">
+                {series ? plainTitle(book.title) : book.title}
+                {series && <span className="book-title-series"> ({series})</span>}
+              </h1>
               {book.author && <p className="book-author">{book.author}</p>}
             </div>
           </header>
@@ -211,6 +220,8 @@ export default async function BookPage({ params, searchParams }: PageProps<"/boo
               </p>
             )}
           </section>
+
+          {seriesName && <SeriesPanel bookId={book.id} seriesName={seriesName} />}
 
           {passMetrics.length > 1 && (
             <section className="book-section" aria-labelledby="rereads-title">

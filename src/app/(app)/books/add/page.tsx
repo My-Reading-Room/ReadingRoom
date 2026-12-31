@@ -5,7 +5,7 @@ import { getImportLibrary } from "@/data/library";
 import { getMyShelves } from "@/data/reader-shelves";
 import { requireUser } from "@/utils/supabase/server";
 
-import { AddBooks } from "../../library/add/AddBooks";
+import { AddBooks, AddManualBook } from "../../library/add/AddBooks";
 import { ImportView } from "../../library/import/ImportView";
 import { ShelfManager } from "../../library/shelves/ShelfManager";
 
@@ -15,12 +15,13 @@ const SECTIONS = [
   ["find", "Find a book"],
   ["import", "Import from Goodreads"],
   ["shelves", "Your shelves"],
+  ["manual", "Add manually"],
 ] as const;
 type Section = (typeof SECTIONS)[number][0];
 
 /**
- * One place to add books: search and add, import a Goodreads export, or manage
- * your own shelves (?section=). ?from=log returns to Log reading after adding.
+ * One place to add books: search and add, import a Goodreads export, manage your
+ * own shelves, or type a book in (?section=). ?from=log returns to Log reading after adding.
  */
 export default async function AddBookPage({ searchParams }: PageProps<"/books/add">) {
   const params = await searchParams;
@@ -42,6 +43,7 @@ export default async function AddBookPage({ searchParams }: PageProps<"/books/ad
                 key={id}
                 href={q.size ? `/books/add?${q}` : "/books/add"}
                 aria-current={section === id ? "page" : undefined}
+                className={id === "manual" ? "nav-end" : undefined}
               >
                 {label}
               </Link>
@@ -56,9 +58,13 @@ export default async function AddBookPage({ searchParams }: PageProps<"/books/ad
               Add the book, and you&apos;ll go straight back to Log reading with it selected.
             </p>
           )}
-          <AddBooks fromLog={fromLog} />
+          <AddBooks
+            fromLog={fromLog}
+            initialQuery={typeof params.q === "string" ? params.q.slice(0, 200) : ""}
+          />
         </>
       )}
+      {section === "manual" && <AddManualBook fromLog={fromLog} />}
       {section === "import" && <ImportSection />}
       {section === "shelves" && <ShelvesSection />}
     </div>

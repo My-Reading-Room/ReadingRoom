@@ -11,7 +11,7 @@ import {
 import { seriesMetadata } from "@/lib/series-insights";
 import type { UserBook } from "@/lib/types";
 import { catalogServer } from "@/utils/catalog-server";
-import { lookupSeriesOnServer, seriesChanges } from "@/utils/series-catalog-server";
+import { hardcoverSeriesChanges } from "@/utils/series-fill";
 import { saveBook } from "@/utils/supabase/book-writes";
 import { requireUser } from "@/utils/supabase/server";
 import { revalidateShelf } from "@/utils/revalidate-shelf";
@@ -125,24 +125,21 @@ export async function applyMetadata(
   return { message: "Missing details applied. Your existing values were kept." };
 }
 
-/**
- * Fill missing series name/number/total from List Of Books. The server repeats
- * the lookup with its own key instead of trusting a result sent by the browser.
- */
+/** Fill a missing series name or number from Hardcover; existing values are kept. */
 export async function applySeriesDetails(id: string): Promise<BookActionState> {
   const owned = await ownBook(id);
   if (!owned) return { error: "Only the owner can edit series details." };
-  const name = seriesMetadata(owned.book).series_name;
-  const details = await lookupSeriesOnServer(
-    name ? { series: name } : { title: owned.book.title, author: owned.book.author },
-  );
-  if (details === "unconfigured") return { error: "Series catalog lookup is not configured." };
-  if (!details) return { error: "Series catalog is temporarily unavailable." };
-  const changes = seriesChanges(owned.book, details);
-  if (!changes) return { message: "No missing series fields to fill." };
-  // Found by series name or title search, so kept as this reader's overrides.
+  const current = seriesMetadata(owned.book);
+  if (current.series_name && current.series_number != null)
+    return { message: "This book's series and number are already filled in." };
+  const changes = await hardcoverSeriesChanges(owned.book);
+  if (!changes)
+    return {
+      error: "Hardcover doesn't list a series for this book. You can enter it in the fields above.",
+    };
+  // Kept as this reader's own values, like other lookups.
   const { error } = await saveBook(owned.supabase, owned.userId, owned.book, changes);
   if (error) return { error: "Could not save series details." };
   revalidatePath(`/books/${owned.book.id}`);
-  return { message: "Saved missing series details from List Of Books." };
+  return { message: "Filled in the series from Hardcover." };
 }

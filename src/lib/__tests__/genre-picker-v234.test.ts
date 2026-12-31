@@ -11,7 +11,7 @@ import {
 } from "@/lib/book-detail-metadata";
 
 test("manual and edit pickers share one canonical genre taxonomy with catalog enrichment", () => {
-  assert.equal(STANDARD_GENRES.length, 26);
+  assert.equal(STANDARD_GENRES.length, 29);
   assert.equal(new Set(STANDARD_GENRES).size, STANDARD_GENRES.length);
   assert.deepEqual(
     STANDARD_GENRES,
@@ -22,6 +22,16 @@ test("manual and edit pickers share one canonical genre taxonomy with catalog en
   assert.ok(STANDARD_GENRES.includes("Business & Finance"));
   for (const canonical of STANDARD_GENRES)
     assert.deepEqual(normalizeGenres([canonical]), [canonical]);
+});
+
+test("Children's, Young Adult and Humor (Dec 2026) map from catalog subjects", () => {
+  assert.deepEqual(normalizeGenres(["Juvenile Fiction", "Animals"]), ["Children's"]);
+  assert.deepEqual(normalizeGenres(["Children's literature"]), ["Children's"]);
+  assert.deepEqual(normalizeGenres(["Young Adult", "Teen"]), ["Young Adult"]);
+  assert.deepEqual(normalizeGenres(["Fantasy", "litrpg", "Humor"]), ["Fantasy", "Humor"]);
+  // Subjects keep their catalog order; the first is the primary genre.
+  assert.deepEqual(normalizeGenres(["Romance", "Comedy"]), ["Romance", "Humor"]);
+  assert.deepEqual(normalizeGenres(["Fifteen minutes"]), []);
 });
 
 test("new genres must be selected from catalog standardized options", () => {
