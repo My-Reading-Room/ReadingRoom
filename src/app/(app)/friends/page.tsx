@@ -3,8 +3,8 @@ import Link from "next/link";
 
 import { Avatar } from "@/components/Avatar";
 import { getFeedSocial } from "@/data/feed-social";
-import { getFriendsData } from "@/data/friends";
-import { friendActivityFeed, type FeedEventKind } from "@/lib/friend-feed";
+import { getFriendsFeedData } from "@/data/friends";
+import { feedLimit, friendActivityFeed, type FeedEventKind } from "@/lib/friend-feed";
 import { localToday } from "@/utils/local-today";
 
 import { FeedView } from "./FeedView";
@@ -22,9 +22,9 @@ const TYPES = ["all", "started", "session", "finished"] as const;
  */
 export default async function FriendsPage({ searchParams }: PageProps<"/friends">) {
   const params = await searchParams;
-  const [today, data] = await Promise.all([localToday(), getFriendsData()]);
+  const [today, data] = await Promise.all([localToday(), getFriendsFeedData()]);
   const type = TYPES.find((t) => t === one(params.type)) ?? "all";
-  const limit = Math.min(600, Math.max(30, Math.floor(Number(one(params.limit)) || 30)));
+  const limit = feedLimit(one(params.limit));
   const feed = friendActivityFeed({
     viewerId: data.me,
     acceptedFriendIds: data.friendIds,
@@ -63,7 +63,7 @@ export default async function FriendsPage({ searchParams }: PageProps<"/friends"
   );
 }
 
-type FriendsData = Awaited<ReturnType<typeof getFriendsData>>;
+type FriendsData = Awaited<ReturnType<typeof getFriendsFeedData>>;
 
 /** Each accepted friend with their animal, what they are reading, and where to look closer. */
 function FriendsPanel({ data }: { data: FriendsData }) {

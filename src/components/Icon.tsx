@@ -9,6 +9,7 @@ export const ICONS = [
   "replay",
   "trophy",
   "remove",
+  "info",
 ] as const;
 
 export type IconName = (typeof ICONS)[number];
