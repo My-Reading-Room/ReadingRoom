@@ -255,6 +255,11 @@ const GENRE_RULES: [RegExp, string][] = [
   [/health|nutrition|medicine|medical|sleep|longevity|neuroscience/i, "Health & Science"],
   [/\b(science|physics|biology|astronomy|chemistry|mathematics)\b/i, "Science"],
   [/philosoph|stoic|ethics/i, "Philosophy"],
+  // After Philosophy ("Philosophy of religion" stays Philosophy).
+  [
+    /religio|christian|bible|biblical|theolog|spiritual|\bfaith\b|church|devotional|prayer|islam|judaism|jewish|buddhis|hindu|catholic/i,
+    "Religion",
+  ],
   [/politic|government|sociology|social science/i, "Politics & Society"],
   [/graphic novel|comic|manga/i, "Graphic Novels"],
   [/poetry|poems/i, "Poetry"],

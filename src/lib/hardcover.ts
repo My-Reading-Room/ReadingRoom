@@ -55,6 +55,7 @@ const featuredSeries = z
   .object({
     position: z.number().nonnegative().max(9999).nullish(),
     collection: z.boolean().nullish(),
+    details: text(80), // the position as written: "4", "2.5", or a box set's "1-3"
     series: z.object({
       id,
       name: text(200),
@@ -138,9 +139,23 @@ function bindingOf(e: Edition): string {
 
 export type BookSeries = { series_name: string; series_number: number; series_id: number };
 
-/** The series fields for a book, or null for collections and unnumbered entries. */
+/** A series needs this many main books; Hardcover also files single novels as "series". */
+const MIN_SERIES_BOOKS = 2;
+
+/**
+ * The series fields for a book, or null when it isn't really in one: collections, unnumbered
+ * entries, box sets ("1-3"), and one-book "series" named after the novel ("The Martian, #1").
+ * The same rules the Dec 31, 2026 prod backfill used.
+ */
 function seriesOf(featured: z.infer<typeof featuredSeries>): BookSeries | null {
-  if (!featured || featured.collection || featured.position == null || !featured.series.name)
+  if (
+    !featured ||
+    featured.collection ||
+    featured.position == null ||
+    !featured.series.name ||
+    featured.details.includes("-") ||
+    (featured.series.primary_books_count ?? 0) < MIN_SERIES_BOOKS
+  )
     return null;
   return {
     series_name: featured.series.name,
