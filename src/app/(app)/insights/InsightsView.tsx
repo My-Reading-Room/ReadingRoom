@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useCallback, useState } from "react";
+import { useCallback, useMemo, useState } from "react";
 
 import { BookCover } from "@/components/BookCover";
 import { Modal } from "@/components/Modal";
@@ -12,17 +12,19 @@ import { bookChartColors } from "@/lib/book-chart-colors";
 import { STATUS_TEXT } from "@/lib/book-display";
 import {
   combinedPageTotals,
+  datesBetween,
   formatTime,
   modeOf,
   pageTotals,
+  periodAnchor,
   shortDate,
   streaks,
   sumOf,
 } from "@/lib/insights-period";
 import { insightBooks } from "@/lib/library-drilldown";
-import { replayWindowOpen } from "@/lib/reading-replay";
 import { annualGoalPercent, completedBooksInYear, readingPasses } from "@/lib/reading-history";
 import { bookActivitySummary, dailyReadingGoalStats } from "@/lib/reading-metrics";
+import { overviewPeriod } from "@/lib/reading-replay";
 import { numberInWords } from "@/lib/today";
 import type { IsoDate } from "@/lib/types";
 import { Rating } from "@/components/Rating";
@@ -31,6 +33,8 @@ import { ActivityChart, GoalVsActualChart, Heatmap, Kpi } from "./charts";
 import { MODE_TEXT, SPEED_KEYS, type ModeFilter } from "./context";
 import { AnnualGoalForm, DailyGoalForm } from "./GoalForms";
 import { InsightsNav } from "./InsightsNav";
+import { PeriodPager, PeriodRecap } from "./PeriodRecap";
+import { briefModel } from "./replay/model";
 import { BookDaysCard, HabitsSection, LibrarySection, SpeedPanel } from "./sections";
 
 type Drill = { kind: string; value: string; label: string };
@@ -60,7 +64,7 @@ const SECTION_LINKS = [
   {
     href: "/insights/replay",
     label: "Replay",
-    text: "Your year so far, told as a story (December 10 to 31)",
+    text: "Your whole year told as a story, one card at a time",
   },
 ];
 const capital = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
@@ -81,7 +85,12 @@ export function InsightsView({
 }) {
   const thisYear = Number(today.slice(0, 4));
   const filters = useInsightFilters(thisYear);
-  const { period, year, book: bookFilter, mode, metric, update } = filters;
+  const { period, book: bookFilter, mode, metric, update } = filters;
+  // Only the owner steps back through weeks and months; a friend's room shows the current one.
+  const own = section !== "friend";
+  const anchor = periodAnchor(own && period !== "year" ? filters.end : null, today);
+  // A week or month counts its books in the year it belongs to.
+  const year = period === "year" ? filters.year : Number(anchor.slice(0, 4));
   const [showAllBookDays, setShowAllBookDays] = useState(false);
   const [drill, setDrill] = useState<Drill | null>(null);
   const openDrill = useCallback(
@@ -91,11 +100,21 @@ export function InsightsView({
   const ctx = useInsightsContext(
     data,
     today,
-    { period, year, book: bookFilter, mode: mode as ModeFilter, metric },
+    { period, anchor, year, book: bookFilter, mode: mode as ModeFilter, metric },
     openDrill,
   );
 
   const { entries, spec } = ctx;
+  const past = spec.end < today;
+  // The recap sums up everything read, so it steps aside while a filter is on.
+  const withRecap = section === "overview" && bookFilter === "all" && mode === "all";
+  const recap = useMemo(
+    () =>
+      withRecap && period !== "year"
+        ? briefModel(data, today, overviewPeriod(period, spec.end, today))
+        : null,
+    [data, period, spec.end, today, withRecap],
+  );
   const minutes = sumOf(entries, "duration_minutes");
   // Percentage logs add estimated pages to progress (labelled), never to speed.
   const pageProgress = combinedPageTotals(entries);
@@ -131,6 +150,13 @@ export function InsightsView({
     periodStart: spec.start,
     periodEnd: spec.end,
   });
+  // A goal changed part-way through the period has no single number to name.
+  const targets = new Set(
+    datesBetween(spec.start, past ? spec.end : today)
+      .filter((d) => !ctx.trackingStart || d >= ctx.trackingStart)
+      .map(ctx.targetForDate),
+  );
+  const goalName = targets.size === 1 ? `${[...targets][0]} minute goal` : "daily goal";
   const goalPercent = Math.min(100, Math.round((100 * dailyGoal.todayMinutes) / dailyTarget));
   const periodBooks = new Set(entries.map((s) => s.user_book_id)).size;
   const top = data.books
@@ -147,7 +173,6 @@ export function InsightsView({
     ? insightBooks(data.books, { kind: drill.kind, value: drill.value, today })
     : [];
   const pace = pageMinutes ? totals.physical / (pageMinutes / 60) : null;
-  const replayOpen = replayWindowOpen(today);
 
   const title =
     section === "overview" || section === "friend"
@@ -172,7 +197,7 @@ export function InsightsView({
             key={id}
             type="button"
             aria-pressed={period === id}
-            onClick={() => update({ period: id })}
+            onClick={() => update({ period: id, end: "" })}
           >
             {label}
           </button>
@@ -228,8 +253,11 @@ export function InsightsView({
         {spec.label}
         {ctx.trackingStart ? ` · Tracking since ${shortDate(ctx.trackingStart)}` : ""}
       </p>
-      <InsightsNav replayOpen={replayOpen} />
+      <InsightsNav />
       {filtersBlock}
+      {own && period !== "year" && (
+        <PeriodPager data={data} today={today} kind={period} spec={spec} update={update} />
+      )}
     </header>
   );
 
@@ -285,20 +313,32 @@ export function InsightsView({
   // Overview
   const lead = top[0];
   const leadShare = lead && minutes ? Math.round((lead.minutes / minutes) * 100) : 0;
+  // The same count as the recap's sentence, so the two always agree.
+  const daysRead = recap?.activeDays ?? activeDays;
+  const otherPages = [
+    totals.audioEquivalent > 0 && `${totals.audioEquivalent.toLocaleString("en-US")} by audiobook`,
+    pageProgress.estimated > 0 && `${pageProgress.estimated.toLocaleString("en-US")} estimated`,
+  ].filter(Boolean);
+  const pagesNote = otherPages.length ? `including ${otherPages.join(" and ")}.` : "read.";
+  const timeWithBooks = `${formatTime(minutes)} with ${periodBooks} ${periodBooks === 1 ? "book" : "books"}`;
+  const sessionsText = `${numberInWords(entries.length)} ${entries.length === 1 ? "session" : "sessions"}`;
   const overviewBody = (
     <>
       <section className="insights-lead" aria-labelledby="insights-headline">
         <h2 id="insights-headline">
-          {minutes
-            ? `${formatTime(minutes)} with ${periodBooks} ${periodBooks === 1 ? "book" : "books"}`
-            : "Nothing logged yet"}
+          {recap?.headline ??
+            (minutes ? timeWithBooks : past ? `A quiet ${period}` : "Nothing logged yet")}
         </h2>
         <p className="insights-sub">
-          {entries.length
-            ? `${capital(numberInWords(entries.length))} ${entries.length === 1 ? "session" : "sessions"} over ${numberInWords(activeDays)} ${activeDays === 1 ? "day" : "days"}.${
-                lead ? ` ${lead.b.title} took ${leadShare}% of your time.` : ""
-              }`
-            : "Log a session and this period fills in."}
+          {!entries.length
+            ? past
+              ? "No reading was logged."
+              : "Log a session and this period fills in."
+            : recap?.headline
+              ? `${minutes ? `${timeWithBooks}, over` : "Over"} ${sessionsText}.`
+              : `${capital(sessionsText)} over ${numberInWords(activeDays)} ${activeDays === 1 ? "day" : "days"}.${
+                  lead ? ` ${lead.b.title} took ${leadShare}% of your time.` : ""
+                }`}
         </p>
         <div className="insights-chart">
           <div className="insights-chart-head">{metricToggle}</div>
@@ -309,16 +349,34 @@ export function InsightsView({
       <section className="insights-stats" aria-label="Key numbers">
         <div>
           <p className="insights-stat">
+            {daysRead} of {periodGoal.evaluatedDays} days
+          </p>
+          <p>with reading{past ? "" : " so far"}.</p>
+        </div>
+        <div>
+          <p className="insights-stat">
             {periodGoal.daysMet} of {periodGoal.evaluatedDays} days
           </p>
           <p>
-            met your {dailyTarget} minute goal.{" "}
-            {dailyGoal.currentGoalStreak > 0
-              ? `Your streak is ${dailyGoal.currentGoalStreak} ${dailyGoal.currentGoalStreak === 1 ? "day" : "days"}${dailyGoal.metToday ? "." : ", and today still counts."}`
-              : dailyGoal.metToday
-                ? "Today counts."
-                : "Read today to start a new streak."}
+            met your {goalName}.{" "}
+            {past
+              ? ""
+              : dailyGoal.currentGoalStreak > 0
+                ? `Your streak is ${dailyGoal.currentGoalStreak} ${dailyGoal.currentGoalStreak === 1 ? "day" : "days"}${dailyGoal.metToday ? "." : ", and today still counts."}`
+                : dailyGoal.metToday
+                  ? "Today counts."
+                  : "Read today to start a new streak."}
           </p>
+        </div>
+        <div>
+          <p className="insights-stat">{formatTime(minutes)}</p>
+          <p>reading time.</p>
+        </div>
+        <div>
+          <p className="insights-stat">
+            {pages.toLocaleString("en-US")} {pages === 1 ? "page" : "pages"}
+          </p>
+          <p>{pagesNote}</p>
         </div>
         <div>
           <p className="insights-stat">
@@ -334,9 +392,16 @@ export function InsightsView({
           <p className="insights-stat">
             {complete.length} of {goal} books
           </p>
-          <p>finished in {year}.</p>
+          <p>
+            finished in {year}
+            {year === thisYear ? " so far" : ""}.
+          </p>
         </div>
       </section>
+
+      {recap && period !== "year" && (
+        <PeriodRecap recap={recap} kind={period} ownerId={data.ownerId} />
+      )}
 
       {data.editable && (
         <details className="book-fold insights-goals">
@@ -350,7 +415,7 @@ export function InsightsView({
 
       {section !== "friend" && (
         <nav className="insights-more" aria-label="Look closer">
-          {SECTION_LINKS.filter((l) => replayOpen || l.label !== "Replay").map((l) => (
+          {SECTION_LINKS.map((l) => (
             <Link
               key={l.href}
               // Filters travel along, except into Replay (it has its own period).

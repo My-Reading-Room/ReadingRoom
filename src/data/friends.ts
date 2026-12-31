@@ -1,7 +1,8 @@
 import "server-only";
 
 import { acceptedFriendIds, type FriendRow } from "@/lib/friendship";
-import type { GoalHistoryRow, GoalInput, ReadingSession, UserBook } from "@/lib/types";
+import { replayCircle, type ReplayCircle } from "@/lib/replay-circle";
+import type { GoalHistoryRow, GoalInput, IsoDate, ReadingSession, UserBook } from "@/lib/types";
 import { requireUser } from "@/utils/supabase/server";
 
 import { fetchAllRows } from "./fetch-all";
@@ -50,4 +51,28 @@ export async function getFriendsData() {
       .then((r) => (r.data ?? []) as GoalHistoryRow[]),
   ]);
   return { me, friends, friendIds, profiles, books, sessions, goals, goalHistory };
+}
+
+/**
+ * The friend cards of the signed-in reader's annual Replay. Friends' rows stay
+ * on the server; only the finished lines are returned. Null without friends to
+ * show, or on a failure, so the rest of the Replay still opens.
+ */
+export async function getReplayCircle(year: number, today: IsoDate): Promise<ReplayCircle | null> {
+  try {
+    const { me, friends, profiles, books, sessions } = await getFriendsData();
+    if (!friends.length) return null;
+    return replayCircle({
+      me,
+      friends: friends.map((f) => ({ id: f.other_id, name: f.display_name || "Reader" })),
+      profiles,
+      books,
+      sessions,
+      year,
+      today,
+    });
+  } catch (error) {
+    console.error("Friend cards failed to load", error);
+    return null;
+  }
 }

@@ -601,9 +601,7 @@
 .replay-book > span,
 .replay-book > small,
 .replay-genre-row small,
-.replay-source-note,
-.replay-mini-heading,
-.replay-mini-genre-row small {
+.replay-source-note {
   font-size: 13px;
 }
 .genre-chip,
@@ -634,24 +632,16 @@
 .tbr-transition-head,
 .tbr-transition-row,
 .goal-remaining,
-.replay-period-nav,
-.replay-period-nav strong,
 .replay-slide-tag,
 .replay-fact span,
 .replay-muted,
 .replay-small-split span,
 .replay-book-rank,
 .replay-book > strong,
-.replay-mode-list > div,
-.replay-mode-list small,
-.replay-clock-row,
-.replay-clock-row strong,
 .replay-goal-labels,
-.replay-challenge span,
 .replay-genre-row > span,
 .replay-sharing-notice,
 .replay-empty-banner,
-.replay-mini-genre-row strong,
 .replay-ready-actions .btn {
   font-size: 14px;
 }
@@ -723,7 +713,6 @@
 .habit-speed-track > span,
 .goal-reference-svg rect,
 .replay-spark-track i,
-.replay-mode-rail,
 .replay-progress-rail i {
   filter: url(#paint);
 }
@@ -858,9 +847,7 @@
 }
 
 /* Panels inside a story: dotted rules on the paint instead of glass boxes. */
-.replay-small-split > div,
-.replay-challenge,
-.replay-empty-inner {
+.replay-small-split > div {
   padding-left: 0;
   padding-right: 0;
   border: 0;
@@ -868,12 +855,9 @@
   border-radius: 0;
   background: none;
 }
-.replay-mode-rail,
-.replay-clock-track,
 .replay-goal-meter {
   border-radius: 6px;
 }
-.replay-clock-track > *,
 .replay-goal-meter > * {
   filter: url(#paint);
 }

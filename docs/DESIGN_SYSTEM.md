@@ -104,7 +104,7 @@ still orders the shelf. Shelf rules (order, size, colour, symbol, wording) are p
 | --- | --- |
 | `/` | Today, or Welcome when the library is empty |
 | `/today` | Today |
-| `/insights`, `/insights/habits`, `/pace`, `/books`, `/replay` | Insights; filters in the address (`useInsightFilters`). Replay is the current year so far and exists only December 10–31 (`replayWindowOpen`) |
+| `/insights`, `/insights/habits`, `/pace`, `/books`, `/replay` | Insights; filters in the address (`useInsightFilters`). The overview's weeks and months can step back (`&end=` a day in a past one, checked by `periodAnchor`) and carry a short recap for their owner (`PeriodRecap.tsx`, numbers in `src/lib/replay-brief.ts`), announced on Today (`RecapNote.tsx`); it hides while a book or format filter is on. Replay is annual only: a year (`?year=`) is a deck of cards: the current year joins on December 10 and locks after December 31, and finished years from 2026 stay for good (`replayYears`). Its cards are in `insights/replay/cards.tsx`, their numbers in `src/lib/replay-highlights.ts`; the friend cards (`src/lib/replay-circle.ts`) appear only in the owner's own Replay, never when a friend views it |
 | `/books` | Every book: list, filters and bulk shelving |
 | `/books/add` (`?section=import`, `shelves`) | Add a book, import, your shelves |
 | `/books/[id]`, `/books/[id]/edit` | A book; editing it |

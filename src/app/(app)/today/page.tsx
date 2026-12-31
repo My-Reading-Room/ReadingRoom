@@ -6,6 +6,9 @@ import { getInsightsData } from "@/data/insights";
 import { getLatestFriendUpdate } from "@/data/today";
 import { dailyGoalForYear } from "@/lib/insights-period";
 import { completedBooksInYear } from "@/lib/reading-history";
+import { replayPeriod, replayWindowOpen } from "@/lib/reading-replay";
+import { noteIsFresh, recapTomorrow } from "@/lib/replay-brief";
+import { replaySeenKey } from "@/lib/replay-ready";
 import { dailyReadingGoalStats } from "@/lib/reading-metrics";
 import {
   booksYearLines,
@@ -17,13 +20,40 @@ import {
   weekStack,
 } from "@/lib/today";
 import { anchoredGoalHistory, profileTrackingStart } from "@/lib/tracking-start";
-import type { ReadingSession, UserBook } from "@/lib/types";
+import type { IsoDate, ReadingSession, UserBook } from "@/lib/types";
 import { localToday } from "@/utils/local-today";
 
 import { TodayCandle } from "@/components/TodayCandle";
+import type { InsightsData } from "@/data/insights";
+import { briefModel, replayModel } from "../insights/replay/model";
+import { RecapNote, type RecapReady } from "./RecapNote";
 import { WeekStack } from "./WeekStack";
 
 export const metadata: Metadata = { title: "Today" };
+
+/** The recaps worth announcing today: recently finished, with something in them. */
+function recapsReady(data: InsightsData, today: IsoDate): RecapReady[] {
+  const year = Number(today.slice(0, 4));
+  const ready: RecapReady[] = [];
+  if (replayWindowOpen(today) && replayModel(data, today, year).hasAnyData)
+    ready.push({
+      kind: "year",
+      year,
+      end: `${year}-12-31`,
+      key: replaySeenKey(data.ownerId, "year", `${year}-12-31`),
+    });
+  for (const kind of ["week", "month"] as const) {
+    const period = replayPeriod(kind, today);
+    if (noteIsFresh(kind, period.end, today) && briefModel(data, today, period).headline)
+      ready.push({
+        kind,
+        year: period.year,
+        end: period.end,
+        key: replaySeenKey(data.ownerId, kind, period.end),
+      });
+  }
+  return ready;
+}
 
 /**
  * The page the app opens on: the book to pick up, today's goal, this week's
@@ -113,6 +143,8 @@ export default async function TodayPage() {
           </p>
         </div>
       </section>
+
+      <RecapNote ready={recapsReady(data, today)} tomorrow={recapTomorrow(today, week.minutes)} />
 
       <section className="today-lower">
         <WeekStack {...week} titles={titles} target={goal.targetMinutes} />

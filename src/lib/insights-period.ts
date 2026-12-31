@@ -55,6 +55,16 @@ export function periodSpec(period: InsightPeriod, today: IsoDate, year: number):
   };
 }
 
+/**
+ * The day that picks which week or month is shown: a past day from the address,
+ * or today. Anything that isn't a real past date means today.
+ */
+export function periodAnchor(asked: string | null, today: IsoDate): IsoDate {
+  if (!asked || !/^\d{4}-\d{2}-\d{2}$/.test(asked) || asked >= today) return today;
+  const date = utc(asked);
+  return !Number.isNaN(date.getTime()) && date.toISOString().startsWith(asked) ? asked : today;
+}
+
 export function periodGroups(period: InsightPeriod, spec: PeriodSpec): PeriodGroup[] {
   if (period === "year") {
     return Array.from({ length: 12 }, (_, i) => {

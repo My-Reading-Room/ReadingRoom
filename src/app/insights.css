@@ -92,7 +92,8 @@
 }
 .insights-stats {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  /* Six numbers: three across on a laptop, two on a phone. */
+  grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 22px 40px;
   margin: 34px 0 10px;
   padding-top: 22px;
@@ -106,6 +107,15 @@
   margin-bottom: 4px;
   font: 32px/1 var(--font-hand);
   color: var(--color-link);
+}
+@media (max-width: 760px) {
+  .insights-stats {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 20px 18px;
+  }
+  .insights-stats .insights-stat {
+    font-size: 28px;
+  }
 }
 /* Room for the focus ring under the books-remaining line. */
 .goal > .book-fold {
@@ -167,4 +177,369 @@
 }
 .insight-drill-row .bar-track {
   flex: 1;
+}
+
+/* Replay cards: pies, superlatives, covers and the summary, all on painted panels. */
+.replay-years {
+  margin-top: 6px;
+}
+.replay-content h3 {
+  margin: 0 0 12px;
+  font: 26px/1.1 var(--font-hand);
+  color: var(--color-cream);
+}
+.replay-bookends {
+  grid-template-columns: repeat(2, minmax(0, 220px));
+  gap: 24px 40px;
+}
+.replay-bookends .replay-book .cover {
+  max-width: 150px;
+}
+.replay-shelves {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 28px 48px;
+}
+.replay-pie-layout {
+  display: grid;
+  grid-template-columns: minmax(160px, 270px) minmax(0, 1fr);
+  align-items: center;
+  gap: 24px clamp(24px, 5vw, 60px);
+}
+.replay-pie {
+  display: block;
+  width: 100%;
+  filter: url(#cut);
+}
+/* A gap of panel colour keeps neighbouring slices apart. */
+.replay-pie path {
+  stroke: var(--replay-paint);
+  stroke-width: 1.4;
+}
+.replay-pie-legend {
+  display: grid;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.replay-pie-legend li {
+  display: grid;
+  grid-template-columns: 14px minmax(0, 1fr) auto;
+  align-items: baseline;
+  gap: 2px 10px;
+  padding: 9px 0;
+  border-bottom: 1.5px dotted #fff6e466;
+}
+.replay-pie-legend i {
+  width: 14px;
+  height: 14px;
+  border-radius: 52% 48% 55% 45% / 48% 54% 46% 52%;
+}
+.replay-pie-legend strong,
+.replay-pie-legend span {
+  font-size: 18px;
+}
+.replay-pie-legend span {
+  font-weight: 700;
+}
+.replay-pie-legend small {
+  grid-column: 2 / -1;
+  font-size: 16px;
+}
+.replay-lines,
+.replay-summary {
+  display: grid;
+  margin: 0;
+}
+.replay-lines > div {
+  display: grid;
+  grid-template-columns: minmax(0, 220px) minmax(0, 1fr);
+  align-items: baseline;
+  gap: 2px 24px;
+  padding: 11px 0;
+  border-bottom: 1.5px dotted #fff6e466;
+}
+.replay-lines dt,
+.replay-summary dt {
+  font-size: 16px;
+}
+.replay-lines dd,
+.replay-summary dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+.replay-lines dd strong {
+  display: block;
+  font: 32px/1.05 var(--font-hand);
+}
+.replay-lines dd > span {
+  font-size: 17px;
+}
+.replay-line-covers {
+  display: flex;
+  gap: 8px;
+  margin: 2px 0 8px;
+}
+.replay-line-covers .cover {
+  flex: none;
+  width: 64px;
+  padding: 5px;
+}
+.replay-line-covers .cover-title {
+  font-size: 12px;
+}
+.replay-genre-list + .replay-lines {
+  margin-top: 18px;
+}
+.replay-wall {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(76px, 1fr));
+  gap: 12px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.replay-wall .cover {
+  width: 100%;
+  padding: 6px;
+}
+.replay-wall .cover-title {
+  font-size: 13px;
+}
+.replay-circle-names {
+  margin: 0 0 12px;
+  font-size: 18px;
+}
+.replay-match-books {
+  margin-bottom: 22px;
+}
+/* Labels sit above the cover here, so they never hide it. */
+.replay-match-books .replay-book-rank {
+  position: static;
+  margin-bottom: 6px;
+  padding: 0;
+  background: none;
+  color: var(--color-cream);
+  font-size: 15px;
+  white-space: nowrap;
+}
+.replay-versus {
+  width: 100%;
+  border-collapse: collapse;
+  text-align: left;
+}
+.replay-versus th,
+.replay-versus td {
+  padding: 9px 12px 9px 0;
+  border-bottom: 1.5px dotted #fff6e466;
+  font-size: 17px;
+  overflow-wrap: anywhere;
+}
+.replay-versus th {
+  font-weight: 400;
+}
+.replay-versus thead th {
+  font: 26px/1.1 var(--font-hand);
+}
+.replay-versus td {
+  font-weight: 700;
+}
+/* The copied message: clear of the links above and the dates below. */
+.replay-copied {
+  margin: 4px 0 18px;
+}
+/*
+ * Cards differ in height, so the buttons sit above them and pin to the top of
+ * the screen. The deck is at least a screen tall, so a short card after a long
+ * one never pulls the page, and the buttons, up.
+ */
+.replay-deck {
+  min-height: 100vh;
+  min-height: 100svh;
+}
+.replay-deck .replay-slide-nav {
+  position: sticky;
+  top: 0;
+  z-index: 3;
+  margin: 12px 0 0;
+  padding: 8px 0;
+  background: var(--color-background) url("/textures/paper-grain.webp") repeat;
+}
+.replay-deck .replay-progress {
+  margin-top: 6px;
+}
+.replay-circle thead th {
+  font-size: 22px;
+}
+.replay-circle-name {
+  display: block;
+  font: 24px/1.15 var(--font-hand);
+}
+.replay-circle small {
+  font-size: 15px;
+}
+/* Numbers never break across lines; long names and genres wrap instead. */
+.replay-circle thead th,
+.replay-circle td {
+  white-space: nowrap;
+}
+/* Phones: smaller numbers leave room for whole words in the name column. */
+@media (max-width: 600px) {
+  .replay-circle th,
+  .replay-circle td {
+    padding-right: 8px;
+    font-size: 15px;
+  }
+  .replay-circle tr > :last-child {
+    padding-right: 0;
+  }
+  .replay-circle thead th {
+    font-size: 19px;
+  }
+  .replay-circle-name {
+    font-size: 21px;
+  }
+}
+.replay-story .replay-content .btn.replay-wall-more {
+  margin-top: 16px;
+  color: var(--color-cream);
+}
+.replay-summary {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0 48px;
+}
+.replay-summary > div {
+  padding: 10px 0;
+  border-bottom: 1.5px dotted #fff6e466;
+}
+.replay-summary dd {
+  font: 32px/1.1 var(--font-hand);
+}
+
+@media (max-width: 760px) {
+  /* The dots take their own row, so the buttons keep to one line. */
+  .replay-slide-nav {
+    flex-wrap: wrap;
+  }
+  .replay-slide-nav > .btn {
+    white-space: nowrap;
+  }
+  .replay-dots {
+    order: 3;
+    flex-basis: 100%;
+  }
+  .replay-shelves,
+  .replay-pie-layout {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .replay-pie {
+    max-width: 200px;
+    margin: 0 auto;
+  }
+  .replay-lines > div {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .replay-summary {
+    gap: 0 20px;
+  }
+  .replay-summary dd {
+    font-size: 27px;
+  }
+  .replay-wall {
+    grid-template-columns: repeat(auto-fill, minmax(62px, 1fr));
+    gap: 9px;
+  }
+}
+
+/* The short weekly and monthly recaps: plain paper, one page, no slides. */
+/* The weekly and monthly recap parts of the overview: two columns when there's room. */
+.recap {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 30px 56px;
+  margin: 30px 0 22px;
+}
+.recap-finished {
+  grid-column: 1 / -1;
+}
+@media (max-width: 760px) {
+  .recap {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+.recap-pager {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0 16px;
+}
+.recap-pager .btn-link:disabled {
+  visibility: hidden;
+}
+.recap h2 {
+  margin: 0 0 12px;
+  font: 26px/1.1 var(--font-hand);
+  color: var(--color-line);
+}
+.recap-covers,
+.recap-books {
+  display: flex;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.recap-covers {
+  flex-wrap: wrap;
+  gap: 12px;
+}
+.recap-covers a {
+  display: block;
+  text-decoration: none;
+}
+.recap-books {
+  flex-direction: column;
+  gap: 14px;
+}
+.recap-books li {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+}
+.recap-books .cover {
+  width: 58px;
+  padding: 5px;
+}
+.recap-books .cover-title {
+  font-size: 12px;
+}
+.recap-books strong,
+.recap-books span {
+  display: block;
+  overflow-wrap: anywhere;
+}
+.recap-books li > div:last-child > strong {
+  font-size: 19px;
+}
+.recap-books li > div:last-child > span {
+  color: var(--color-muted);
+}
+.recap-lines {
+  margin: 0;
+  border-top: 2px solid var(--color-line);
+}
+.recap-lines > div {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 0 20px;
+  padding: 11px 0;
+  border-bottom: 1.5px dotted var(--color-line-soft);
+}
+.recap-lines dt {
+  color: var(--color-muted);
+}
+.recap-lines dd {
+  margin: 0;
+  font-weight: 600;
 }

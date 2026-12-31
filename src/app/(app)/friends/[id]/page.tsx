@@ -6,7 +6,7 @@ import { z } from "zod";
 import { Avatar } from "@/components/Avatar";
 import { getInsightsData } from "@/data/insights";
 import { getShelfData } from "@/data/shelf";
-import { replayWindowOpen } from "@/lib/reading-replay";
+import { replayYears } from "@/lib/reading-replay";
 import { localToday } from "@/utils/local-today";
 import { requireUser } from "@/utils/supabase/server";
 
@@ -44,9 +44,11 @@ export default async function FriendProfilePage({
   const name = profile.display_name || "Reader";
   const today = await localToday();
 
-  const requested = (await searchParams).tab;
-  // Replay is year-only and open December 10–31, for friends' rooms too.
-  const replayOpen = replayWindowOpen(today);
+  const { tab: requested, year: requestedYear } = await searchParams;
+  // The same Replay years as on /insights/replay.
+  const years = replayYears(today);
+  const replayOpen = years.length > 0;
+  const replayYear = years.includes(Number(requestedYear)) ? Number(requestedYear) : years[0];
   // Old ?tab=library and ?tab=shelf links open the merged Books tab.
   const tab =
     requested === "library" || requested === "shelf"
@@ -98,7 +100,15 @@ export default async function FriendProfilePage({
     <>
       {nav}
       {tab === "replay" ? (
-        <ReplayView data={data} today={today} readerName={name} />
+        <ReplayView
+          key={replayYear}
+          data={data}
+          today={today}
+          year={replayYear}
+          years={years}
+          yearHref={`/friends/${ownerId}?tab=replay&year=`}
+          readerName={name}
+        />
       ) : (
         <InsightsView data={data} today={today} section="friend" />
       )}

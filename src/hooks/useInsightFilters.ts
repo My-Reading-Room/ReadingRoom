@@ -12,7 +12,7 @@ const PERIODS: InsightPeriod[] = ["week", "month", "year"];
 const MODES: InsightModeFilter[] = ["all", "reading", "audiobook", "read_listen"];
 
 /**
- * Insights filters kept in the address (?period=&year=&book=&mode=&metric=),
+ * Insights filters kept in the address (?period=&end=&year=&book=&mode=&metric=),
  * so they stay set when the reader moves between sections or reloads. Values
  * are checked against known options; anything else falls back to the default.
  */
@@ -30,6 +30,8 @@ export function useInsightFilters(thisYear: number) {
     Number.isInteger(rawYear) && rawYear >= thisYear - 30 && rawYear <= thisYear
       ? rawYear
       : thisYear;
+  /** Last day of a past week or month; checked by periodAnchor(). */
+  const end = params.get("end");
   const book = params.get("book") || "all";
   const rawMode = params.get("mode");
   const mode = MODES.includes(rawMode as InsightModeFilter)
@@ -39,10 +41,15 @@ export function useInsightFilters(thisYear: number) {
 
   /** Change some filters; defaults are dropped from the address to keep it short. */
   const update = useCallback(
-    (changes: Partial<Record<"period" | "year" | "book" | "mode" | "metric", string | number>>) => {
+    (
+      changes: Partial<
+        Record<"period" | "end" | "year" | "book" | "mode" | "metric", string | number>
+      >,
+    ) => {
       const next = new URLSearchParams(params);
       const defaults: Record<string, string> = {
         period: "week",
+        end: "",
         year: String(thisYear),
         book: "all",
         mode: "all",
@@ -59,5 +66,5 @@ export function useInsightFilters(thisYear: number) {
     [params, pathname, router, thisYear],
   );
 
-  return { period, year, book, mode, metric, update, query: params.toString() };
+  return { period, end, year, book, mode, metric, update, query: params.toString() };
 }

@@ -106,6 +106,9 @@ export function replayPeriod(kind: ReplayKind = "week", today?: IsoDate, offset 
   };
 }
 
+/** The first year Replay covers; earlier years were never recapped in the app. */
+export const FIRST_REPLAY_YEAR = 2026;
+
 /** Replay opens for the current year from December 10 to December 31 (the reader's local date). */
 export function replayWindowOpen(today: IsoDate): boolean {
   return /^\d{4}-12-(1\d|2\d|3[01])$/.test(today);
@@ -135,6 +138,37 @@ export function yearSoFarPeriod(today: IsoDate): ReplayPeriod {
     // 29 February has no twin in a common year; the 28th stands in.
     previousVisibleEnd: isTrackingDate(lastYearSameDay) ? lastYearSameDay : `${year - 1}-02-28`,
   };
+}
+
+/**
+ * The week or month ending on a date, for the Insights overview. A finished one
+ * is sealed like any replayPeriod(); the running one counts up to today.
+ */
+export function overviewPeriod(kind: "week" | "month", end: IsoDate, today: IsoDate): ReplayPeriod {
+  const period = replayPeriod(kind, moveDays(end, 1));
+  return today > period.end
+    ? period
+    : { ...period, visibleEnd: today, elapsed: dayCount(period.start, today), full: false };
+}
+
+/**
+ * Years with a Replay to read, newest first. The current year joins on December
+ * 10; a finished year stays for good.
+ */
+export function replayYears(today: IsoDate): number[] {
+  const current = Number(today.slice(0, 4));
+  const newest = replayWindowOpen(today) ? current : current - 1;
+  const years: number[] = [];
+  for (let year = newest; year >= FIRST_REPLAY_YEAR; year--) years.push(year);
+  return years;
+}
+
+/** A year's Replay period: up to today while the year runs, locked to December 31 once it ends. */
+export function replayYearPeriod(year: number, today: IsoDate): ReplayPeriod {
+  const current = Number(today.slice(0, 4));
+  return year === current
+    ? yearSoFarPeriod(today)
+    : replayPeriod("year", today, year - current + 1);
 }
 
 /** Resolve a celebration link to the exact completed period it names. */
@@ -316,11 +350,15 @@ function makeSummary(
       });
     }
   }
-  const clockBands = TIME_OF_DAY.map((b) => ({
-    id: b.id,
-    label: b.label,
-    minutes: clock.buckets.find((x) => x.id === b.id)!.minutes,
-  }));
+  const clockBands = TIME_OF_DAY.map((b) => {
+    const bucket = clock.buckets.find((x) => x.id === b.id)!;
+    return {
+      id: b.id,
+      label: b.label,
+      minutes: bucket.minutes,
+      pagesPerHour: bucket.pagesPerHour,
+    };
+  });
   const topClock = [...clockBands].sort((a, b) => b.minutes - a.minutes)[0];
   return {
     minutes,
@@ -413,7 +451,7 @@ export function buildReadingReplay({
       today: today as IsoDate,
       periodStart: p.start,
       periodEnd: p.end,
-      groupBy: kind === "year" ? "month" : "day",
+      groupBy: p.kind === "year" ? "month" : "day",
       activeFrom: start,
     });
     goal = {
@@ -425,7 +463,7 @@ export function buildReadingReplay({
   // Annual target is independently stored. If the year has no saved target,
   // don't claim achievement of a made-up 12-book annual challenge.
   const challenge =
-    kind === "year" && Number.isInteger(Number(yearGoal)) && Number(yearGoal) > 0
+    p.kind === "year" && Number.isInteger(Number(yearGoal)) && Number(yearGoal) > 0
       ? { target: Number(yearGoal), done: current.finished.length }
       : null;
   const delta =

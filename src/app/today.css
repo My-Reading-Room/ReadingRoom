@@ -370,3 +370,26 @@
     font-size: 13px;
   }
 }
+
+/* A finished week, month or year waiting to be read. */
+.recap-note {
+  margin: 0;
+}
+aside.recap-note {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px 28px;
+  padding: 10px 0;
+  border-top: 2px solid var(--color-accent);
+  border-bottom: 2px solid var(--color-accent);
+}
+.recap-note .hand-note {
+  margin: 0;
+}
+.recap-note-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 24px;
+}

@@ -2369,36 +2369,6 @@ dialog.modal::backdrop {
   min-width: 0;
   max-width: 100%;
 }
-.replay-toolbar {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  gap: 14px;
-  flex-wrap: wrap;
-  margin: 4px 0 18px;
-}
-.replay-kind {
-  max-width: 100%;
-}
-.replay-kind .seg-btn {
-  min-width: 85px;
-}
-.replay-period-nav {
-  display: flex;
-  align-items: center;
-  gap: 9px;
-  color: var(--color-primary-dark);
-  font-size: 12px;
-}
-.replay-period-nav strong {
-  text-align: center;
-  min-width: 127px;
-  font-size: 12px;
-}
-.replay-period-nav .btn {
-  font-size: 23px;
-  line-height: 1.1;
-}
 .replay-progress {
   margin: 15px 0 11px;
 }
@@ -2662,10 +2632,6 @@ dialog.modal::backdrop {
   justify-content: flex-end;
   gap: 6px;
 }
-.replay-spark-month .replay-spark-col {
-  flex: 0 0 22px;
-  min-width: 22px;
-}
 .replay-spark-value {
   min-height: 15px;
   color: var(--color-cream);
@@ -2771,82 +2737,6 @@ dialog.modal::backdrop {
   color: var(--color-cream);
   font-weight: 800;
 }
-.replay-mode-rail {
-  display: flex;
-  border-radius: 99px;
-  height: 29px;
-  background: #ffffff17;
-  overflow: hidden;
-  margin: 18px 0 23px;
-}
-.replay-mode-rail i {
-  display: block;
-  height: 100%;
-  min-width: 0;
-}
-.replay-mode-reading {
-  background: var(--color-accent) !important;
-}
-.replay-mode-audiobook {
-  background: var(--color-teal-light) !important;
-}
-.replay-mode-read_listen {
-  background: var(--color-danger-light) !important;
-}
-.replay-mode-list {
-  display: grid;
-  gap: 11px;
-}
-.replay-mode-list > div {
-  display: grid;
-  grid-template-columns: 11px minmax(0, 1fr) auto auto;
-  gap: 9px;
-  align-items: center;
-  padding: 7px 0;
-  border-bottom: 1px solid #ffffff2a;
-  font-size: 12px;
-}
-.replay-mode-list small {
-  font-size: 11px;
-  color: var(--color-cream);
-  min-width: 60px;
-  text-align: right;
-}
-.replay-mode-dot {
-  width: 10px;
-  height: 10px;
-  display: block;
-  border-radius: 3px;
-}
-.replay-clock-graph {
-  display: grid;
-  gap: 12px;
-  margin: 10px 0;
-}
-.replay-clock-row {
-  display: grid;
-  grid-template-columns: 79px minmax(0, 1fr) 65px;
-  align-items: center;
-  gap: 13px;
-  font-size: 12px;
-}
-.replay-clock-track {
-  height: 12px;
-  border-radius: 99px;
-  background: #ffffff24;
-  overflow: hidden;
-}
-.replay-clock-track i {
-  display: block;
-  height: 100%;
-  border-radius: 99px;
-  background: var(--color-accent-light);
-}
-.replay-clock-row strong {
-  text-align: right;
-  color: var(--color-cream);
-  font-size: 11px;
-}
 .replay-goal-number {
   font:
     500 clamp(80px, 10vw, 114px)/1 "Newsreader",
@@ -2878,28 +2768,6 @@ dialog.modal::backdrop {
   color: var(--color-cream);
   font-size: 11px;
   font-weight: 700;
-}
-.replay-challenge {
-  border: 1px solid #ffffff45;
-  background: #ffffff17;
-  border-radius: 14px;
-  padding: 12px 16px;
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  gap: 12px;
-  margin-top: 20px;
-}
-.replay-challenge strong {
-  font:
-    500 27px Georgia,
-    serif;
-  color: var(--color-cream);
-}
-.replay-challenge span {
-  font-size: 11px;
-  color: var(--color-cream);
-  text-align: right;
 }
 .replay-genre-list {
   display: grid;
@@ -2938,32 +2806,6 @@ dialog.modal::backdrop {
   height: 4px;
   background: var(--color-accent);
   border-radius: 8px;
-}
-.replay-final-mark {
-  font-size: 65px;
-  color: var(--color-cream);
-  text-shadow: 0 0 25px #f6ecc354;
-  margin-bottom: 7px;
-}
-.replay-ending {
-  font:
-    500 clamp(22px, 3vw, 34px)/1.3 "Newsreader",
-    Georgia,
-    serif;
-  max-width: 630px;
-  margin: 4px 0 22px;
-}
-.replay-empty-inner {
-  border: 1px solid #ffffff45;
-  border-radius: 14px;
-  padding: 24px;
-  background: #ffffff17;
-  color: var(--color-cream);
-  font-size: 13px;
-  line-height: 1.55;
-}
-.replay-empty-inner p {
-  margin-bottom: 0;
 }
 .replay-watermark {
   margin-top: auto;
@@ -3027,55 +2869,7 @@ dialog.modal::backdrop {
   font-size: 11px;
   margin: 13px 0;
 }
-.replay-mini-genres {
-  margin: 21px 0 12px;
-  display: grid;
-  gap: 9px;
-}
-.replay-mini-heading {
-  font-size: 9px;
-  font-weight: 850;
-  letter-spacing: 1.4px;
-  color: rgba(255, 248, 224, 0.72);
-}
-.replay-mini-genre-row {
-  display: grid;
-  grid-template-columns: minmax(65px, 1fr) minmax(35px, 1.5fr) auto;
-  gap: 9px;
-  align-items: center;
-}
-.replay-mini-genre-row strong {
-  font-size: 11px;
-  overflow-wrap: anywhere;
-}
-.replay-mini-genre-row small {
-  white-space: nowrap;
-  font-size: 10px;
-  color: rgba(255, 249, 224, 0.72);
-}
-.replay-mini-genre-track {
-  height: 5px;
-  background: rgba(255, 255, 255, 0.17);
-  overflow: hidden;
-  border-radius: 8px;
-}
-.replay-mini-genre-track i {
-  display: block;
-  height: 100%;
-  background: var(--color-accent);
-  border-radius: 8px;
-}
 @media (max-width: 650px) {
-  .replay-toolbar {
-    align-items: stretch;
-  }
-  .replay-period-nav {
-    justify-content: space-between;
-    width: 100%;
-  }
-  .replay-period-nav strong {
-    flex: 1;
-  }
   .replay-story,
   .replay-story-body {
     min-height: 570px;
@@ -3137,27 +2931,6 @@ dialog.modal::backdrop {
   .replay-hero-number {
     font-size: 76px;
   }
-  .replay-mode-list > div {
-    grid-template-columns: 10px minmax(0, 1fr) 33px 43px;
-    gap: 5px;
-    font-size: 11px;
-  }
-  .replay-mode-list small {
-    min-width: 0;
-    font-size: 9px;
-  }
-  .replay-clock-row {
-    grid-template-columns: 65px minmax(0, 1fr) 48px;
-    gap: 7px;
-    font-size: 10px;
-  }
-  .replay-clock-row strong {
-    font-size: 10px;
-  }
-  .replay-spark-month .replay-spark-col {
-    flex-basis: 20px;
-    min-width: 20px;
-  }
   .replay-slide-nav > .btn {
     font-size: 10px;
     padding: 7px;
@@ -3169,15 +2942,6 @@ dialog.modal::backdrop {
 @media (prefers-reduced-motion: reduce) {
   .replay-progress-rail i {
     transition: none;
-  }
-}
-@media (max-width: 410px) {
-  .replay-mini-genre-row {
-    grid-template-columns: minmax(60px, 1fr) minmax(30px, 1fr) auto;
-    gap: 5px;
-  }
-  .replay-mini-genre-row small {
-    font-size: 9px;
   }
 }
 

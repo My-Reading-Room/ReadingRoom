@@ -1,21 +1,16 @@
 "use client";
 
 import Link from "next/link";
-import { useMemo, useSyncExternalStore } from "react";
+import { useMemo } from "react";
 
 import type { InsightsData } from "@/data/insights";
+import { markReplaysSeen, useUnseenReplays } from "@/hooks/useReplaySeen";
 import { replayWindowOpen } from "@/lib/reading-replay";
 import { replaySeenKey } from "@/lib/replay-ready";
 import type { IsoDate } from "@/lib/types";
 import { Icon } from "@/components/Icon";
 
-import { replayModel } from "./replay/ReplayView";
-
-// "Seen" lives in device storage; re-read it whenever storage changes.
-const onStorage = (change: () => void) => {
-  window.addEventListener("storage", change);
-  return () => window.removeEventListener("storage", change);
-};
+import { replayModel } from "./replay/model";
 
 /**
  * "Your Replay is here" on Insights from December 10 to 31, once per year per
@@ -33,28 +28,13 @@ export function ReplayReadyBanner({
   const year = today.slice(0, 4);
   const key = replaySeenKey(ownerId, "year", `${year}-12-31`);
   const open = replayWindowOpen(today);
-  const hasData = useMemo(() => open && replayModel(data, today).hasAnyData, [open, data, today]);
-  // Read "seen" from device storage after hydration (the server never knows it).
-  const seen = useSyncExternalStore(
-    onStorage,
-    () => {
-      try {
-        return localStorage.getItem(key) === "seen";
-      } catch {
-        return true; // no storage: don't nag
-      }
-    },
-    () => true,
+  const hasData = useMemo(
+    () => open && replayModel(data, today, Number(year)).hasAnyData,
+    [open, data, today, year],
   );
-  if (!open || !hasData || seen) return null;
-  const markSeen = () => {
-    try {
-      localStorage.setItem(key, "seen");
-    } catch {
-      // private mode
-    }
-    window.dispatchEvent(new StorageEvent("storage"));
-  };
+  const unseen = useUnseenReplays([key]).length > 0;
+  if (!open || !hasData || !unseen) return null;
+  const markSeen = () => markReplaysSeen([key]);
   return (
     <aside className="replay-ready-banner" aria-label="Your Reading Replay" role="status">
       <div className="replay-ready-content">

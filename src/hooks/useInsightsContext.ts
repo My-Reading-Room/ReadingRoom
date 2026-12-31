@@ -21,6 +21,8 @@ import type { IsoDate } from "@/lib/types";
 
 type Filters = {
   period: InsightPeriod;
+  /** A day in the week or month to show (see periodAnchor). */
+  anchor: IsoDate;
   year: number;
   book: string;
   mode: ModeFilter;
@@ -35,7 +37,7 @@ type Filters = {
 export function useInsightsContext(
   data: InsightsData,
   today: IsoDate,
-  { period, year, book, mode, metric }: Filters,
+  { period, anchor, year, book, mode, metric }: Filters,
   openDrill: InsightsContext["openDrill"],
 ): InsightsContext {
   return useMemo<InsightsContext>(() => {
@@ -46,7 +48,7 @@ export function useInsightsContext(
       data.profile?.tracking_start_goal_minutes,
     );
     const goalForYear = (y: number) => dailyGoalForYear(data.goals, y);
-    const spec = periodSpec(period, today, year);
+    const spec = periodSpec(period, anchor, year);
     const filtered = data.sessions.filter(
       (s) => (mode === "all" || modeOf(s) === mode) && (book === "all" || s.user_book_id === book),
     );
@@ -75,5 +77,5 @@ export function useInsightsContext(
       openDrill,
       editable: data.editable,
     };
-  }, [data, today, period, year, book, mode, metric, openDrill]);
+  }, [data, today, period, anchor, year, book, mode, metric, openDrill]);
 }

@@ -11,13 +11,13 @@ export const INSIGHT_SECTIONS = [
   { href: "/insights/replay", label: "Replay" },
 ] as const;
 
-const FILTER_KEYS = ["period", "year", "book", "mode", "metric"];
+const FILTER_KEYS = ["period", "end", "year", "book", "mode", "metric"];
 
 /**
- * The Insights sections; Replay only while it is open (December 10–31). The
- * period, book and format filters travel with the links.
+ * The Insights sections. The period, book and format filters travel with the
+ * links, except into Replay, which has its own years.
  */
-export function InsightsNav({ replayOpen }: { replayOpen: boolean }) {
+export function InsightsNav() {
   const pathname = usePathname();
   const params = useSearchParams();
   const kept = new URLSearchParams();
@@ -28,18 +28,15 @@ export function InsightsNav({ replayOpen }: { replayOpen: boolean }) {
   const query = kept.toString();
   return (
     <nav className="insights-nav" aria-label="Insights sections">
-      {INSIGHT_SECTIONS.filter(({ href }) => replayOpen || href !== "/insights/replay").map(
-        ({ href, label }) => {
-          const current = pathname === href;
-          // Replay has no filters, so it starts clean.
-          const target = query && href !== "/insights/replay" ? `${href}?${query}` : href;
-          return (
-            <Link key={href} href={target} aria-current={current ? "page" : undefined}>
-              {label}
-            </Link>
-          );
-        },
-      )}
+      {INSIGHT_SECTIONS.map(({ href, label }) => {
+        const current = pathname === href;
+        const target = query && href !== "/insights/replay" ? `${href}?${query}` : href;
+        return (
+          <Link key={href} href={target} aria-current={current ? "page" : undefined}>
+            {label}
+          </Link>
+        );
+      })}
     </nav>
   );
 }
