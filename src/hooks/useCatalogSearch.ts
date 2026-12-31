@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useState } from "react";
+import { useCallback, useRef, useState } from "react";
 
 import type { CatalogBook } from "@/lib/catalog";
 
@@ -17,6 +17,8 @@ export function useCatalogSearch() {
   const [editions, setEditions] = useState<CatalogBook[]>([]);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  // Only the newest search may show results, so a slow earlier one can't overwrite it.
+  const latestSearch = useRef(0);
 
   const run = useCallback(async <T>(task: () => Promise<T>) => {
     setBusy(true);
@@ -31,19 +33,26 @@ export function useCatalogSearch() {
     }
   }, []);
 
-  const search = useCallback(
-    (query: string) =>
-      run(async () => {
-        const { results } = await getJSON<{ results: CatalogBook[] }>(
-          `/api/books/search?q=${encodeURIComponent(query)}`,
-        );
-        setResults(results);
-        if (!results.length)
-          setError("No matching books found. Try another search or add it manually.");
-        return results;
-      }),
-    [run],
-  );
+  const search = useCallback(async (query: string) => {
+    const id = ++latestSearch.current;
+    setBusy(true);
+    setError(null);
+    try {
+      const { results } = await getJSON<{ results: CatalogBook[] }>(
+        `/api/books/search?q=${encodeURIComponent(query)}`,
+      );
+      if (id !== latestSearch.current) return null;
+      setResults(results);
+      if (!results.length)
+        setError("No matching books found. Try another search or add it manually.");
+      return results;
+    } catch (e) {
+      if (id === latestSearch.current) setError((e as Error).message);
+      return null;
+    } finally {
+      if (id === latestSearch.current) setBusy(false);
+    }
+  }, []);
 
   const loadEditions = useCallback(
     (work: CatalogBook) =>

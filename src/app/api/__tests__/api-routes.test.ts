@@ -3,7 +3,7 @@ import { NextRequest } from "next/server";
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 
 import { resetRateLimits } from "@/utils/api/rate-limit";
-import { resetCatalogServer } from "@/utils/catalog-server";
+import { fetchChosenBook, resetCatalogServer } from "@/utils/catalog-server";
 
 import { GET as editions } from "../books/editions/route";
 import { GET as isbnLookup } from "../books/isbn/[isbn]/route";
@@ -181,4 +181,178 @@ test("/api/series-lookup keeps the provider key on the server and sanitizes resu
   stubFetch(() => ({ results: [{ ...provider, url: "javascript:alert(1)" }] }));
   res = await seriesLookup(req("/api/series-lookup?mode=series&series=Dune"));
   expect((await res.json()).result).toBeNull();
+});
+
+describe("Hardcover (HARDCOVER_SECRET set)", () => {
+  const edition = {
+    id: 33634996,
+    title: "Why We Can't Have Nice Things: How Legal Reformers Accidentally Broke America",
+    isbn_10: "1324106298",
+    isbn_13: "9781324106296",
+    pages: 256,
+    edition_format: "Hardcover",
+    release_date: "2026-12-01",
+    release_year: null,
+    reading_format: { format: "Read" },
+    publisher: { name: "W. W. Norton & Company" },
+    book: {
+      id: 3233052,
+      title: "Why We Can't Have Nice Things",
+      release_year: 2026,
+      description: "<p>How reform broke government.</p>",
+      cached_contributors: [{ author: { name: "Nicholas Bagley" }, contribution: "Author" }],
+      cached_tags: { Genre: [{ tag: "Politics" }, { tag: "Nonfiction" }] },
+    },
+  };
+  const hit = (document: unknown) => ({ document });
+  const searchReply = (hits: unknown[]) => ({ data: { search: { results: { hits } } } });
+
+  /** Stub Hardcover (by its POST body) and Open Library (by URL). */
+  const stubBoth = (
+    hardcover: (body: { query: string; variables: Record<string, unknown> }) => unknown,
+    status = 200,
+  ) => {
+    vi.stubGlobal("fetch", async (url: string, init?: RequestInit) => {
+      fetchCalls.push({ url: String(url), init });
+      if (String(url).startsWith("https://api.hardcover.app/")) {
+        return {
+          ok: status === 200,
+          status,
+          headers: new Headers(status === 429 ? { "Retry-After": "30" } : {}),
+          json: async () => hardcover(JSON.parse(String(init?.body))),
+        };
+      }
+      return {
+        ok: true,
+        status: 200,
+        json: async () => ({
+          docs: [{ key: "/works/OL1W", title: "Open Library result", author_name: ["A"] }],
+        }),
+      };
+    });
+  };
+  const hardcoverCalls = () => fetchCalls.filter((c) => c.url.includes("hardcover.app"));
+
+  beforeEach(() => vi.stubEnv("HARDCOVER_SECRET", "hc-private-token"));
+
+  test("searches Hardcover first, server-side, and never returns the token", async () => {
+    stubBoth(() =>
+      searchReply([
+        hit({
+          id: "3233052",
+          title: edition.title,
+          author_names: ["Nicholas Bagley"],
+          release_year: 2026,
+          pages: 256,
+          isbns: ["1324106298", "9781324106296"],
+        }),
+        hit({ id: "not-a-number", title: "Dropped" }),
+      ]),
+    );
+    const res = await search(req("/api/books/search?q=why%20we%20can't%20have%20nice%20things"));
+    const body = await res.json();
+    expect(body.results).toHaveLength(1);
+    expect(body.results[0]).toMatchObject({
+      kind: "work",
+      source: "hardcover",
+      key: "hardcover:3233052",
+      author: "Nicholas Bagley",
+      page_count: 256,
+      cover_url: "https://covers.openlibrary.org/b/isbn/9781324106296-M.jpg?default=false",
+    });
+    expect(JSON.stringify(body)).not.toContain("hc-private-token");
+    expect(fetchCalls.every((c) => c.url.includes("hardcover.app"))).toBe(true);
+    const init = hardcoverCalls()[0].init!;
+    expect(init.method).toBe("POST");
+    expect((init.headers as Record<string, string>).Authorization).toBe("Bearer hc-private-token");
+  });
+
+  test("an ISBN finds the exact Hardcover printing", async () => {
+    stubBoth((body) => {
+      expect(body.variables).toEqual({ isbn: "9781324106296" });
+      return { data: { editions: [edition] } };
+    });
+    const res = await search(req("/api/books/search?q=978-1-324-10629-6"));
+    expect((await res.json()).results[0]).toMatchObject({
+      kind: "edition",
+      edition_key: "hardcover:33634996",
+      isbn: "9781324106296",
+      publisher: "W. W. Norton & Company",
+      binding: "Hardcover",
+      edition_year: 2026,
+      description: "How reform broke government.",
+      genres: ["Politics & Society", "Nonfiction"],
+    });
+  });
+
+  test("falls back to Open Library when Hardcover fails or finds nothing", async () => {
+    stubBoth(() => ({}), 500);
+    let res = await search(req("/api/books/search?q=dune"));
+    expect((await res.json()).results[0]).toMatchObject({ source: "openlibrary" });
+
+    fetchCalls.length = 0;
+    stubBoth(() => searchReply([]));
+    res = await search(req("/api/books/search?q=another"));
+    expect((await res.json()).results[0]).toMatchObject({ source: "openlibrary" });
+
+    stubBoth(() => ({ errors: [{ message: "insufficient_scope" }] }));
+    res = await search(req("/api/books/search?q=third"));
+    expect((await res.json()).results[0]).toMatchObject({ source: "openlibrary" });
+  });
+
+  test("after a 429, Hardcover is skipped until Retry-After passes", async () => {
+    stubBoth(() => ({}), 429);
+    await search(req("/api/books/search?q=one"));
+    await search(req("/api/books/search?q=two"));
+    expect(hardcoverCalls()).toHaveLength(1);
+  });
+
+  test("without a token, Hardcover is never contacted", async () => {
+    vi.stubEnv("HARDCOVER_SECRET", "");
+    stubBoth(() => searchReply([]));
+    await search(req("/api/books/search?q=dune"));
+    expect(hardcoverCalls()).toHaveLength(0);
+  });
+
+  test("editions of a Hardcover book, by numeric id only", async () => {
+    stubBoth((body) => {
+      expect(body.variables).toEqual({ id: 3233052 });
+      return { data: { editions: [edition, { ...edition, id: -1 }] } };
+    });
+    for (const work of [
+      "hardcover:",
+      "hardcover:1x",
+      "hardcover:1 OR 1",
+      "hardcover:1234567890123",
+    ]) {
+      const res = await editions(req(`/api/books/editions?work=${encodeURIComponent(work)}`));
+      expect(res.status, work).toBe(400);
+    }
+    expect(fetchCalls).toHaveLength(0);
+    const res = await editions(req("/api/books/editions?work=hardcover:3233052"));
+    const { editions: list } = await res.json();
+    expect(list).toHaveLength(1);
+    expect(list[0]).toMatchObject({ key: "hardcover:33634996", page_count: 256 });
+  });
+
+  test("adding re-fetches the chosen printing by id; a book uses its default printing", async () => {
+    stubBoth((body) =>
+      body.query.includes("books_by_pk")
+        ? { data: { books_by_pk: { default_physical_edition_id: 33634996 } } }
+        : { data: { editions_by_pk: body.variables.id === 33634996 ? edition : null } },
+    );
+    const chosen = await fetchChosenBook({
+      kind: "edition",
+      source: "hardcover",
+      key: "hardcover:33634996",
+      edition_key: "hardcover:33634996",
+    });
+    expect(chosen).toMatchObject({ isbn: "9781324106296", page_count: 256 });
+    expect(
+      await fetchChosenBook({ kind: "work", source: "hardcover", key: "hardcover:3233052" }),
+    ).toMatchObject({ edition_key: "hardcover:33634996" });
+    expect(
+      await fetchChosenBook({ kind: "edition", source: "hardcover", key: "hardcover:1" }),
+    ).toBeNull();
+  });
 });

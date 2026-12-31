@@ -15,9 +15,8 @@ import { seriesMetadata } from "@/lib/series-insights";
 import { clientToday } from "@/utils/client-date";
 import { lookupSeriesOnServer, seriesChanges } from "@/utils/series-catalog-server";
 import { providerIds, providerMeta } from "@/lib/book-write";
-import { fetchCatalogBook } from "@/lib/catalog";
 import type { UserBook } from "@/lib/types";
-import { catalogServer } from "@/utils/catalog-server";
+import { fetchChosenBook } from "@/utils/catalog-server";
 import { addBook, saveBook, type ProviderBook } from "@/utils/supabase/book-writes";
 import { requireUser } from "@/utils/supabase/server";
 import { revalidateShelf } from "@/utils/revalidate-shelf";
@@ -32,11 +31,11 @@ export type AddState = { error?: string };
 const catalogRef = z
   .object({
     kind: z.enum(["work", "edition"]),
-    source: z.enum(["openlibrary", "googlebooks"]).optional(),
+    source: z.enum(["hardcover", "openlibrary", "googlebooks"]).optional(),
     key: z.string().max(80),
     edition_key: z
       .string()
-      .regex(/^(\/books\/OL\d+M|google:[\w-]{1,40})$/)
+      .regex(/^(\/books\/OL\d+M|google:[\w-]{1,40}|hardcover:\d{1,12})$/)
       .optional()
       .or(z.literal("")),
   })
@@ -113,7 +112,7 @@ export async function addCatalogBook(_prev: AddState, formData: FormData): Promi
     return {
       error: "That catalog result couldn't be used. Try another edition or add it manually.",
     };
-  const edition = await fetchCatalogBook(ref.data, catalogServer().googleKey);
+  const edition = await fetchChosenBook(ref.data);
   if (!edition)
     return {
       error: "That edition couldn't be loaded from the catalog. Try again or add it manually.",

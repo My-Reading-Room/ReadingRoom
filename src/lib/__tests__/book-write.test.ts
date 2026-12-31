@@ -29,6 +29,17 @@ describe("catalog identifiers", () => {
     });
     expect(hasEditionIds(catalogIds({ work_key: "/works/OL1W" }))).toBe(false);
   });
+  test("Hardcover and malformed keys never become stored identifiers", () => {
+    expect(
+      catalogIds({
+        isbn: "9781324106296",
+        edition_key: "hardcover:33634996",
+        work_key: "hardcover:1",
+      }),
+    ).toEqual({ isbn: "9781324106296" });
+    expect(catalogIds({ edition_key: "hardcover:33634996" })).toEqual({});
+    expect(catalogIds({ edition_key: "/books/../x", work_key: "/works/OL1W" })).toEqual({});
+  });
   test("only an edition-level identifier change switches editions", () => {
     const book = { isbn: "9780441172719", edition_key: "/books/OL1M", work_key: "/works/OL1W" };
     expect(identityChanged(book, { ...book, work_key: "/works/OL2W" })).toBe(false);
@@ -108,6 +119,29 @@ describe("provider results", () => {
       openlibrary_edition: "/books/OL1M",
       openlibrary_work: "/works/OL1W",
     });
+  });
+  test("a Hardcover edition is resolved by its ISBN alone", () => {
+    expect(
+      providerIds({
+        ...edition,
+        source: "hardcover",
+        key: "hardcover:33634996",
+        edition_key: "hardcover:33634996",
+        work_key: "",
+        isbn: "9781324106296",
+      }),
+    ).toEqual({ isbn: "9781324106296" });
+    expect(
+      providerIds({
+        ...edition,
+        source: "hardcover",
+        kind: "work",
+        key: "hardcover:1",
+        isbn: "",
+        edition_key: "",
+        work_key: "hardcover:1",
+      }),
+    ).toEqual({});
   });
   test("a work result keeps only its work key", () => {
     expect(

@@ -786,10 +786,6 @@
   text-decoration: none;
   display: inline-block;
 }
-.book-tabs {
-  margin-bottom: 16px;
-}
-
 /* Metadata lookup (legacy) */
 .metadata-lookup-card .cardhead {
   margin: 0;

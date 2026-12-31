@@ -418,10 +418,12 @@ export async function googleGenresByISBN(isbn: unknown, googleKey = ""): Promise
   return [];
 }
 
+export type CatalogSource = "hardcover" | "openlibrary" | "googlebooks";
+
 /** A search result or looked-up edition, normalized across catalog sources. */
 export type CatalogBook = {
   kind: "work" | "edition";
-  source: "openlibrary" | "googlebooks";
+  source: CatalogSource;
   key: string;
   edition_key?: string;
   work_key?: string;
@@ -629,7 +631,7 @@ async function openLibraryRecord(path: string): Promise<Raw> {
 /** A catalog result as the browser may name it: identifiers only. */
 export type CatalogRef = {
   kind: "work" | "edition";
-  source?: "openlibrary" | "googlebooks";
+  source?: CatalogSource;
   key: string;
   edition_key?: string;
 };

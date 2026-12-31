@@ -1,6 +1,21 @@
 import "server-only";
 
-import { configureCatalog } from "@/lib/catalog";
+import {
+  configureCatalog,
+  fetchCatalogBook,
+  getEditions,
+  searchCatalog,
+  type CatalogBook,
+  type CatalogRef,
+} from "@/lib/catalog";
+import {
+  fetchHardcoverBook,
+  hardcoverEditions,
+  hardcoverId,
+  resetHardcover,
+  searchHardcover,
+  type HardcoverAuth,
+} from "@/lib/hardcover";
 
 import { serverEnv } from "./server-env";
 
@@ -25,8 +40,46 @@ export function catalogServer(): { googleKey: string } {
   return { googleKey: serverEnv.googleBooksApiKey() ?? "" };
 }
 
-/** Test helper: forget the server configuration and clear the catalog cache. */
+/** The server's Hardcover credentials, or null when no token is configured. */
+function hardcover(): HardcoverAuth | null {
+  const token = serverEnv.hardcoverToken();
+  return token ? { token, userAgent: "MyReadingRoom (book search)" } : null;
+}
+
+/** Search Hardcover first, then Open Library and Google Books if it fails or finds nothing. */
+export async function searchBooks(query: string): Promise<CatalogBook[]> {
+  const auth = hardcover();
+  if (auth) {
+    const found = await searchHardcover(auth, query).catch(() => []);
+    if (found.length) return found;
+  }
+  return searchCatalog(query, catalogServer().googleKey);
+}
+
+/** Printings of a search result: a Hardcover book or an Open Library work. */
+export async function editionsOf(
+  work: Pick<CatalogBook, "key" | "title" | "author">,
+): Promise<CatalogBook[]> {
+  if (hardcoverId(work.key)) {
+    const auth = hardcover();
+    return auth ? hardcoverEditions(auth, work.key) : [];
+  }
+  catalogServer();
+  return getEditions({ kind: "work", ...work });
+}
+
+/** A chosen result, fetched again from its own provider by identifier only (#19). */
+export async function fetchChosenBook(ref: CatalogRef): Promise<CatalogBook | null> {
+  if (ref.source === "hardcover" || hardcoverId(ref.edition_key) || hardcoverId(ref.key)) {
+    const auth = hardcover();
+    return auth ? fetchHardcoverBook(auth, ref).catch(() => null) : null;
+  }
+  return fetchCatalogBook(ref, catalogServer().googleKey);
+}
+
+/** Test helper: forget the server configuration and clear the catalog caches. */
 export function resetCatalogServer(): void {
   configuredFor = undefined;
   configureCatalog(null);
+  resetHardcover();
 }
