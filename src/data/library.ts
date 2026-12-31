@@ -55,7 +55,7 @@ export async function getLibrary(
   const { supabase, claims } = await requireUser();
   const userId = ownerId ?? claims.sub;
 
-  const [books, sessions] = await Promise.all([
+  const [books, bookModes] = await Promise.all([
     fetchAllRows((from, to) =>
       supabase
         .from("library_books")
@@ -66,26 +66,25 @@ export async function getLibrary(
         .range(from, to)
         .overrideTypes<Omit<LibraryBook, "modes">[], { merge: false }>(),
     ),
+    // One row per book with sessions, not one per session (library_book_modes view).
     fetchAllRows((from, to) =>
       supabase
-        .from("reading_sessions")
-        .select("user_book_id,activity_mode")
+        .from("library_book_modes")
+        .select("user_book_id,modes")
         .eq("user_id", userId)
-        .order("id")
+        .order("user_book_id")
         .range(from, to),
     ),
   ]);
 
-  const modes = new Map<string, Set<ActivityMode>>();
-  for (const s of sessions) {
-    if (!modes.has(s.user_book_id)) modes.set(s.user_book_id, new Set());
-    modes.get(s.user_book_id)!.add((s.activity_mode || "reading") as ActivityMode);
-  }
+  const modes = new Map(
+    bookModes.map((m) => [m.user_book_id, (m.modes ?? []) as ActivityMode[]] as const),
+  );
   return {
     books: books.map((b) => ({
       ...b,
       genres: b.genres ?? [],
-      modes: [...(modes.get(b.id) ?? [])],
+      modes: modes.get(b.id) ?? [],
     })),
     editable: userId === claims.sub,
   };

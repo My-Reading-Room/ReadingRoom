@@ -1174,6 +1174,30 @@ export type Database = {
       };
     };
     Views: {
+      library_book_modes: {
+        Row: {
+          modes: string[] | null;
+          user_book_id: string;
+          user_id: string;
+        };
+        ComputedFields: never;
+        Relationships: [
+          {
+            foreignKeyName: "reading_sessions_user_book_id_fkey";
+            columns: ["user_book_id"];
+            isOneToOne: false;
+            referencedRelation: "library_books";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "reading_sessions_user_book_id_fkey";
+            columns: ["user_book_id"];
+            isOneToOne: false;
+            referencedRelation: "user_books";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
       library_books: {
         Row: {
           asin: string | null;

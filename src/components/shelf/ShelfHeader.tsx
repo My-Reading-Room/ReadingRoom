@@ -2,11 +2,13 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 
 import { Avatar } from "@/components/Avatar";
 import { BookCover } from "@/components/BookCover";
 import type { ShelfChromeData } from "@/data/shelf";
+import { useIncrementalList } from "@/hooks/useIncrementalList";
+import { useMediaQuery } from "@/hooks/useMediaQuery";
 import {
   filterShelf,
   headerShelfOrder,
@@ -38,12 +40,23 @@ export function ShelfHeader({ books, prefs, name, avatar, loading }: ShelfChrome
   const currentId = useCurrentBookId();
   const [filter, setFilter] = useState<ShelfFilter>("all");
   const [query, setQuery] = useState("");
-  const scroller = useRef<HTMLDivElement>(null);
   const [overflows, setOverflows] = useState(false);
+  // Phones hide this header (shelf-nav.css), so draw no spines there at all.
+  const wide = useMediaQuery("(min-width: 761px)");
 
   const ordered = headerShelfOrder(books);
   const list = filterShelf(ordered, filter, query);
   const plain = filter === "all" && !query.trim();
+  // Big libraries: draw 60 spines at a time as the row scrolls, not thousands at once.
+  const {
+    shown,
+    sentinel,
+    root: scroller,
+    done,
+  } = useIncrementalList<HTMLLIElement, HTMLDivElement>(wide === false ? 0 : list.length, {
+    resetKey: `${filter}|${query}`,
+    horizontal: true,
+  });
 
   // Arrows only when the row is wider than the window.
   useEffect(() => {
@@ -54,7 +67,7 @@ export function ShelfHeader({ books, prefs, name, avatar, loading }: ShelfChrome
     const observer = new ResizeObserver(check);
     observer.observe(el);
     return () => observer.disconnect();
-  }, [list.length]);
+  }, [scroller, shown]);
 
   function slide(direction: -1 | 1) {
     const el = scroller.current;
@@ -127,7 +140,7 @@ export function ShelfHeader({ books, prefs, name, avatar, loading }: ShelfChrome
           )}
           <div ref={scroller} className="shelf-scroller">
             <ul className="shelf-row" aria-label="Your library" aria-busy={loading || undefined}>
-              {list.map((book, i) => (
+              {list.slice(0, shown).map((book, i) => (
                 <ShelfItem
                   key={book.id}
                   book={book}
@@ -136,6 +149,7 @@ export function ShelfHeader({ books, prefs, name, avatar, loading }: ShelfChrome
                   decorAfter={plain ? decorAfter(prefs.decor, i) : null}
                 />
               ))}
+              {!done && <li ref={sentinel} className="shelf-sentinel" aria-hidden="true" />}
               {!list.length && !loading && (
                 <li className="shelf-empty">
                   {books.length ? (
