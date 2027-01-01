@@ -24,6 +24,8 @@ export const ANIMALS = [
   "bull",
   "panda",
   "eagle",
+  "cow",
+  "pig",
 ] as const;
 /** Real pets, shown under their own heading in the picker. */
 export const PETS = ["zula", "bodie"] as const;
