@@ -10,7 +10,9 @@ import { dailyReadingGoalStats } from "@/lib/reading-metrics";
 import {
   booksYearLines,
   currentBooks,
+  dayPart,
   friendUpdateLines,
+  GOAL_MET_NOTE,
   hoursLeft,
   hoursLeftText,
   todayHeadline,
@@ -18,9 +20,9 @@ import {
 } from "@/lib/today";
 import { anchoredGoalHistory, profileTrackingStart } from "@/lib/tracking-start";
 import type { ReadingSession, UserBook } from "@/lib/types";
-import { localToday } from "@/utils/local-today";
+import { localHour, localToday } from "@/utils/local-today";
 
-import { TodayCandle } from "@/components/TodayCandle";
+import { TodayScene } from "@/components/TodayScene";
 import { WeekStack } from "./WeekStack";
 
 export const metadata: Metadata = { title: "Today" };
@@ -32,6 +34,7 @@ export const metadata: Metadata = { title: "Today" };
  */
 export default async function TodayPage() {
   const today = await localToday();
+  const part = dayPart(await localHour());
   const [data, friend] = await Promise.all([getInsightsData(), getLatestFriendUpdate(today)]);
   const year = Number(today.slice(0, 4));
   const trackingStart = profileTrackingStart(data.profile);
@@ -51,6 +54,7 @@ export default async function TodayPage() {
     minutesToday: goal.todayMinutes,
     target: goal.targetMinutes,
     bookTitle: book?.title ?? null,
+    part,
   });
   const week = weekStack(data.sessions, today, trackingStart);
   const titles = new Map(data.books.map((b) => [b.id, b.title]));
@@ -94,14 +98,14 @@ export default async function TodayPage() {
             <Suggestions books={suggestions} />
           )}
         </div>
-        <div className="today-goal">
-          <TodayCandle minutes={goal.todayMinutes} target={goal.targetMinutes} />
+        <div className={goal.metToday ? "today-goal is-met" : "today-goal"}>
+          <TodayScene part={part} minutes={goal.todayMinutes} target={goal.targetMinutes} />
           <p className="hand-note">
             {goal.metToday ? (
               <>
-                {goal.todayMinutes} minutes
+                {goal.todayMinutes} minutes read
                 <br />
-                read today
+                {GOAL_MET_NOTE[part]}
               </>
             ) : (
               <>

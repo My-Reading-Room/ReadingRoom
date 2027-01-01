@@ -70,6 +70,25 @@ export function currentBooks<B extends TodayBook>(books: B[], sessions: SessionI
     );
 }
 
+export type DayPart = "morning" | "afternoon" | "night";
+
+/** Morning is 5 am to noon, afternoon is noon to 5 pm, and the rest is night. */
+export const dayPart = (hour: number): DayPart =>
+  hour >= 5 && hour < 12 ? "morning" : hour >= 12 && hour < 17 ? "afternoon" : "night";
+
+const WHEN: Record<DayPart, string> = {
+  morning: " this morning?",
+  afternoon: " this afternoon?",
+  night: " tonight?",
+};
+
+/** What the scene beside the headline shows once the goal is met. */
+export const GOAL_MET_NOTE: Record<DayPart, string> = {
+  morning: "Mug’s empty. Goal met!",
+  afternoon: "Sun’s up. Goal met!",
+  night: "Candle’s out. Sleep well.",
+};
+
 /** The headline, split so the page can set the book title in italics. */
 export type Headline =
   | { kind: "met"; text: string }
@@ -80,10 +99,12 @@ export function todayHeadline({
   minutesToday,
   target,
   bookTitle,
+  part,
 }: {
   minutesToday: number;
   target: number;
   bookTitle: string | null;
+  part: DayPart;
 }): Headline {
   if (minutesToday >= target) {
     return { kind: "met", text: `You made today’s ${numberInWords(target)} minutes.` };
@@ -94,7 +115,7 @@ export function todayHeadline({
       kind: "nothing",
       before: `${capital(numberInWords(target))} minutes with `,
       title: bookTitle,
-      after: " tonight?",
+      after: WHEN[part],
     };
   }
   const left = target - minutesToday;
@@ -102,7 +123,7 @@ export function todayHeadline({
     kind: "partial",
     before: `${capital(numberInWords(left))} more ${left === 1 ? "minute" : "minutes"} with `,
     title: bookTitle,
-    after: " tonight?",
+    after: WHEN[part],
   };
 }
 
