@@ -47,7 +47,9 @@ export function AvatarPicker({ name, current }: { name: string; current: string 
   const { state, pending, onSubmit } = useActionForm<SettingsState>(saveAvatar, {});
   const [choice, setChoice] = useState(current ?? "");
   const initials = !isAvatar(choice);
-  const color = initialsColor(choice);
+  // Kept apart from the choice, so the preview is always initials and a color
+  // survives a look at the animals.
+  const [color, setColor] = useState(() => initialsColor(current));
   const group = (title: string, ids: readonly AvatarId[]) => (
     <fieldset>
       <legend>{title}</legend>
@@ -79,11 +81,11 @@ export function AvatarPicker({ name, current }: { name: string; current: string 
             <input
               type="radio"
               name="avatar"
-              value={initials ? choice : ""}
+              value={initialsValue(color)}
               checked={initials}
-              onChange={() => setChoice("")}
+              onChange={() => setChoice(initialsValue(color))}
             />
-            <Avatar name={name} avatar={choice} size={56} />
+            <Avatar name={name} avatar={initialsValue(color)} size={56} />
             <span>My initials</span>
           </label>
         </div>
@@ -99,7 +101,10 @@ export function AvatarPicker({ name, current }: { name: string; current: string 
                   name="initials_color"
                   value={c}
                   checked={color === c}
-                  onChange={() => setChoice(initialsValue(c))}
+                  onChange={() => {
+                    setColor(c);
+                    setChoice(initialsValue(c));
+                  }}
                 />
                 <Avatar name={name} avatar={initialsValue(c)} size={44} />
                 <span>{c.charAt(0).toUpperCase() + c.slice(1)}</span>
