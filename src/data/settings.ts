@@ -22,6 +22,7 @@ export async function getSettingsData() {
     { data: codes },
     { data: sent },
     { data: incoming },
+    { data: ownedGroups },
   ] = await Promise.all([
     supabase
       .from("profiles")
@@ -32,6 +33,8 @@ export async function getSettingsData() {
     supabase.rpc("my_friend_invites"),
     supabase.rpc("my_sent_friend_email_requests"),
     supabase.rpc("my_incoming_friend_email_requests"),
+    // Groups you own are deleted with your account, so the delete form names them.
+    supabase.from("reading_groups").select("id,name").eq("owner_id", claims.sub).order("name"),
   ]);
   return {
     me: claims.sub,
@@ -42,5 +45,6 @@ export async function getSettingsData() {
     openCodes: (codes ?? []) as OpenFriendCode[],
     sentRequests: (sent ?? []) as SentEmailRequest[],
     incomingRequests: (incoming ?? []) as IncomingEmailRequest[],
+    ownedGroups: ownedGroups ?? [],
   };
 }
