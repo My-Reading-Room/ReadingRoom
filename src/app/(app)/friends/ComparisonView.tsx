@@ -983,8 +983,8 @@ function FullView({ d }: { d: Full }) {
         />
       </Group>
       <p className="tiny compare-footer-note">
-        Only readers who accepted your friend request appear here. Either of you can unfriend in
-        Settings at any time, which ends access immediately.
+        Only your friends appear here. Either of you can unfriend in Settings at any time, which
+        ends access immediately.
       </p>
     </>
   );

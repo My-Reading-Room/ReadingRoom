@@ -7,13 +7,23 @@ import { useActionForm } from "@/hooks/useActionForm";
 import { useLocalToday } from "@/hooks/useLocalToday";
 import { useSignOut } from "@/hooks/useSignOut";
 import { AVATARS, avatarName } from "@/lib/avatars";
-import type { FriendRow } from "@/lib/friendship";
+import { formatDate } from "@/lib/book-display";
+import type {
+  FriendRow,
+  IncomingEmailRequest,
+  OpenFriendCode,
+  SentEmailRequest,
+} from "@/lib/friendship";
 
 import {
+  cancelFriendCode,
+  cancelFriendEmailRequest,
   changeFriendship,
   changePassword,
   createFriendCode,
   redeemFriendCode,
+  respondFriendEmailRequest,
+  sendFriendEmailRequest,
   saveAvatar,
   saveProfile,
   saveTrackingStart,
@@ -153,20 +163,75 @@ export function TrackingForm({ start, goal }: { start: string; goal: number }) {
   );
 }
 
-/**
- * Friend codes: give yours to someone, or send a request with theirs. A code
- * only starts a request; nobody sees anything until it is accepted.
- */
-export function FriendCodeForms() {
-  const invite = useActionForm<SettingsState>(createFriendCode, {});
-  const redeem = useActionForm<SettingsState>(redeemFriendCode, {});
+/** A Copy button for a code; says "Copied" once the clipboard accepts it. */
+function CopyButton({ text }: { text: string }) {
   const [copied, setCopied] = useState(false);
   return (
+    <button
+      type="button"
+      className="btn sm"
+      onClick={async () => {
+        try {
+          await navigator.clipboard.writeText(text);
+          setCopied(true);
+        } catch {
+          setCopied(false);
+        }
+      }}
+    >
+      {copied ? "Copied" : "Copy"}
+    </button>
+  );
+}
+
+/** A small button that runs one row action (cancel, accept, decline) and shows its result. */
+function useRowAction() {
+  const [pending, startTransition] = useTransition();
+  const [result, setResult] = useState<SettingsState>({});
+  const run = (action: () => Promise<SettingsState>) =>
+    startTransition(async () => setResult(await action()));
+  return { pending, result, run };
+}
+
+/** One open friend code, with Copy and Cancel. */
+function OpenCodeRow({ code }: { code: OpenFriendCode }) {
+  const { pending, result, run } = useRowAction();
+  return (
+    <li className="session-breakdown">
+      <div className="inline share-row">
+        <code className="friend-code">{code.invite_code}</code>
+        <span className="tiny">Expires {formatDate(code.expires_at.slice(0, 10))}</span>
+      </div>
+      <div className="toolbar form-footer">
+        <CopyButton text={code.invite_code} />
+        <button
+          type="button"
+          className="btn sm"
+          disabled={pending}
+          onClick={() => run(() => cancelFriendCode(code.id))}
+        >
+          Cancel code
+        </button>
+      </div>
+      <Result state={result} />
+    </li>
+  );
+}
+
+/**
+ * Friend codes: give yours to someone, or use theirs. Using a code makes you
+ * friends straight away (#7), so open codes are listed here and can be cancelled.
+ */
+export function FriendCodeForms({ openCodes }: { openCodes: OpenFriendCode[] }) {
+  const invite = useActionForm<SettingsState>(createFriendCode, {});
+  const redeem = useActionForm<SettingsState>(redeemFriendCode, {});
+  return (
     <>
+      <h3 className="small-title">Friend codes</h3>
       <form onSubmit={invite.onSubmit}>
         <p className="tiny">
-          Give this one-use code to someone you want to be friends with. They use it to send you a
-          request, which you then accept or decline.
+          Whoever uses this one-use code becomes your friend straight away, so give it only to the
+          person you mean. It lasts 7 days, and you can cancel it below until it&apos;s used.
         </p>
         <button className="btn primary form-footer" type="submit" disabled={invite.pending}>
           Create a friend code
@@ -177,24 +242,21 @@ export function FriendCodeForms() {
           <label htmlFor="friend-code-display">Copy this one-use code (valid for 7 days)</label>
           <div className="inline">
             <input id="friend-code-display" className="input" readOnly value={invite.state.code} />
-            <button
-              type="button"
-              className="btn sm"
-              onClick={async () => {
-                try {
-                  await navigator.clipboard.writeText(invite.state.code!);
-                  setCopied(true);
-                } catch {
-                  setCopied(false);
-                }
-              }}
-            >
-              {copied ? "Copied" : "Copy"}
-            </button>
+            <CopyButton text={invite.state.code} />
           </div>
         </div>
       ) : (
         <Result state={invite.state} />
+      )}
+      {openCodes.length > 0 && (
+        <>
+          <p className="tiny">Your unused codes ({openCodes.length} of 10)</p>
+          <ul className="plain-list">
+            {openCodes.map((code) => (
+              <OpenCodeRow key={code.id} code={code} />
+            ))}
+          </ul>
+        </>
       )}
       <div className="cardline" />
       <form onSubmit={redeem.onSubmit}>
@@ -211,13 +273,116 @@ export function FriendCodeForms() {
               required
             />
             <button className="btn" type="submit" disabled={redeem.pending}>
-              Send request
+              Become friends
             </button>
           </div>
         </div>
         <Result state={redeem.state} />
       </form>
     </>
+  );
+}
+
+/** One request you sent by email, with Cancel. Shown the same whether or not the address has an account. */
+function SentRequestRow({ request }: { request: SentEmailRequest }) {
+  const { pending, result, run } = useRowAction();
+  return (
+    <li className="session-breakdown">
+      <div className="inline share-row">
+        <strong>{request.email}</strong>
+        <span className="status-pill">Sent</span>
+      </div>
+      <div className="toolbar form-footer">
+        <button
+          type="button"
+          className="btn sm"
+          disabled={pending}
+          onClick={() => run(() => cancelFriendEmailRequest(request.id))}
+        >
+          Cancel request
+        </button>
+      </div>
+      <Result state={result} />
+    </li>
+  );
+}
+
+/**
+ * Add a friend by their exact email (#7). They accept or decline in Settings;
+ * nothing here shows whether the address has an account.
+ */
+export function FriendEmailForm({ sent }: { sent: SentEmailRequest[] }) {
+  const form = useActionForm<SettingsState>(sendFriendEmailRequest, {});
+  return (
+    <>
+      <form onSubmit={form.onSubmit}>
+        <div className="formfield">
+          <label htmlFor="friend-email">Add a friend by email</label>
+          <div className="inline">
+            <input
+              id="friend-email"
+              name="email"
+              type="email"
+              className="input"
+              placeholder="Their email address"
+              maxLength={254}
+              autoComplete="off"
+              required
+            />
+            <button className="btn primary" type="submit" disabled={form.pending}>
+              Send request
+            </button>
+          </div>
+        </div>
+        <p className="tiny">
+          They&apos;ll see your request in Settings once they sign in with that address, even if
+          they sign up later. Requests wait for 30 days.
+        </p>
+        <Result state={form.state} />
+      </form>
+      {sent.length > 0 && (
+        <>
+          <p className="tiny">Requests you&apos;ve sent</p>
+          <ul className="plain-list">
+            {sent.map((request) => (
+              <SentRequestRow key={request.id} request={request} />
+            ))}
+          </ul>
+        </>
+      )}
+    </>
+  );
+}
+
+/** A request someone sent to your email: Accept or Decline. */
+export function IncomingRequestRow({ request }: { request: IncomingEmailRequest }) {
+  const { pending, result, run } = useRowAction();
+  return (
+    <div className="session-breakdown">
+      <div className="inline share-row">
+        <strong>{request.display_name}</strong>
+        <span className="status-pill">Wants to be friends</span>
+      </div>
+      <div className="toolbar form-footer">
+        <button
+          type="button"
+          className="btn sm primary"
+          disabled={pending}
+          onClick={() => run(() => respondFriendEmailRequest(request.id, true))}
+        >
+          Accept
+        </button>
+        <button
+          type="button"
+          className="btn sm"
+          disabled={pending}
+          onClick={() => run(() => respondFriendEmailRequest(request.id, false))}
+        >
+          Decline
+        </button>
+      </div>
+      <Result state={result} />
+    </div>
   );
 }
 

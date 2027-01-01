@@ -13,7 +13,9 @@ import { Icon } from "@/components/Icon";
 
 import {
   FriendCodeForms,
+  FriendEmailForm,
   FriendRelationship,
+  IncomingRequestRow,
   PasswordForm,
   ProfileForm,
   SignOutEverywhereButton,
@@ -25,15 +27,27 @@ import { ShelfStyleForm } from "./ShelfStyleForm";
 export const metadata: Metadata = { title: "Settings" };
 
 export default async function SettingsPage() {
-  const [{ me, email, profile, friendships, friendshipsError }, today, shelfPrefs] =
-    await Promise.all([getSettingsData(), localToday(), getShelfPrefs()]);
+  const [
+    {
+      me,
+      email,
+      profile,
+      friendships,
+      friendshipsError,
+      openCodes,
+      sentRequests,
+      incomingRequests,
+    },
+    today,
+    shelfPrefs,
+  ] = await Promise.all([getSettingsData(), localToday(), getShelfPrefs()]);
   return (
     <>
       <div className="eyebrow">Personalization &amp; friends</div>
       <h1 className="heading">Settings</h1>
       <p className="subtitle">
-        Your library is private. Only friends who accepted a request can see it, and only to read.
-        New here? <Link href="/welcome">Open the getting-started checklist</Link>.
+        Your library is private. Only your friends can see it, and only to read. New here?{" "}
+        <Link href="/welcome">Open the getting-started checklist</Link>.
       </p>
 
       <section className="settings-animal" aria-labelledby="settings-animal-title">
@@ -84,12 +98,14 @@ export default async function SettingsPage() {
           <h2 className="section-title">Add a friend</h2>
           <p className="section-sub">
             Each person signs up for their own account. Friends see each other&apos;s full profile,
-            read-only, once a request is accepted.
+            read-only.
           </p>
           {friendships.filter((f) => f.state === "accepted").length >= FRIEND_LIMIT && (
             <LimitNote>{LIMIT_REASONS.friends}</LimitNote>
           )}
-          <FriendCodeForms />
+          <FriendEmailForm sent={sentRequests} />
+          <div className="cardline" />
+          <FriendCodeForms openCodes={openCodes} />
         </section>
       </div>
 
@@ -103,10 +119,17 @@ export default async function SettingsPage() {
             <p className="notice error">
               Your friends couldn&apos;t be loaded. Refresh to try again.
             </p>
-          ) : friendships.length === 0 ? (
+          ) : friendships.length === 0 && incomingRequests.length === 0 ? (
             <p className="notice">No friends or requests yet.</p>
           ) : (
-            friendships.map((row) => <FriendRelationship key={row.other_id} row={row} me={me} />)
+            <>
+              {incomingRequests.map((request) => (
+                <IncomingRequestRow key={request.id} request={request} />
+              ))}
+              {friendships.map((row) => (
+                <FriendRelationship key={row.other_id} row={row} me={me} />
+              ))}
+            </>
           )}
           <p className="tiny">
             Unfriending or blocking ends access immediately, but can&apos;t erase screenshots or
