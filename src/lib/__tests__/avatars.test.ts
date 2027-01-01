@@ -33,7 +33,7 @@ test("every animal fits the database's format check, and has its picture", () =>
 });
 
 test("pets are listed apart from the animals", () => {
-  assert.deepEqual([...PETS], ["zula", "bodie"]);
+  assert.deepEqual([...PETS], ["zula", "bodie", "marley", "molly", "zac", "norman"]);
   assert.ok(!PETS.some((p) => (ANIMALS as readonly string[]).includes(p)));
 });
 

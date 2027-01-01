@@ -7,7 +7,7 @@ import { useActionForm } from "@/hooks/useActionForm";
 import { useLocalToday } from "@/hooks/useLocalToday";
 import { useSignOut } from "@/hooks/useSignOut";
 import {
-  ANIMALS,
+  ANIMAL_THEMES,
   avatarName,
   INITIALS_COLORS,
   initialsColor,
@@ -40,7 +40,7 @@ function Result({ state }: { state: SettingsState }) {
 
 /**
  * Pick an animal, a pet or your initials: one set of real radio buttons under
- * three headings, so arrow keys and screen readers work without extra code. The
+ * themed headings, so arrow keys and screen readers work without extra code. The
  * choice is marked by a gold patch, bold text and an underline, not color alone.
  */
 export function AvatarPicker({ name, current }: { name: string; current: string | null }) {
@@ -51,7 +51,7 @@ export function AvatarPicker({ name, current }: { name: string; current: string 
   // survives a look at the animals.
   const [color, setColor] = useState(() => initialsColor(current));
   const group = (title: string, ids: readonly AvatarId[]) => (
-    <fieldset>
+    <fieldset key={title}>
       <legend>{title}</legend>
       <div className="avatar-grid">
         {ids.map((id) => (
@@ -72,7 +72,7 @@ export function AvatarPicker({ name, current }: { name: string; current: string 
   );
   return (
     <form onSubmit={onSubmit} className="avatar-picker">
-      {group("Animals", ANIMALS)}
+      {ANIMAL_THEMES.map((theme) => group(theme.title, theme.ids))}
       {group("Pets", PETS)}
       <fieldset>
         <legend>Initials</legend>

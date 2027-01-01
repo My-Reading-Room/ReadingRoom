@@ -2,59 +2,59 @@
 // These lists are the only place they are named: the database checks just the
 // format (^[a-z]{1,20}$), so adding one is its SVG in public/avatars/ plus a
 // line here, no migration.
-export const ANIMALS = [
-  "cat",
-  "fox",
-  "owl",
-  "bear",
-  "rabbit",
-  "frog",
-  "hedgehog",
-  "mouse",
-  "badger",
-  "penguin",
-  "deer",
-  "whale",
-  "shark",
-  "dinosaur",
-  "raccoon",
-  "giraffe",
-  "elephant",
-  "rhino",
-  "bull",
-  "panda",
-  "eagle",
-  "cow",
-  "pig",
-  "horse",
-  "monkey",
-  "gorilla",
-  "lion",
-  "tiger",
-  "wolf",
-  "koala",
-  "kangaroo",
-  "moose",
-  "beaver",
-  "otter",
-  "sheep",
-  "goat",
-  "chicken",
-  "fish",
-  "dolphin",
-  "octopus",
-  "crab",
-  "seaturtle",
-  "crocodile",
-  "lizard",
-  "snake",
-  "trex",
-  "dragon",
-  "bug",
-  "spider",
+// The animals by theme: each theme is a heading in the picker, in this order.
+export const ANIMAL_THEMES = [
+  {
+    title: "Farm and home",
+    ids: ["cat", "horse", "cow", "bull", "pig", "sheep", "goat", "chicken"],
+  },
+  {
+    title: "Woodland",
+    ids: [
+      "fox",
+      "wolf",
+      "bear",
+      "deer",
+      "moose",
+      "raccoon",
+      "badger",
+      "beaver",
+      "otter",
+      "rabbit",
+      "hedgehog",
+      "mouse",
+      "owl",
+      "eagle",
+    ],
+  },
+  {
+    title: "Safari, jungle and outback",
+    ids: [
+      "lion",
+      "tiger",
+      "elephant",
+      "giraffe",
+      "rhino",
+      "gorilla",
+      "monkey",
+      "panda",
+      "koala",
+      "kangaroo",
+    ],
+  },
+  {
+    title: "Sea and ice",
+    ids: ["whale", "dolphin", "shark", "fish", "octopus", "crab", "seaturtle", "penguin"],
+  },
+  {
+    title: "Reptiles, frogs and bugs",
+    ids: ["crocodile", "lizard", "snake", "frog", "bug", "spider"],
+  },
+  { title: "Dinosaurs and dragons", ids: ["dinosaur", "trex", "dragon"] },
 ] as const;
+export const ANIMALS = ANIMAL_THEMES.flatMap((theme) => [...theme.ids]);
 /** Real pets, shown under their own heading in the picker. */
-export const PETS = ["zula", "bodie"] as const;
+export const PETS = ["zula", "bodie", "marley", "molly", "zac", "norman"] as const;
 export const AVATARS = [...ANIMALS, ...PETS] as const;
 export type AvatarId = (typeof AVATARS)[number];
 
