@@ -17,8 +17,8 @@ import { supabaseUrl } from "./env";
  * The only code that writes the shared catalog (#19, docs/CATALOG_SPLIT.md
  * section 3). It uses the Supabase secret key, which bypasses row-level
  * security, so it does exactly two things: resolve an edition through
- * catalog_resolve_edition(), and read an edition's catalog values. Nothing
- * else may import the secret key or this client.
+ * catalog_resolve_edition(), and read an edition's catalog values. The only
+ * other code that may use the secret key is account deletion (account-admin.ts).
  */
 function catalogClient() {
   const key = serverEnv.supabaseSecretKey();

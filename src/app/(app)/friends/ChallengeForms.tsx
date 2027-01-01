@@ -33,8 +33,7 @@ export function ChallengeForm({
 }) {
   const create = useActionForm<ChallengeActionState>(createChallenge, {});
   const [kind, setKind] = useState<ChallengeKind>("books_per_year");
-  if (!friends.length)
-    return <p className="tiny">Add a friend with a friend code in Settings to challenge them.</p>;
+  if (!friends.length) return <p className="tiny">Add a friend in Settings to challenge them.</p>;
   const groups = [
     ["reading", "Currently reading"],
     ["tbr", "Want to read"],

@@ -12,8 +12,11 @@ import { localToday } from "@/utils/local-today";
 import { Icon } from "@/components/Icon";
 
 import {
+  DeleteAccountForm,
   FriendCodeForms,
+  FriendEmailForm,
   FriendRelationship,
+  IncomingRequestRow,
   PasswordForm,
   ProfileForm,
   SignOutEverywhereButton,
@@ -25,15 +28,29 @@ import { ShelfStyleForm } from "./ShelfStyleForm";
 export const metadata: Metadata = { title: "Settings" };
 
 export default async function SettingsPage() {
-  const [{ me, email, profile, friendships, friendshipsError }, today, shelfPrefs] =
-    await Promise.all([getSettingsData(), localToday(), getShelfPrefs()]);
+  const [
+    {
+      me,
+      email,
+      profile,
+      friendships,
+      friendshipsError,
+      openCodes,
+      sentRequests,
+      incomingRequests,
+      ownedGroups,
+    },
+    today,
+    shelfPrefs,
+  ] = await Promise.all([getSettingsData(), localToday(), getShelfPrefs()]);
   return (
     <>
       <div className="eyebrow">Personalization &amp; friends</div>
       <h1 className="heading">Settings</h1>
       <p className="subtitle">
-        Your library is private. Only friends who accepted a request can see it, and only to read.
-        New here? <Link href="/welcome">Open the getting-started checklist</Link>.
+        Your library is private. Only your friends can see it, and only to read.{" "}
+        <Link href="/privacy">What friends and groups can see</Link>. New here?{" "}
+        <Link href="/welcome">Open the getting-started checklist</Link>.
       </p>
 
       <section className="settings-animal" aria-labelledby="settings-animal-title">
@@ -79,17 +96,26 @@ export default async function SettingsPage() {
             using the app. &ldquo;Log out of all devices&rdquo; ends every session; other devices
             lose access within an hour.
           </p>
+          <div className="cardline" />
+          <h3 className="small-title">Delete account</h3>
+          <p className="tiny">
+            Removes your account and everything in it, permanently. Download a backup first if you
+            want a copy.
+          </p>
+          <DeleteAccountForm ownedGroups={ownedGroups} />
         </section>
         <section className="card" id="friends">
           <h2 className="section-title">Add a friend</h2>
           <p className="section-sub">
             Each person signs up for their own account. Friends see each other&apos;s full profile,
-            read-only, once a request is accepted.
+            read-only.
           </p>
           {friendships.filter((f) => f.state === "accepted").length >= FRIEND_LIMIT && (
             <LimitNote>{LIMIT_REASONS.friends}</LimitNote>
           )}
-          <FriendCodeForms />
+          <FriendEmailForm sent={sentRequests} />
+          <div className="cardline" />
+          <FriendCodeForms openCodes={openCodes} />
         </section>
       </div>
 
@@ -103,10 +129,17 @@ export default async function SettingsPage() {
             <p className="notice error">
               Your friends couldn&apos;t be loaded. Refresh to try again.
             </p>
-          ) : friendships.length === 0 ? (
+          ) : friendships.length === 0 && incomingRequests.length === 0 ? (
             <p className="notice">No friends or requests yet.</p>
           ) : (
-            friendships.map((row) => <FriendRelationship key={row.other_id} row={row} me={me} />)
+            <>
+              {incomingRequests.map((request) => (
+                <IncomingRequestRow key={request.id} request={request} />
+              ))}
+              {friendships.map((row) => (
+                <FriendRelationship key={row.other_id} row={row} me={me} />
+              ))}
+            </>
           )}
           <p className="tiny">
             Unfriending or blocking ends access immediately, but can&apos;t erase screenshots or
@@ -131,8 +164,10 @@ export default async function SettingsPage() {
             </a>
           </div>
           <p className="tiny">
-            The backup contains your books (with reread history), sessions, goals, goal history and
-            shelf settings. It never includes other people&apos;s records.
+            The backup contains your books (with reread history and notes), sessions and session
+            notes, goals, reviews, shelves, reading plans, your likes, comments and group posts,
+            challenges, friends, friend codes and requests you&apos;ve sent. It never includes other
+            people&apos;s records.
           </p>
         </section>
         <section className="card">

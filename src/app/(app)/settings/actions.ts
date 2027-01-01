@@ -2,15 +2,17 @@
 
 import { createClient as createStatelessClient } from "@supabase/supabase-js";
 import { revalidatePath } from "next/cache";
+import { redirect } from "next/navigation";
 import { z } from "zod";
 
 import { AVATARS } from "@/lib/avatars";
 import { rateLimit } from "@/utils/api/rate-limit";
 import { clientToday } from "@/utils/client-date";
 import { supabasePublishableKey, supabaseUrl } from "@/utils/supabase/env";
-import { requireUser, requireVerifiedUser } from "@/utils/supabase/server";
+import { deleteAuthUser } from "@/utils/supabase/account-admin";
+import { createClient, requireUser, requireVerifiedUser } from "@/utils/supabase/server";
 
-export type SettingsState = { error?: string; message?: string; code?: string };
+export type SettingsState = { error?: string; message?: string; code?: string; deleted?: boolean };
 
 const ISO = /^\d{4}-\d{2}-\d{2}$/;
 
@@ -79,16 +81,33 @@ export async function saveTrackingStart(
   };
 }
 
-/** A one-use, seven-day code. Redeeming it sends a request; it never grants access. */
+/** A one-use, seven-day code. Whoever uses it becomes a friend straight away (#7). */
 export async function createFriendCode(): Promise<SettingsState> {
   const { supabase } = await requireVerifiedUser();
   const { data, error } = await supabase.rpc("create_friend_invite");
   if (error || !data) return { error: "Could not create a friend code. Try again later." };
+  revalidatePath("/settings");
   return { message: "Friend code created. It works once, for 7 days.", code: data };
 }
 
+const rowId = z.uuid();
+
+/** Cancel one of your open friend codes, so nobody can use it. */
+export async function cancelFriendCode(id: string): Promise<SettingsState> {
+  if (!rowId.safeParse(id).success) return { error: "Refresh and try again." };
+  const { supabase } = await requireVerifiedUser();
+  const { data, error } = await supabase.rpc("revoke_friend_invite", { p_id: id });
+  if (error) return { error: "Could not cancel this code. Refresh and try again." };
+  revalidatePath("/settings");
+  return {
+    message: data
+      ? "Code cancelled. Nobody can use it now."
+      : "This code was already used or expired.",
+  };
+}
+
 /**
- * Send a friend request with someone's code. Rate-limited per reader (#7);
+ * Use someone's code to become friends at once. Rate-limited per reader (#7);
  * codes are also 122 random bits, single-use and expire.
  */
 export async function redeemFriendCode(
@@ -104,10 +123,69 @@ export async function redeemFriendCode(
       error: `Too many attempts. Try again in ${Math.ceil(limited.retryAfterSeconds / 60)} minutes.`,
     };
   const { error } = await supabase.rpc("request_friendship", { p_code: code });
-  // One message for every failure, so a code's state isn't revealed.
+  // 22023: the friend limit, whose message says why. Otherwise one message for
+  // every failure, so a code's state isn't revealed.
+  if (error?.code === "22023") return { error: error.message };
   if (error) return { error: "That code didn't work. It may be expired, used, or unavailable." };
+  revalidatePath("/", "layout");
+  return { message: "You're now friends. You can see each other's reading." };
+}
+
+const emailSchema = z.email().max(254);
+
+/**
+ * Ask a friend by their exact email (#7). The reply is the same whether or not
+ * the address has an account, so this can't be used to find out who signed up.
+ */
+export async function sendFriendEmailRequest(
+  _prev: SettingsState,
+  formData: FormData,
+): Promise<SettingsState> {
+  const email = String(formData.get("email") ?? "")
+    .trim()
+    .toLowerCase();
+  if (!emailSchema.safeParse(email).success) return { error: "Enter a full email address." };
+  const { supabase, user } = await requireVerifiedUser();
+  const limited = rateLimit(`email-friend:${user.id}`, { limit: 10, windowMs: 15 * 60_000 });
+  if (!limited.ok)
+    return {
+      error: `Too many requests. Try again in ${Math.ceil(limited.retryAfterSeconds / 60)} minutes.`,
+    };
+  const { error } = await supabase.rpc("send_friend_email_request", { p_email: email });
+  // 22023: your own address, or 20 requests already waiting; the message says which.
+  if (error?.code === "22023") return { error: error.message };
+  if (error) return { error: "Could not send the request. Try again later." };
   revalidatePath("/settings");
-  return { message: "Friend request sent. You'll see each other once they accept." };
+  return {
+    message: `Request sent to ${email}. If they have an account, or make one with that address, they'll see it in Settings and can accept.`,
+  };
+}
+
+/** Withdraw a request you sent by email. */
+export async function cancelFriendEmailRequest(id: string): Promise<SettingsState> {
+  if (!rowId.safeParse(id).success) return { error: "Refresh and try again." };
+  const { supabase } = await requireVerifiedUser();
+  const { error } = await supabase.rpc("cancel_friend_email_request", { p_id: id });
+  if (error) return { error: "Could not cancel this request. Refresh and try again." };
+  revalidatePath("/settings");
+  return { message: "Request cancelled." };
+}
+
+/** Accept or decline a request someone sent to your email. */
+export async function respondFriendEmailRequest(
+  id: string,
+  accept: boolean,
+): Promise<SettingsState> {
+  if (!rowId.safeParse(id).success) return { error: "Refresh and try again." };
+  const { supabase } = await requireVerifiedUser();
+  const { error } = await supabase.rpc("respond_friend_email_request", {
+    p_id: id,
+    p_accept: accept,
+  });
+  if (error?.code === "22023") return { error: error.message };
+  if (error) return { error: "This request is no longer available. Refresh to see the latest." };
+  revalidatePath("/", "layout");
+  return { message: accept ? "You're now friends." : "Request declined." };
 }
 
 const FRIEND_ACTIONS = ["accept", "decline", "cancel", "unfriend", "block", "unblock"] as const;
@@ -157,6 +235,20 @@ const passwordSchema = z
   });
 
 /**
+ * Check a reader's password on a throwaway client, so this device's own
+ * session cookies aren't touched. Returns that client and its new session,
+ * or null if the password is wrong.
+ */
+async function checkPassword(userId: string, email: string, password: string) {
+  const checker = createStatelessClient(supabaseUrl, supabasePublishableKey, {
+    auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false },
+  });
+  const { data, error } = await checker.auth.signInWithPassword({ email, password });
+  if (error || data.user?.id !== userId || !data.session) return null;
+  return { checker, session: data.session };
+}
+
+/**
  * Change your password from Settings (#18). Needs the current password, then
  * signs out every other device; this one stays signed in. Rate-limited so the
  * form can't be used to guess the current password.
@@ -174,17 +266,10 @@ export async function changePassword(
       error: `Too many attempts. Try again in ${Math.ceil(limited.retryAfterSeconds / 60)} minutes.`,
     };
   if (!user.email) return { error: "This account has no email to check the password against." };
-  // Check the current password on a throwaway client, so this device's own
-  // session cookies aren't touched. Its session is revoked by "others" below.
-  const checker = createStatelessClient(supabaseUrl, supabasePublishableKey, {
-    auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false },
-  });
-  const { data: fresh, error: wrong } = await checker.auth.signInWithPassword({
-    email: user.email,
-    password: parsed.data.currentPassword,
-  });
-  if (wrong || fresh.user?.id !== user.id || !fresh.session)
-    return { error: "Your current password is incorrect." };
+  // Its session is revoked by "others" below.
+  const checked = await checkPassword(user.id, user.email, parsed.data.currentPassword);
+  if (!checked) return { error: "Your current password is incorrect." };
+  const { checker, session: freshSession } = checked;
   // Change it on that seconds-old session: with Supabase's "Secure password
   // change" on, only a recently signed-in session may change a password
   // without an emailed code, and this device's session may be days old.
@@ -197,8 +282,8 @@ export async function changePassword(
   // Supabase ends every other session when a password changes, this device's
   // included, so this device carries on with the fresh session (new cookies).
   const { error: adopt } = await supabase.auth.setSession({
-    access_token: fresh.session.access_token,
-    refresh_token: fresh.session.refresh_token,
+    access_token: freshSession.access_token,
+    refresh_token: freshSession.refresh_token,
   });
   if (adopt) return { message: "Password changed. Sign in again with your new password." };
   await supabase.auth.signOut({ scope: "others" });
@@ -213,4 +298,46 @@ export async function changePassword(
 export async function signOutEverywhere(): Promise<void> {
   const { supabase } = await requireVerifiedUser();
   await supabase.auth.signOut({ scope: "global" });
+}
+
+const deleteSchema = z.object({
+  password: z.string().min(1, "Enter your password.").max(256),
+  understand: z.literal("on", { error: "Tick the box to confirm." }),
+});
+
+/**
+ * Permanently delete your account (#16). Needs your password and a ticked
+ * confirmation, is rate-limited, then deletes the account on the server with
+ * the secret key; every row of yours cascades. The browser then wipes the
+ * device like a logout.
+ */
+export async function deleteAccount(
+  _prev: SettingsState,
+  formData: FormData,
+): Promise<SettingsState> {
+  const parsed = deleteSchema.safeParse(Object.fromEntries(formData));
+  if (!parsed.success) return { error: parsed.error.issues[0]?.message ?? "Check the form." };
+  const { user } = await requireVerifiedUser();
+  const limited = rateLimit(`delete-account:${user.id}`, { limit: 5, windowMs: 15 * 60_000 });
+  if (!limited.ok)
+    return {
+      error: `Too many attempts. Try again in ${Math.ceil(limited.retryAfterSeconds / 60)} minutes.`,
+    };
+  if (!user.email) return { error: "This account has no email to check the password against." };
+  const checked = await checkPassword(user.id, user.email, parsed.data.password);
+  if (!checked) return { error: "That password is incorrect." };
+  if (!(await deleteAuthUser(user.id)))
+    return { error: "Could not delete your account. Nothing was removed; try again later." };
+  // Cookies are left alone here: changing them re-renders /settings, whose
+  // layout would redirect before the browser could wipe the device. The
+  // browser wipes it, then calls finishAccountDeletion().
+  return { deleted: true };
+}
+
+/** After deleteAccount(): clear this device's auth cookies and leave for /login. */
+export async function finishAccountDeletion(): Promise<never> {
+  const supabase = await createClient();
+  // The account and its sessions are gone; this only removes the cookies.
+  await supabase.auth.signOut({ scope: "local" });
+  redirect("/login?deleted=1");
 }

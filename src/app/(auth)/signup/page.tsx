@@ -22,6 +22,9 @@ export default function SignUpPage() {
       <p className="auth-foot">
         Already have an account? <Link href="/login">Sign in</Link>
       </p>
+      <p className="auth-foot">
+        <Link href="/privacy">Who can see what</Link>
+      </p>
     </>
   );
 }
