@@ -1456,6 +1456,7 @@ export type Database = {
         };
         Returns: string;
       };
+      valid_genres: { Args: { p_genres: string[] }; Returns: boolean };
     };
     Enums: {
       [_ in never]: never;
