@@ -1,11 +1,11 @@
 "use client";
 
-import { useEffect, useRef, useState, useTransition } from "react";
+import { useEffect, useRef, useState, useTransition, type FormEvent } from "react";
 
 import { Avatar } from "@/components/Avatar";
 import { useActionForm } from "@/hooks/useActionForm";
 import { useLocalToday } from "@/hooks/useLocalToday";
-import { useSignOut } from "@/hooks/useSignOut";
+import { clearDeviceData, useSignOut } from "@/hooks/useSignOut";
 import { AVATARS, avatarName } from "@/lib/avatars";
 import { formatDate } from "@/lib/book-display";
 import type {
@@ -21,6 +21,8 @@ import {
   changeFriendship,
   changePassword,
   createFriendCode,
+  deleteAccount,
+  finishAccountDeletion,
   redeemFriendCode,
   respondFriendEmailRequest,
   sendFriendEmailRequest,
@@ -576,5 +578,84 @@ export function SignOutEverywhereButton() {
     <button type="button" className="btn sm" onClick={() => setConfirming(true)}>
       Log out of all devices
     </button>
+  );
+}
+
+/**
+ * Delete your account for good (#16). Names the groups that go with it, asks
+ * for the password and a ticked box, then wipes this device and leaves.
+ */
+export function DeleteAccountForm({
+  ownedGroups,
+}: {
+  ownedGroups: { id: string; name: string }[];
+}) {
+  const [open, setOpen] = useState(false);
+  const [pending, startTransition] = useTransition();
+  const [state, setState] = useState<SettingsState>({});
+  // Step by step, in this order: delete on the server, wipe this device, then
+  // clear the cookies and leave (finishAccountDeletion redirects to /login).
+  const onSubmit = (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    const formData = new FormData(event.currentTarget);
+    startTransition(async () => {
+      const result = await deleteAccount({}, formData);
+      setState(result);
+      if (!result.deleted) return;
+      await clearDeviceData().catch(() => {});
+      await finishAccountDeletion();
+    });
+  };
+  if (state.deleted)
+    return (
+      <p className="notice" role="status">
+        Your account was deleted. Signing you out…
+      </p>
+    );
+  if (!open)
+    return (
+      <button type="button" className="btn sm danger" onClick={() => setOpen(true)}>
+        Delete my account
+      </button>
+    );
+  return (
+    <form className="notice warn confirm-box" onSubmit={onSubmit}>
+      <p>
+        <strong>This deletes your account and everything in it, for good.</strong> Your books,
+        reading sessions, notes, reviews, shelves, goals, likes, comments, posts, challenges,
+        friendships and friend codes are removed, and can&apos;t be brought back. Download a backup
+        first if you want to keep a copy.
+      </p>
+      {ownedGroups.length > 0 && (
+        <p>
+          You own {ownedGroups.length === 1 ? "this group" : "these groups"}, which will be deleted
+          for every member, with all of their posts:{" "}
+          <strong>{ownedGroups.map((g) => g.name).join(", ")}</strong>.
+        </p>
+      )}
+      <div className="formfield">
+        <label htmlFor="delete-password">Your password</label>
+        <input
+          id="delete-password"
+          name="password"
+          type="password"
+          className="input"
+          autoComplete="current-password"
+          required
+        />
+      </div>
+      <label className="inline">
+        <input type="checkbox" name="understand" required /> I understand this can&apos;t be undone.
+      </label>
+      <div className="toolbar form-footer">
+        <button className="btn sm danger" type="submit" disabled={pending}>
+          {pending ? "Deleting…" : "Delete my account forever"}
+        </button>
+        <button type="button" className="btn sm" onClick={() => setOpen(false)}>
+          Keep my account
+        </button>
+      </div>
+      <Result state={state} />
+    </form>
   );
 }

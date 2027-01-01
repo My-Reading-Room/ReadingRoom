@@ -12,6 +12,7 @@ import { localToday } from "@/utils/local-today";
 import { Icon } from "@/components/Icon";
 
 import {
+  DeleteAccountForm,
   FriendCodeForms,
   FriendEmailForm,
   FriendRelationship,
@@ -37,6 +38,7 @@ export default async function SettingsPage() {
       openCodes,
       sentRequests,
       incomingRequests,
+      ownedGroups,
     },
     today,
     shelfPrefs,
@@ -46,7 +48,8 @@ export default async function SettingsPage() {
       <div className="eyebrow">Personalization &amp; friends</div>
       <h1 className="heading">Settings</h1>
       <p className="subtitle">
-        Your library is private. Only your friends can see it, and only to read. New here?{" "}
+        Your library is private. Only your friends can see it, and only to read.{" "}
+        <Link href="/privacy">What friends and groups can see</Link>. New here?{" "}
         <Link href="/welcome">Open the getting-started checklist</Link>.
       </p>
 
@@ -93,6 +96,13 @@ export default async function SettingsPage() {
             using the app. &ldquo;Log out of all devices&rdquo; ends every session; other devices
             lose access within an hour.
           </p>
+          <div className="cardline" />
+          <h3 className="small-title">Delete account</h3>
+          <p className="tiny">
+            Removes your account and everything in it, permanently. Download a backup first if you
+            want a copy.
+          </p>
+          <DeleteAccountForm ownedGroups={ownedGroups} />
         </section>
         <section className="card" id="friends">
           <h2 className="section-title">Add a friend</h2>
@@ -154,8 +164,10 @@ export default async function SettingsPage() {
             </a>
           </div>
           <p className="tiny">
-            The backup contains your books (with reread history), sessions, goals, goal history and
-            shelf settings. It never includes other people&apos;s records.
+            The backup contains your books (with reread history and notes), sessions and session
+            notes, goals, reviews, shelves, reading plans, your likes, comments and group posts,
+            challenges, friends, friend codes and requests you&apos;ve sent. It never includes other
+            people&apos;s records.
           </p>
         </section>
         <section className="card">

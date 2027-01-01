@@ -2,15 +2,17 @@
 
 import { createClient as createStatelessClient } from "@supabase/supabase-js";
 import { revalidatePath } from "next/cache";
+import { redirect } from "next/navigation";
 import { z } from "zod";
 
 import { AVATARS } from "@/lib/avatars";
 import { rateLimit } from "@/utils/api/rate-limit";
 import { clientToday } from "@/utils/client-date";
 import { supabasePublishableKey, supabaseUrl } from "@/utils/supabase/env";
-import { requireUser, requireVerifiedUser } from "@/utils/supabase/server";
+import { deleteAuthUser } from "@/utils/supabase/account-admin";
+import { createClient, requireUser, requireVerifiedUser } from "@/utils/supabase/server";
 
-export type SettingsState = { error?: string; message?: string; code?: string };
+export type SettingsState = { error?: string; message?: string; code?: string; deleted?: boolean };
 
 const ISO = /^\d{4}-\d{2}-\d{2}$/;
 
@@ -233,6 +235,20 @@ const passwordSchema = z
   });
 
 /**
+ * Check a reader's password on a throwaway client, so this device's own
+ * session cookies aren't touched. Returns that client and its new session,
+ * or null if the password is wrong.
+ */
+async function checkPassword(userId: string, email: string, password: string) {
+  const checker = createStatelessClient(supabaseUrl, supabasePublishableKey, {
+    auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false },
+  });
+  const { data, error } = await checker.auth.signInWithPassword({ email, password });
+  if (error || data.user?.id !== userId || !data.session) return null;
+  return { checker, session: data.session };
+}
+
+/**
  * Change your password from Settings (#18). Needs the current password, then
  * signs out every other device; this one stays signed in. Rate-limited so the
  * form can't be used to guess the current password.
@@ -250,17 +266,10 @@ export async function changePassword(
       error: `Too many attempts. Try again in ${Math.ceil(limited.retryAfterSeconds / 60)} minutes.`,
     };
   if (!user.email) return { error: "This account has no email to check the password against." };
-  // Check the current password on a throwaway client, so this device's own
-  // session cookies aren't touched. Its session is revoked by "others" below.
-  const checker = createStatelessClient(supabaseUrl, supabasePublishableKey, {
-    auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false },
-  });
-  const { data: fresh, error: wrong } = await checker.auth.signInWithPassword({
-    email: user.email,
-    password: parsed.data.currentPassword,
-  });
-  if (wrong || fresh.user?.id !== user.id || !fresh.session)
-    return { error: "Your current password is incorrect." };
+  // Its session is revoked by "others" below.
+  const checked = await checkPassword(user.id, user.email, parsed.data.currentPassword);
+  if (!checked) return { error: "Your current password is incorrect." };
+  const { checker, session: freshSession } = checked;
   // Change it on that seconds-old session: with Supabase's "Secure password
   // change" on, only a recently signed-in session may change a password
   // without an emailed code, and this device's session may be days old.
@@ -273,8 +282,8 @@ export async function changePassword(
   // Supabase ends every other session when a password changes, this device's
   // included, so this device carries on with the fresh session (new cookies).
   const { error: adopt } = await supabase.auth.setSession({
-    access_token: fresh.session.access_token,
-    refresh_token: fresh.session.refresh_token,
+    access_token: freshSession.access_token,
+    refresh_token: freshSession.refresh_token,
   });
   if (adopt) return { message: "Password changed. Sign in again with your new password." };
   await supabase.auth.signOut({ scope: "others" });
@@ -289,4 +298,46 @@ export async function changePassword(
 export async function signOutEverywhere(): Promise<void> {
   const { supabase } = await requireVerifiedUser();
   await supabase.auth.signOut({ scope: "global" });
+}
+
+const deleteSchema = z.object({
+  password: z.string().min(1, "Enter your password.").max(256),
+  understand: z.literal("on", { error: "Tick the box to confirm." }),
+});
+
+/**
+ * Permanently delete your account (#16). Needs your password and a ticked
+ * confirmation, is rate-limited, then deletes the account on the server with
+ * the secret key; every row of yours cascades. The browser then wipes the
+ * device like a logout.
+ */
+export async function deleteAccount(
+  _prev: SettingsState,
+  formData: FormData,
+): Promise<SettingsState> {
+  const parsed = deleteSchema.safeParse(Object.fromEntries(formData));
+  if (!parsed.success) return { error: parsed.error.issues[0]?.message ?? "Check the form." };
+  const { user } = await requireVerifiedUser();
+  const limited = rateLimit(`delete-account:${user.id}`, { limit: 5, windowMs: 15 * 60_000 });
+  if (!limited.ok)
+    return {
+      error: `Too many attempts. Try again in ${Math.ceil(limited.retryAfterSeconds / 60)} minutes.`,
+    };
+  if (!user.email) return { error: "This account has no email to check the password against." };
+  const checked = await checkPassword(user.id, user.email, parsed.data.password);
+  if (!checked) return { error: "That password is incorrect." };
+  if (!(await deleteAuthUser(user.id)))
+    return { error: "Could not delete your account. Nothing was removed; try again later." };
+  // Cookies are left alone here: changing them re-renders /settings, whose
+  // layout would redirect before the browser could wipe the device. The
+  // browser wipes it, then calls finishAccountDeletion().
+  return { deleted: true };
+}
+
+/** After deleteAccount(): clear this device's auth cookies and leave for /login. */
+export async function finishAccountDeletion(): Promise<never> {
+  const supabase = await createClient();
+  // The account and its sessions are gone; this only removes the cookies.
+  await supabase.auth.signOut({ scope: "local" });
+  redirect("/login?deleted=1");
 }
