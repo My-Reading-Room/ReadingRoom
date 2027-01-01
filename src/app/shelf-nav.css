@@ -625,9 +625,15 @@
   margin-bottom: 24px;
 }
 .avatar-picker fieldset {
-  margin: 0;
+  margin: 0 0 18px;
   padding: 0;
   border: 0;
+}
+.avatar-picker legend {
+  padding: 0;
+  margin-bottom: 4px;
+  font: 26px/1.1 var(--font-heading);
+  color: var(--color-primary-dark);
 }
 .avatar-grid {
   display: grid;

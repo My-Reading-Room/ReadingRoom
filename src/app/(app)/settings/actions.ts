@@ -31,7 +31,7 @@ export async function saveProfile(
   return { message: "Display name updated." };
 }
 
-// "" means "use my initials again"; anything else must be one of the sixteen animals.
+// "" means "use my initials again"; anything else must be an animal or pet on the lists.
 const avatarSchema = z.union([z.enum(AVATARS), z.literal("")]);
 
 /** Save the reader's animal (or clear it). RLS limits the update to their own profile. */

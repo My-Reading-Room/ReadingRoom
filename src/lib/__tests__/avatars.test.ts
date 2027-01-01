@@ -4,7 +4,7 @@ import { readdirSync, readFileSync } from "node:fs";
 import { test } from "vitest";
 import assert from "node:assert/strict";
 
-import { AVATARS, avatarName, isAvatar } from "@/lib/avatars";
+import { ANIMALS, AVATARS, avatarName, isAvatar, PETS } from "@/lib/avatars";
 
 const migrations = new URL("../../../supabase/migrations/", import.meta.url);
 const file = readdirSync(migrations).find((f) => f.endsWith("_profile_avatars.sql"));
@@ -21,6 +21,11 @@ test("every animal fits the database's format check, and has its picture", () =>
     assert.ok(readFileSync(new URL(`${id}.svg`, pictures)).length > 0, `${id}.svg is missing`);
   }
   assert.equal(new Set(AVATARS).size, AVATARS.length, "no duplicates");
+});
+
+test("pets are listed apart from the animals", () => {
+  assert.deepEqual([...PETS], ["zula", "bodie"]);
+  assert.ok(!PETS.some((p) => (ANIMALS as readonly string[]).includes(p)));
 });
 
 test("only animals on the list count as an avatar", () => {

@@ -6,7 +6,7 @@ import { Avatar } from "@/components/Avatar";
 import { useActionForm } from "@/hooks/useActionForm";
 import { useLocalToday } from "@/hooks/useLocalToday";
 import { useSignOut } from "@/hooks/useSignOut";
-import { AVATARS, avatarName } from "@/lib/avatars";
+import { ANIMALS, avatarName, PETS, type AvatarId } from "@/lib/avatars";
 import type { FriendRow } from "@/lib/friendship";
 
 import {
@@ -30,31 +30,40 @@ function Result({ state }: { state: SettingsState }) {
 }
 
 /**
- * Pick one of the sixteen animals (or initials) as a fieldset of real radio
- * buttons: arrow keys and screen readers work without extra code. The choice
- * is marked by a gold patch, bold text and an underline, not colour alone.
+ * Pick an animal, a pet or your initials: one set of real radio buttons under
+ * three headings, so arrow keys and screen readers work without extra code. The
+ * choice is marked by a gold patch, bold text and an underline, not colour alone.
  */
 export function AvatarPicker({ name, current }: { name: string; current: string | null }) {
   const { state, pending, onSubmit } = useActionForm<SettingsState>(saveAvatar, {});
   const [choice, setChoice] = useState(current ?? "");
+  const group = (title: string, ids: readonly AvatarId[]) => (
+    <fieldset>
+      <legend>{title}</legend>
+      <div className="avatar-grid">
+        {ids.map((id) => (
+          <label key={id} className="avatar-option">
+            <input
+              type="radio"
+              name="avatar"
+              value={id}
+              checked={choice === id}
+              onChange={() => setChoice(id)}
+            />
+            <Avatar name={name} avatar={id} size={56} />
+            <span>{avatarName(id)}</span>
+          </label>
+        ))}
+      </div>
+    </fieldset>
+  );
   return (
     <form onSubmit={onSubmit} className="avatar-picker">
+      {group("Animals", ANIMALS)}
+      {group("Pets", PETS)}
       <fieldset>
-        <legend className="sr-only">Your animal</legend>
+        <legend>Initials</legend>
         <div className="avatar-grid">
-          {AVATARS.map((id) => (
-            <label key={id} className="avatar-option">
-              <input
-                type="radio"
-                name="avatar"
-                value={id}
-                checked={choice === id}
-                onChange={() => setChoice(id)}
-              />
-              <Avatar name={name} avatar={id} size={56} />
-              <span>{avatarName(id)}</span>
-            </label>
-          ))}
           <label className="avatar-option">
             <input
               type="radio"
