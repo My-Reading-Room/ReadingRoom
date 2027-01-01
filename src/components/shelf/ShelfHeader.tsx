@@ -31,9 +31,11 @@ export function useCurrentBookId(): string | null {
 }
 
 /**
- * Laptop header on every page: name, menu, Log reading, the reader's avatar
- * (to Settings) and a scrolling shelf of their books on the green wall, with
- * filters and search beneath. Hidden on phones, where ShelfStack takes over.
+ * Laptop header on every page: a bar with the name, menu, Log reading and the
+ * reader's avatar (to Settings) that stays at the top of the window, then a
+ * scrolling shelf of their books with filters and search, which scrolls away.
+ * They are siblings because a sticky bar can't outlive its parent. Hidden on
+ * phones, where ShelfStack takes over.
  */
 export function ShelfHeader({ books, prefs, name, avatar, loading }: ShelfChromeData) {
   const pathname = usePathname();
@@ -77,8 +79,8 @@ export function ShelfHeader({ books, prefs, name, avatar, loading }: ShelfChrome
   }
 
   return (
-    <header className="shelf-header">
-      <div className="shelf-header-wall paint-wall">
+    <>
+      <header className="shelf-topbar paint-wall">
         <div className="shelf-header-bar">
           <Link className="shelf-brand" href="/">
             {/* The words name the link, so the mark beside them is decorative. */}
@@ -112,100 +114,104 @@ export function ShelfHeader({ books, prefs, name, avatar, loading }: ShelfChrome
             <Avatar name={name} avatar={avatar} size={44} />
           </Link>
         </div>
+      </header>
 
-        <div className="shelf-row-wrap">
-          {overflows && (
-            <>
-              <button
-                type="button"
-                className="shelf-arrow left"
-                aria-label="Scroll shelf left"
-                onClick={() => slide(-1)}
-              >
-                <svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true">
-                  <path d="M15 4l-8 8 8 8" />
-                </svg>
-              </button>
-              <button
-                type="button"
-                className="shelf-arrow right"
-                aria-label="Scroll shelf right"
-                onClick={() => slide(1)}
-              >
-                <svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true">
-                  <path d="M9 4l8 8-8 8" />
-                </svg>
-              </button>
-            </>
-          )}
-          <div ref={scroller} className="shelf-scroller">
-            <ul className="shelf-row" aria-label="Your library" aria-busy={loading || undefined}>
-              {list.slice(0, shown).map((book, i) => (
-                <ShelfItem
-                  key={book.id}
-                  book={book}
-                  cover={showsCover(prefs.display_mode, book)}
-                  current={book.id === currentId}
-                  decorAfter={plain ? decorAfter(prefs.decor, i) : null}
-                />
-              ))}
-              {!done && <li ref={sentinel} className="shelf-sentinel" aria-hidden="true" />}
-              {!list.length && !loading && (
-                <li className="shelf-empty">
-                  {books.length ? (
-                    "No books match that."
-                  ) : (
-                    <>
-                      Your shelf is empty. <Link href="/books/add">Add your first book</Link>
-                    </>
-                  )}
-                </li>
-              )}
-            </ul>
+      <section className="shelf-header" aria-label="Your shelf">
+        <div className="shelf-header-wall paint-wall">
+          <div className="shelf-row-wrap">
+            {overflows && (
+              <>
+                <button
+                  type="button"
+                  className="shelf-arrow left"
+                  aria-label="Scroll shelf left"
+                  onClick={() => slide(-1)}
+                >
+                  <svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true">
+                    <path d="M15 4l-8 8 8 8" />
+                  </svg>
+                </button>
+                <button
+                  type="button"
+                  className="shelf-arrow right"
+                  aria-label="Scroll shelf right"
+                  onClick={() => slide(1)}
+                >
+                  <svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true">
+                    <path d="M9 4l8 8-8 8" />
+                  </svg>
+                </button>
+              </>
+            )}
+            <div ref={scroller} className="shelf-scroller">
+              <ul className="shelf-row" aria-label="Your library" aria-busy={loading || undefined}>
+                {list.slice(0, shown).map((book, i) => (
+                  <ShelfItem
+                    key={book.id}
+                    book={book}
+                    cover={showsCover(prefs.display_mode, book)}
+                    current={book.id === currentId}
+                    decorAfter={plain ? decorAfter(prefs.decor, i) : null}
+                  />
+                ))}
+                {!done && <li ref={sentinel} className="shelf-sentinel" aria-hidden="true" />}
+                {!list.length && !loading && (
+                  <li className="shelf-empty">
+                    {books.length ? (
+                      "No books match that."
+                    ) : (
+                      <>
+                        Your shelf is empty. <Link href="/books/add">Add your first book</Link>
+                      </>
+                    )}
+                  </li>
+                )}
+              </ul>
+            </div>
+            <div
+              className="shelf-plank"
+              aria-hidden="true"
+              style={{ background: SHELF_BOARD[prefs.finish] ?? SHELF_BOARD.walnut }}
+            />
           </div>
-          <div
-            className="shelf-plank"
-            aria-hidden="true"
-            style={{ background: SHELF_BOARD[prefs.finish] ?? SHELF_BOARD.walnut }}
-          />
         </div>
-      </div>
 
-      <div className="shelf-tools">
-        <div className="shelf-filters" role="group" aria-label="Show on the shelf">
-          {HEADER_FILTERS.map(([id, label]) => (
-            <button
-              key={id}
-              type="button"
-              aria-pressed={filter === id}
-              onClick={() => {
-                setFilter(id);
-                scroller.current?.scrollTo({ left: 0 });
-              }}
-            >
-              {label}{" "}
-              {!loading && <span className="shelf-count">{shelfFilterCount(books, id)}</span>}
-            </button>
-          ))}
+        <div className="shelf-tools">
+          <div className="shelf-filters" role="group" aria-label="Show on the shelf">
+            {HEADER_FILTERS.map(([id, label]) => (
+              <button
+                key={id}
+                type="button"
+                aria-pressed={filter === id}
+                onClick={() => {
+                  setFilter(id);
+                  scroller.current?.scrollTo({ left: 0 });
+                }}
+              >
+                {label}{" "}
+                {!loading && <span className="shelf-count">{shelfFilterCount(books, id)}</span>}
+              </button>
+            ))}
+          </div>
+          <div className="shelf-actions">
+            <input
+              type="search"
+              className="shelf-search"
+              aria-label="Find a book on your shelf"
+              placeholder="Find a book"
+              value={query}
+              onChange={(e) => setQuery(e.target.value)}
+            />
+            <Link className="btn-link" href="/books">
+              See every book
+            </Link>
+            <Link className="btn-link" href="/books/add">
+              Add a book
+            </Link>
+          </div>
         </div>
-        <div className="shelf-actions">
-          <input
-            type="search"
-            className="shelf-search"
-            aria-label="Find a book on your shelf"
-            placeholder="Find a book"
-            value={query}
-            onChange={(e) => setQuery(e.target.value)}
-          />
-          <Link className="btn-link" href="/books">
-            See every book
-          </Link>
-          <Link className="btn-link" href="/books/add">
-            Add a book
-          </Link>
-        </div>
-      </div>
-    </header>
+      </section>
+    </>
   );
 }
 
