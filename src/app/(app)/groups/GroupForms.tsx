@@ -16,7 +16,7 @@ import {
   type GroupActionState,
 } from "./actions";
 
-function Notice({ state }: { state: GroupActionState }) {
+export function Notice({ state }: { state: GroupActionState }) {
   if (state.error)
     return (
       <p className="notice error" role="alert">
@@ -31,7 +31,7 @@ function Notice({ state }: { state: GroupActionState }) {
 }
 
 /** A button that asks in the page before running a destructive action. */
-function ConfirmButton({
+export function ConfirmButton({
   label,
   question,
   confirmLabel,

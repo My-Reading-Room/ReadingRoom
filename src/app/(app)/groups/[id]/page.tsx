@@ -23,7 +23,9 @@ import {
   PostComposer,
   RemoveMemberButton,
 } from "../GroupForms";
+import { SeasonView } from "../SeasonView";
 
+const VIEWS = ["posts", "activity", "leaderboard"] as const;
 const one = (v: string | string[] | undefined) => (typeof v === "string" ? v : undefined);
 
 export async function generateMetadata({ params }: PageProps<"/groups/[id]">): Promise<Metadata> {
@@ -33,7 +35,8 @@ export async function generateMetadata({ params }: PageProps<"/groups/[id]">): P
 
 /**
  * A group: members, posts, and members' reading activity. ?view=activity
- * switches to activity, which pages through /api/feed on "Show older".
+ * switches to activity, which pages through /api/feed on "Show older", and
+ * ?view=leaderboard to the group's reading seasons.
  */
 export default async function GroupPage({ params, searchParams }: PageProps<"/groups/[id]">) {
   const [{ id }, query, { claims }] = await Promise.all([params, searchParams, requireUser()]);
@@ -41,7 +44,7 @@ export default async function GroupPage({ params, searchParams }: PageProps<"/gr
   if (!group) notFound();
   const me = claims.sub;
   const isOwner = group.owner_id === me;
-  const view = one(query.view) === "activity" ? "activity" : "posts";
+  const view = VIEWS.find((v) => v === one(query.view)) ?? "posts";
   const nameOf = new Map(group.members.map((m) => [m.id, m.id === me ? "You" : m.name]));
   const friends = await getMyFriends();
   const memberIds = new Set(group.members.map((m) => m.id));
@@ -52,6 +55,7 @@ export default async function GroupPage({ params, searchParams }: PageProps<"/gr
         [
           ["posts", "Posts", `/groups/${id}`],
           ["activity", "Reading activity", `/groups/${id}?view=activity`],
+          ["leaderboard", "Leaderboard", `/groups/${id}?view=leaderboard`],
         ] as const
       ).map(([key, label, href]) => (
         <Link
@@ -110,8 +114,16 @@ export default async function GroupPage({ params, searchParams }: PageProps<"/gr
       {tabs}
       {view === "posts" ? (
         <Posts groupId={id} viewerId={me} isOwner={isOwner} nameOf={nameOf} />
-      ) : (
+      ) : view === "activity" ? (
         <Activity groupId={id} viewerId={me} />
+      ) : (
+        <SeasonView
+          group={group}
+          me={me}
+          seasonId={one(query.season)}
+          playerId={one(query.player)}
+          showAll={one(query.all) === "1"}
+        />
       )}
     </>
   );

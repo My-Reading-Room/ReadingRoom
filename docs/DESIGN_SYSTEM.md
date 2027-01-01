@@ -92,6 +92,7 @@ kept outside the repo. When the icons change, raise `VERSION` in `public/sw.js`.
 | `Avatar` | `src/components/` | The reader's picture (`public/avatars/*.svg`, grouped by theme in `src/lib/avatars.ts`; the picker in Settings shows one theme at a time) or their initials |
 | `Surroundings` | `src/components/` | Around the app and sign-in layouts: sets the wall shade by time of day, and gives drawings the time and season through `useSurroundings()`. Both come from the clock and time zone only (`src/lib/surroundings.ts`) |
 | `ShelfCat`, `ShelfPlant`, `ShelfWindow` | `src/components/shelf/` | Shelf ornaments that follow the time of day and season |
+| `SeasonBoard` | `src/app/(app)/groups/` | Group leaderboard: podium, ranking and each player's points; rules and scoring in `src/lib/season.ts` |
 | `TodayScene` | `src/components/` | Goal drawing by Insights' five times of day: mug (morning), sun (midday), flower (afternoon), sunset (evening), `TodayCandle` (night), each with a goal-met ending and the season around it (`SeasonTouches.tsx`); the caption beside it states the numbers |
 | `WeekStack` | `src/app/(app)/today/` | This week's minutes stacked by book, values written as text |
 
