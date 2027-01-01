@@ -1,5 +1,8 @@
 import type { TimeOfDayId } from "@/lib/reading-habits";
 
+import type { YearSeason } from "@/lib/surroundings";
+
+import { SeasonAround } from "./SeasonTouches";
 import { TodayCandle } from "./TodayCandle";
 
 /**
@@ -7,18 +10,29 @@ import { TodayCandle } from "./TodayCandle";
  * drink up in the morning, a sun to raise at midday, a flower to grow in the
  * afternoon, a sunset in the evening, a candle to burn down at night. Each has
  * its own "goal met" ending (empty mug, full rays, full bloom, first star,
- * candle out under a night sky). The caption states the numbers and the
+ * candle out under a night sky). The season is around it (snow, tulips, a
+ * sunflower, falling leaves) and in the flower and the hills. The caption states the numbers and the
  * ending, so the drawings are decorative.
  */
-export function TodayScene(props: { part: TimeOfDayId; minutes: number; target: number }) {
-  if (props.part === "morning") return <Mug {...props} />;
-  if (props.part === "midday") return <Sun {...props} />;
-  if (props.part === "afternoon") return <Flower {...props} />;
-  if (props.part === "evening") return <Sunset {...props} />;
-  return <TodayCandle {...props} />;
+export function TodayScene({ part, ...props }: Props & { part: TimeOfDayId }) {
+  const Scene = SCENES[part];
+  return (
+    <svg viewBox="-38 0 196 250" aria-hidden="true" className="today-scene">
+      {props.season && <SeasonAround season={props.season} time={part} />}
+      <Scene {...props} />
+    </svg>
+  );
 }
 
-type Props = { minutes: number; target: number };
+const SCENES = {
+  morning: Mug,
+  midday: Sun,
+  afternoon: Flower,
+  evening: Sunset,
+  night: TodayCandle,
+};
+
+type Props = { minutes: number; target: number; season: YearSeason | null };
 const share = ({ minutes, target }: Props) => Math.min(1, Math.max(0, minutes / target));
 
 /** A mug seen in cutaway: the coffee goes down as minutes add up, and steams until it is gone. */
@@ -28,7 +42,7 @@ function Mug(props: Props) {
   // Coffee runs from y=128 (full) down to y=214 (gone).
   const top = Math.round(128 + done * 86);
   return (
-    <svg viewBox="0 0 120 250" width="118" aria-hidden="true" className="today-scene">
+    <svg viewBox="0 0 120 250" width="120" height="250">
       <g filter="url(#paint)">
         <path d="M8 228H104C100 238 84 243 56 243C28 243 12 238 8 228Z" fill="#9c432b" />
         <path
@@ -67,7 +81,7 @@ function Sun(props: Props) {
   // From half hidden behind the book (y=196) up to its dashed mark (y=78).
   const y = Math.round(196 - done * 118);
   return (
-    <svg viewBox="0 0 120 250" width="118" aria-hidden="true" className="today-scene">
+    <svg viewBox="0 0 120 250" width="120" height="250">
       {met ? (
         <g className="scene-rays" stroke="#e08a3a" strokeWidth="5" strokeLinecap="round">
           {Array.from({ length: 12 }, (_, i) => (
@@ -112,8 +126,17 @@ function Sun(props: Props) {
   );
 }
 
+// Petals (two shades) and centre: poinsettia, blossom, sunflower, chrysanthemum.
+const BLOOM: Record<YearSeason, [string, string, string]> = {
+  winter: ["#9c432b", "#c75f45", "#e3a857"],
+  spring: ["#d98a94", "#eab0b4", "#e3a857"],
+  summer: ["#e3a857", "#f0c35a", "#6b3d1f"],
+  fall: ["#c7772e", "#d99343", "#9c432b"],
+};
+
 /** A flower in a pot: the stem climbs to its dashed mark, then the bud opens. */
 function Flower(props: Props) {
+  const [petal, light, middle] = BLOOM[props.season ?? "winter"];
   const done = share(props);
   const met = done >= 1;
   // The bud rises from just above the soil (y=174) to its mark (y=62).
@@ -126,7 +149,7 @@ function Flower(props: Props) {
       />
     );
   return (
-    <svg viewBox="0 0 120 250" width="118" aria-hidden="true" className="today-scene">
+    <svg viewBox="0 0 120 250" width="120" height="250">
       {!met && (
         <circle
           cx="60"
@@ -158,17 +181,17 @@ function Flower(props: Props) {
                 cy="38"
                 rx="11"
                 ry="18"
-                fill={i % 2 ? "#c75f45" : "#9c432b"}
+                fill={i % 2 ? light : petal}
                 transform={`rotate(${i * 45} 60 62)`}
               />
             ))}
-            <circle cx="60" cy="62" r="13" fill="#e3a857" />
+            <circle cx="60" cy="62" r="13" fill={middle} />
           </g>
         ) : (
           <>
             <path
               d={`M60 ${y - 20}C72 ${y - 8} 70 ${y + 4} 60 ${y + 6}C50 ${y + 4} 48 ${y - 8} 60 ${y - 20}Z`}
-              fill="#9c432b"
+              fill={petal}
             />
             <path
               d={`M49 ${y - 4}C54 ${y + 2} 66 ${y + 2} 71 ${y - 4}C71 ${y + 6} 66 ${y + 9} 60 ${y + 9}C54 ${y + 9} 49 ${y + 6} 49 ${y - 4}Z`}
@@ -183,14 +206,23 @@ function Flower(props: Props) {
   );
 }
 
+// The far hill and the near one.
+const HILLS: Record<YearSeason, [string, string]> = {
+  winter: ["#a9c4cc", "#e3edee"],
+  spring: ["#7baf8d", "#4b7a5b"],
+  summer: ["#4b7a5b", "#1f4131"],
+  fall: ["#c7772e", "#7a4a26"],
+};
+
 /** A sun going down behind the hills; at the goal it is gone and the first star is out. */
 function Sunset(props: Props) {
+  const [far, near] = HILLS[props.season ?? "summer"];
   const done = share(props);
   const met = done >= 1;
   // From high in the sky (y=62) to behind the hills (y=206).
   const y = Math.round(62 + done * 144);
   return (
-    <svg viewBox="0 0 120 250" width="118" aria-hidden="true" className="today-scene">
+    <svg viewBox="0 0 120 250" width="120" height="250">
       {met && (
         <g className="candle-night">
           <path
@@ -214,8 +246,8 @@ function Sunset(props: Props) {
             <circle cx="56" cy={y - 4} r="19" fill="#e3a857" />
           </>
         )}
-        <path d="M2 206C20 184 40 180 62 194C80 180 102 182 118 198V242H2Z" fill="#4b7a5b" />
-        <path d="M2 222C26 206 52 206 74 216C92 208 106 208 118 214V244H2Z" fill="#1f4131" />
+        <path d="M2 206C20 184 40 180 62 194C80 180 102 182 118 198V242H2Z" fill={far} />
+        <path d="M2 222C26 206 52 206 74 216C92 208 106 208 118 214V244H2Z" fill={near} />
       </g>
     </svg>
   );

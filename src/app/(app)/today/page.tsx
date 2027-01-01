@@ -5,7 +5,6 @@ import { BookCover } from "@/components/BookCover";
 import { getInsightsData } from "@/data/insights";
 import { getLatestFriendUpdate } from "@/data/today";
 import { dailyGoalForYear } from "@/lib/insights-period";
-import { timeBucket } from "@/lib/reading-habits";
 import { completedBooksInYear } from "@/lib/reading-history";
 import { dailyReadingGoalStats } from "@/lib/reading-metrics";
 import {
@@ -20,7 +19,7 @@ import {
 } from "@/lib/today";
 import { anchoredGoalHistory, profileTrackingStart } from "@/lib/tracking-start";
 import type { ReadingSession, UserBook } from "@/lib/types";
-import { localHour, localToday } from "@/utils/local-today";
+import { localSurroundings, localToday } from "@/utils/local-today";
 
 import { TodayScene } from "@/components/TodayScene";
 import { WeekStack } from "./WeekStack";
@@ -34,7 +33,7 @@ export const metadata: Metadata = { title: "Today" };
  */
 export default async function TodayPage() {
   const today = await localToday();
-  const part = timeBucket((await localHour()) * 60);
+  const { time: part, season } = await localSurroundings();
   const [data, friend] = await Promise.all([getInsightsData(), getLatestFriendUpdate(today)]);
   const year = Number(today.slice(0, 4));
   const trackingStart = profileTrackingStart(data.profile);
@@ -99,7 +98,12 @@ export default async function TodayPage() {
           )}
         </div>
         <div className={goal.metToday ? "today-goal is-met" : "today-goal"}>
-          <TodayScene part={part} minutes={goal.todayMinutes} target={goal.targetMinutes} />
+          <TodayScene
+            part={part}
+            season={season}
+            minutes={goal.todayMinutes}
+            target={goal.targetMinutes}
+          />
           <p className="hand-note">
             {goal.metToday ? (
               <>

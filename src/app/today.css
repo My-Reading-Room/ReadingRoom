@@ -98,7 +98,7 @@
   gap: 4px;
 }
 .today-goal .today-scene {
-  width: 92px;
+  width: 150px;
   height: auto;
 }
 .today-goal .hand-note {
@@ -109,7 +109,7 @@
 /* The scene is bigger once the goal is met, and nothing loops for long: steam
    settles after about five seconds, the candle goes out once. */
 .today-goal.is-met .today-scene {
-  width: 124px;
+  width: 202px;
 }
 .candle-flame.out {
   opacity: 0;
@@ -428,7 +428,7 @@
     gap: 18px;
   }
   .today-goal.is-met .today-scene {
-    width: 92px;
+    width: 150px;
   }
   .week-stack-head h2 {
     font-size: 29px;

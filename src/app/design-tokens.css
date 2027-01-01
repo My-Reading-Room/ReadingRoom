@@ -8,6 +8,11 @@
   --color-text: #26352b;
   --color-muted: #55604f;
   --color-primary-dark: #1f4131; /* headings and the green wall */
+  /* The wall at other times of day (data-time, paint.css). */
+  --wall-morning: #2b5744;
+  --wall-afternoon: #3a4727;
+  --wall-evening: #4a3148;
+  --wall-night: #1b2b42;
   --color-primary: #9c432b; /* clay: main buttons and progress (was green) */
   --color-link: #8f3c25; /* links and the selected tab */
   --color-accent: #e3a857; /* gold: never text on paper (1.8) */

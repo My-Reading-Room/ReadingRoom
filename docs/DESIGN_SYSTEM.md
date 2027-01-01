@@ -26,7 +26,7 @@ fixed hex values (charts in SVG attributes are the exception; they use the same 
 | `--color-background` | `#f5efdf` | Paper behind everything |
 | `--color-text` | `#26352b` | Body text |
 | `--color-muted` | `#55604f` | Quieter text |
-| `--color-primary-dark` | `#1f4131` | Headings, the green wall |
+| `--color-primary-dark` | `#1f4131` | Headings, the green wall (`--wall-*` at other times of day) |
 | `--color-primary` | `#9c432b` | Clay: main buttons, progress (it was green before 2026) |
 | `--color-link` | `#8f3c25` | Links, the selected tab |
 | `--color-accent` | `#e3a857` | Gold: Log reading button, first book in charts. **Never text on paper** (1.8:1) |
@@ -90,7 +90,9 @@ kept outside the repo. When the icons change, raise `VERSION` in `public/sw.js`.
 | `PhoneNav` | `src/components/shelf/` | Today, Insights, Log (gold), Friends, Groups |
 | `BookCover` | `src/components/` | While loading: the spine colour, painted, no text. Loaded: the image. No cover or a failed one: the spine's brush texture with title and author |
 | `Avatar` | `src/components/` | The reader's picture (`public/avatars/*.svg`, grouped by theme in `src/lib/avatars.ts`; the picker in Settings shows one theme at a time) or their initials |
-| `TodayScene` | `src/components/` | Goal drawing by Insights' five times of day: mug (morning), sun (midday), flower (afternoon), sunset (evening), `TodayCandle` (night), each with a goal-met ending; the caption beside it states the numbers |
+| `Surroundings` | `src/components/` | Around the app and sign-in layouts: sets the wall shade by time of day, and gives drawings the time and season through `useSurroundings()`. Both come from the clock and time zone only (`src/lib/surroundings.ts`) |
+| `ShelfCat`, `ShelfPlant`, `ShelfWindow` | `src/components/shelf/` | Shelf ornaments that follow the time of day and season |
+| `TodayScene` | `src/components/` | Goal drawing by Insights' five times of day: mug (morning), sun (midday), flower (afternoon), sunset (evening), `TodayCandle` (night), each with a goal-met ending and the season around it (`SeasonTouches.tsx`); the caption beside it states the numbers |
 | `WeekStack` | `src/app/(app)/today/` | This week's minutes stacked by book, values written as text |
 
 There is no drag-to-arrange view (removed 2026-12-29); `user_books.shelf_order` is kept and

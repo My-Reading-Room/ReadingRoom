@@ -16,10 +16,29 @@
   overflow: hidden;
 }
 
-/* Green wall panel (header, phone nav). Pair with cream text (10.0 contrast). */
+/* Wall panel (header, phone nav), green unless the time of day says otherwise.
+   Pair with cream text: 8:1 or better on every shade. */
 .paint-wall {
-  background: var(--color-primary-dark) url("/textures/wall.webp") repeat;
+  background: var(--wall, var(--color-primary-dark)) url("/textures/wall.webp") repeat;
   color: var(--color-cream);
+}
+
+/* The light in the room, from <Surroundings>. Midday is the plain green. */
+[data-time="morning"] {
+  --wall: var(--wall-morning);
+}
+[data-time="afternoon"] {
+  --wall: var(--wall-afternoon);
+}
+[data-time="evening"] {
+  --wall: var(--wall-evening);
+}
+[data-time="night"] {
+  --wall: var(--wall-night);
+}
+/* A wrapper that only carries data-time and takes no part in layout. */
+.surroundings {
+  display: contents;
 }
 
 /* Any element with a painted patch behind its content; set --paint to recolour. */

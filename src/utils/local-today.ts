@@ -2,6 +2,7 @@ import "server-only";
 
 import { cookies } from "next/headers";
 
+import { surroundingsAt, type Surroundings } from "@/lib/surroundings";
 import type { IsoDate } from "@/lib/types";
 
 export const TIME_ZONE_COOKIE = "rr_tz";
@@ -30,22 +31,10 @@ export async function localToday(now = new Date()): Promise<IsoDate> {
   return (zone && zone.length <= 64 && dateInZone(zone, now)) || now.toISOString().slice(0, 10);
 }
 
-/** The reader's local hour (0 to 23) on the server; same zone and fallback as localToday. */
-export async function localHour(now = new Date()): Promise<number> {
+/** The reader's time of day and season on the server; same zone and fallback as localToday. */
+export async function localSurroundings(now = new Date()): Promise<Surroundings> {
   const zone = (await cookies()).get(TIME_ZONE_COOKIE)?.value;
-  try {
-    if (zone && zone.length <= 64)
-      return Number(
-        new Intl.DateTimeFormat("en-US", {
-          timeZone: zone,
-          hour: "numeric",
-          hourCycle: "h23",
-        }).format(now),
-      );
-  } catch {
-    // Not a zone this runtime knows.
-  }
-  return now.getUTCHours();
+  return surroundingsAt(now, zone && zone.length <= 64 ? zone : "UTC");
 }
 
 /**

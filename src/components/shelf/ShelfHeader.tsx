@@ -22,7 +22,7 @@ import {
 
 import { BookSpine } from "./BookSpine";
 import { isNavActive, MAIN_NAV } from "./nav-items";
-import { ShelfCat, ShelfPlant } from "./ShelfDecor";
+import { ShelfCat, ShelfPlant, ShelfWindow } from "./ShelfDecor";
 
 /** The /books/[id] being viewed, so its spine can stand lifted. */
 export function useCurrentBookId(): string | null {
@@ -215,12 +215,13 @@ export function ShelfHeader({ books, prefs, name, avatar, loading }: ShelfChrome
   );
 }
 
-type Decor = "cat" | "plant" | null;
+type Decor = "cat" | "plant" | "window" | null;
 
-/** Ornaments sit after the 2nd and 7th books, as in the design. */
+/** Ornaments sit after the 2nd and 7th books, as in the design, with a window after the 4th. */
 function decorAfter(decor: string, index: number): Decor {
   if (decor === "minimal") return null;
   if (index === 1) return decor === "cozy" ? "cat" : "plant";
+  if (index === 3) return "window";
   if (index === 6) return "plant";
   return null;
 }
@@ -254,7 +255,13 @@ function ShelfItem({
       </li>
       {decorAfter && (
         <li className="shelf-item is-decor" aria-hidden="true">
-          {decorAfter === "cat" ? <ShelfCat /> : <ShelfPlant />}
+          {decorAfter === "cat" ? (
+            <ShelfCat />
+          ) : decorAfter === "window" ? (
+            <ShelfWindow />
+          ) : (
+            <ShelfPlant />
+          )}
         </li>
       )}
     </>

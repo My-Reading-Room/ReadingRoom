@@ -11,7 +11,7 @@ export function TodayCandle({ minutes, target }: { minutes: number; target: numb
   // Wax runs from y=92 (full) down to y=190 (a stub); the flame sits on top.
   const top = Math.round(92 + done * 98);
   return (
-    <svg viewBox="0 0 120 250" width="118" aria-hidden="true" className="today-scene">
+    <svg viewBox="0 0 120 250" width="120" height="250">
       {met ? (
         <g className="candle-night">
           <path

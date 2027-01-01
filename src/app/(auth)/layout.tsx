@@ -1,4 +1,6 @@
-import { ShelfCat, ShelfPlant } from "@/components/shelf/ShelfDecor";
+import { ShelfCat, ShelfPlant, ShelfWindow } from "@/components/shelf/ShelfDecor";
+import { Surroundings } from "@/components/Surroundings";
+import { localSurroundings } from "@/utils/local-today";
 
 // A few painted spines for the wall beside the form (decorative only).
 const SPINES = [
@@ -13,35 +15,40 @@ const SPINES = [
  * Sign in, sign up and both password pages: the green wall with a little shelf
  * on one side, the form on the other (stacked on phones, wall on top).
  */
-export default function AuthLayout({ children }: LayoutProps<"/">) {
+export default async function AuthLayout({ children }: LayoutProps<"/">) {
   return (
-    <main className="auth-page">
-      <div className="auth-wall paint-wall" aria-hidden="true">
-        <div className="auth-shelf">
-          <ShelfPlant width={110} />
-          {SPINES.map(([color, w, h]) => (
-            <span
-              key={color}
-              className="auth-spine"
-              style={{ background: color, width: w, height: h }}
-            />
-          ))}
-          <ShelfCat width={160} />
+    <Surroundings className="surroundings" initial={await localSurroundings()}>
+      <main className="auth-page">
+        <div className="auth-wall paint-wall" aria-hidden="true">
+          <div className="auth-window">
+            <ShelfWindow width={170} />
+          </div>
+          <div className="auth-shelf">
+            <ShelfPlant width={110} />
+            {SPINES.map(([color, w, h]) => (
+              <span
+                key={color}
+                className="auth-spine"
+                style={{ background: color, width: w, height: h }}
+              />
+            ))}
+            <ShelfCat width={160} />
+          </div>
+          <div className="auth-plank" />
         </div>
-        <div className="auth-plank" />
-      </div>
-      <div className="auth-side">
-        <div className="auth-card">
-          <p className="auth-brand">
-            {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img src="/brand/logo.svg" alt="" width={84} height={58} />
-            <span>
-              reading <em>room.</em>
-            </span>
-          </p>
-          {children}
+        <div className="auth-side">
+          <div className="auth-card">
+            <p className="auth-brand">
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img src="/brand/logo.svg" alt="" width={84} height={58} />
+              <span>
+                reading <em>room.</em>
+              </span>
+            </p>
+            {children}
+          </div>
         </div>
-      </div>
-    </main>
+      </main>
+    </Surroundings>
   );
 }
