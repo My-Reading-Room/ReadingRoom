@@ -31,6 +31,30 @@
   line-height: 1;
 }
 
+/* The reader's choice of paint (INITIALS_COLORS in lib/avatars.ts). Initials are
+   5:1 or better on every one; the thin ring keeps dark paints visible on the wall. */
+.avatar-initials.clay {
+  background: var(--color-primary);
+}
+.avatar-initials.teal {
+  background: var(--color-teal);
+}
+.avatar-initials.plum {
+  background: var(--color-chart-speed);
+}
+.avatar-initials:is(.clay, .teal, .plum) {
+  color: var(--color-cream);
+}
+.avatar-initials.sage {
+  background: var(--color-chart-tbr);
+}
+.avatar-initials.sky {
+  background: var(--color-teal-light);
+}
+.paint-wall .avatar-initials {
+  box-shadow: 0 0 0 1.5px var(--color-cream);
+}
+
 /* ---------- Laptop header ---------- */
 .shelf-header,
 .shelf-stack {
@@ -668,12 +692,16 @@
   border-radius: var(--radius-paint);
   filter: url(#paint);
 }
-.avatar-option:has(input:checked) span {
+.avatar-option:has(input:checked) > span:last-child {
   font-weight: 700;
   text-decoration: underline;
   text-decoration-thickness: 2px;
   text-underline-offset: 4px;
   color: var(--color-ink-on-gold);
+}
+/* So gold initials still show on the gold patch. */
+.avatar-option:has(input:checked) .avatar-initials {
+  box-shadow: 0 0 0 1.5px var(--color-cream);
 }
 .avatar-option:has(input:focus-visible) {
   outline: 3px solid var(--color-focus);

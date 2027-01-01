@@ -4,7 +4,7 @@ import { createClient as createStatelessClient } from "@supabase/supabase-js";
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 
-import { AVATARS } from "@/lib/avatars";
+import { AVATARS, INITIALS_COLORS, initialsValue, isAvatar } from "@/lib/avatars";
 import { rateLimit } from "@/utils/api/rate-limit";
 import { clientToday } from "@/utils/client-date";
 import { supabasePublishableKey, supabaseUrl } from "@/utils/supabase/env";
@@ -31,22 +31,22 @@ export async function saveProfile(
   return { message: "Display name updated." };
 }
 
-// "" means "use my initials again"; anything else must be an animal or pet on the lists.
-const avatarSchema = z.union([z.enum(AVATARS), z.literal("")]);
+// An animal or pet on the lists, or initials in one of the colours ("" is gold).
+const avatarSchema = z.enum([...AVATARS, ...INITIALS_COLORS.map(initialsValue)]);
 
-/** Save the reader's animal (or clear it). RLS limits the update to their own profile. */
+/** Save the reader's animal, or their initials' colour. RLS limits the update to their own profile. */
 export async function saveAvatar(_prev: SettingsState, formData: FormData): Promise<SettingsState> {
   const avatar = avatarSchema.safeParse(formData.get("avatar") ?? "");
-  if (!avatar.success) return { error: "Choose one of the animals." };
+  if (!avatar.success) return { error: "Choose one of the pictures." };
   const { supabase, claims } = await requireUser();
   const { error } = await supabase
     .from("profiles")
     .update({ avatar: avatar.data || null })
     .eq("id", claims.sub);
-  if (error) return { error: "Could not save your animal." };
+  if (error) return { error: "Could not save your picture." };
   revalidatePath("/", "layout");
   return {
-    message: avatar.data
+    message: isAvatar(avatar.data)
       ? "Saved. Friends will see it beside your name."
       : "Saved. Friends will see your initials.",
   };

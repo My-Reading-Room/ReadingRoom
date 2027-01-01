@@ -4,7 +4,16 @@ import { readdirSync, readFileSync } from "node:fs";
 import { test } from "vitest";
 import assert from "node:assert/strict";
 
-import { ANIMALS, AVATARS, avatarName, isAvatar, PETS } from "@/lib/avatars";
+import {
+  ANIMALS,
+  AVATARS,
+  avatarName,
+  INITIALS_COLORS,
+  initialsColor,
+  initialsValue,
+  isAvatar,
+  PETS,
+} from "@/lib/avatars";
 
 const migrations = new URL("../../../supabase/migrations/", import.meta.url);
 const file = readdirSync(migrations).find((f) => f.endsWith("_profile_avatars.sql"));
@@ -26,6 +35,17 @@ test("every animal fits the database's format check, and has its picture", () =>
 test("pets are listed apart from the animals", () => {
   assert.deepEqual([...PETS], ["zula", "bodie"]);
   assert.ok(!PETS.some((p) => (ANIMALS as readonly string[]).includes(p)));
+});
+
+test("initials colours save in the same column and read back", () => {
+  for (const color of INITIALS_COLORS) {
+    const saved = initialsValue(color);
+    assert.equal(initialsColor(saved || null), color);
+    assert.equal(isAvatar(saved), false);
+    if (color !== "gold") assert.match(saved, /^[a-z]{1,20}$/);
+  }
+  assert.equal(initialsColor("owl"), "gold");
+  assert.equal(initialsColor("initialspink"), "gold");
 });
 
 test("only animals on the list count as an avatar", () => {

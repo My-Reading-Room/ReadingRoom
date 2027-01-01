@@ -6,7 +6,16 @@ import { Avatar } from "@/components/Avatar";
 import { useActionForm } from "@/hooks/useActionForm";
 import { useLocalToday } from "@/hooks/useLocalToday";
 import { useSignOut } from "@/hooks/useSignOut";
-import { ANIMALS, avatarName, PETS, type AvatarId } from "@/lib/avatars";
+import {
+  ANIMALS,
+  avatarName,
+  INITIALS_COLORS,
+  initialsColor,
+  initialsValue,
+  isAvatar,
+  PETS,
+  type AvatarId,
+} from "@/lib/avatars";
 import type { FriendRow } from "@/lib/friendship";
 
 import {
@@ -32,11 +41,13 @@ function Result({ state }: { state: SettingsState }) {
 /**
  * Pick an animal, a pet or your initials: one set of real radio buttons under
  * three headings, so arrow keys and screen readers work without extra code. The
- * choice is marked by a gold patch, bold text and an underline, not colour alone.
+ * choice is marked by a gold patch, bold text and an underline, not color alone.
  */
 export function AvatarPicker({ name, current }: { name: string; current: string | null }) {
   const { state, pending, onSubmit } = useActionForm<SettingsState>(saveAvatar, {});
   const [choice, setChoice] = useState(current ?? "");
+  const initials = !isAvatar(choice);
+  const color = initialsColor(choice);
   const group = (title: string, ids: readonly AvatarId[]) => (
     <fieldset>
       <legend>{title}</legend>
@@ -68,22 +79,42 @@ export function AvatarPicker({ name, current }: { name: string; current: string 
             <input
               type="radio"
               name="avatar"
-              value=""
-              checked={choice === ""}
+              value={initials ? choice : ""}
+              checked={initials}
               onChange={() => setChoice("")}
             />
-            <Avatar name={name} size={56} />
+            <Avatar name={name} avatar={choice} size={56} />
             <span>My initials</span>
           </label>
         </div>
       </fieldset>
+      {initials && (
+        <fieldset>
+          <legend>Color behind your initials</legend>
+          <div className="avatar-grid">
+            {INITIALS_COLORS.map((c) => (
+              <label key={c} className="avatar-option">
+                <input
+                  type="radio"
+                  name="initials_color"
+                  value={c}
+                  checked={color === c}
+                  onChange={() => setChoice(initialsValue(c))}
+                />
+                <Avatar name={name} avatar={initialsValue(c)} size={44} />
+                <span>{c.charAt(0).toUpperCase() + c.slice(1)}</span>
+              </label>
+            ))}
+          </div>
+        </fieldset>
+      )}
       <div className="avatar-picker-footer">
         <button
           className="btn-paint"
           type="submit"
           disabled={pending || choice === (current ?? "")}
         >
-          {pending ? "Saving…" : "Save my animal"}
+          {pending ? "Saving…" : initials ? "Save my initials" : "Save my animal"}
         </button>
         <Result state={state} />
       </div>
