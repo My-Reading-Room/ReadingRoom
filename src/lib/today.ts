@@ -1,6 +1,7 @@
 // Wording and numbers for the Today page. Pure, so every situation is tested;
 // the calculations come from reading-metrics / insights-period, never guesses.
 import { addDays, combinedPageTotals, datesBetween, periodSpec } from "./insights-period";
+import type { TimeOfDayId } from "./reading-habits";
 import { readingSpeedStats } from "./reading-metrics";
 import { sessionsInReportingPeriod } from "./tracking-start";
 import type { IsoDate, SessionInput } from "./types";
@@ -70,22 +71,21 @@ export function currentBooks<B extends TodayBook>(books: B[], sessions: SessionI
     );
 }
 
-export type DayPart = "morning" | "afternoon" | "night";
-
-/** Morning is 5 am to noon, afternoon is noon to 5 pm, and the rest is night. */
-export const dayPart = (hour: number): DayPart =>
-  hour >= 5 && hour < 12 ? "morning" : hour >= 12 && hour < 17 ? "afternoon" : "night";
-
-const WHEN: Record<DayPart, string> = {
+// Times of day are the five Insights uses (timeBucket in reading-habits.ts).
+const WHEN: Record<TimeOfDayId, string> = {
   morning: " this morning?",
+  midday: " today?",
   afternoon: " this afternoon?",
+  evening: " this evening?",
   night: " tonight?",
 };
 
 /** What the scene beside the headline shows once the goal is met. */
-export const GOAL_MET_NOTE: Record<DayPart, string> = {
+export const GOAL_MET_NOTE: Record<TimeOfDayId, string> = {
   morning: "Mug’s empty. Goal met!",
-  afternoon: "Sun’s up. Goal met!",
+  midday: "Sun’s up. Goal met!",
+  afternoon: "In full bloom. Goal met!",
+  evening: "Sun’s down. Goal met!",
   night: "Candle’s out. Sleep well.",
 };
 
@@ -104,7 +104,7 @@ export function todayHeadline({
   minutesToday: number;
   target: number;
   bookTitle: string | null;
-  part: DayPart;
+  part: TimeOfDayId;
 }): Headline {
   if (minutesToday >= target) {
     return { kind: "met", text: `You made today’s ${numberInWords(target)} minutes.` };

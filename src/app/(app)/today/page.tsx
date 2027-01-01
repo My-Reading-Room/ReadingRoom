@@ -5,12 +5,12 @@ import { BookCover } from "@/components/BookCover";
 import { getInsightsData } from "@/data/insights";
 import { getLatestFriendUpdate } from "@/data/today";
 import { dailyGoalForYear } from "@/lib/insights-period";
+import { timeBucket } from "@/lib/reading-habits";
 import { completedBooksInYear } from "@/lib/reading-history";
 import { dailyReadingGoalStats } from "@/lib/reading-metrics";
 import {
   booksYearLines,
   currentBooks,
-  dayPart,
   friendUpdateLines,
   GOAL_MET_NOTE,
   hoursLeft,
@@ -34,7 +34,7 @@ export const metadata: Metadata = { title: "Today" };
  */
 export default async function TodayPage() {
   const today = await localToday();
-  const part = dayPart(await localHour());
+  const part = timeBucket((await localHour()) * 60);
   const [data, friend] = await Promise.all([getInsightsData(), getLatestFriendUpdate(today)]);
   const year = Number(today.slice(0, 4));
   const trackingStart = profileTrackingStart(data.profile);

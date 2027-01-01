@@ -1,10 +1,10 @@
 import { test } from "vitest";
 import assert from "node:assert/strict";
 
+import type { TimeOfDayId } from "@/lib/reading-habits";
 import {
   booksYearLines,
   currentBooks,
-  dayPart,
   friendUpdateLines,
   hoursLeft,
   hoursLeftText,
@@ -81,15 +81,16 @@ test("no current book", () => {
   });
 });
 
-test("the headline and scene follow the time of day", () => {
-  const at = [4, 5, 11, 12, 16, 17, 23].map(dayPart);
-  assert.deepEqual(at, ["night", "morning", "morning", "afternoon", "afternoon", "night", "night"]);
-  const after = (part: "morning" | "afternoon") => {
+test("the headline follows the time of day", () => {
+  const after = (part: TimeOfDayId) => {
     const h = todayHeadline({ minutesToday: 0, target: 30, bookTitle: "Dune", part });
     return h.kind === "nothing" && h.after;
   };
   assert.equal(after("morning"), " this morning?");
+  assert.equal(after("midday"), " today?");
   assert.equal(after("afternoon"), " this afternoon?");
+  assert.equal(after("evening"), " this evening?");
+  assert.equal(after("night"), " tonight?");
 });
 
 test("no measured speed hides hours left", () => {

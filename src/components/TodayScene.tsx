@@ -1,17 +1,20 @@
-import type { DayPart } from "@/lib/today";
+import type { TimeOfDayId } from "@/lib/reading-habits";
 
 import { TodayCandle } from "./TodayCandle";
 
 /**
  * The drawing beside today's headline, filled in by today's minutes: a mug to
- * drink up in the morning, a sun to raise in the afternoon, a candle to burn
- * down at night. Each has its own "goal met" ending (empty mug, sun in full
- * rays, candle out under a night sky). The caption states the numbers and the
+ * drink up in the morning, a sun to raise at midday, a flower to grow in the
+ * afternoon, a sunset in the evening, a candle to burn down at night. Each has
+ * its own "goal met" ending (empty mug, full rays, full bloom, first star,
+ * candle out under a night sky). The caption states the numbers and the
  * ending, so the drawings are decorative.
  */
-export function TodayScene(props: { part: DayPart; minutes: number; target: number }) {
+export function TodayScene(props: { part: TimeOfDayId; minutes: number; target: number }) {
   if (props.part === "morning") return <Mug {...props} />;
-  if (props.part === "afternoon") return <Sun {...props} />;
+  if (props.part === "midday") return <Sun {...props} />;
+  if (props.part === "afternoon") return <Flower {...props} />;
+  if (props.part === "evening") return <Sunset {...props} />;
   return <TodayCandle {...props} />;
 }
 
@@ -105,6 +108,115 @@ function Sun(props: Props) {
         strokeWidth="2"
         strokeLinecap="round"
       />
+    </svg>
+  );
+}
+
+/** A flower in a pot: the stem climbs to its dashed mark, then the bud opens. */
+function Flower(props: Props) {
+  const done = share(props);
+  const met = done >= 1;
+  // The bud rises from just above the soil (y=174) to its mark (y=62).
+  const y = Math.round(174 - done * 112);
+  const leaf = (at: number, side: 1 | -1) =>
+    y < at - 12 && (
+      <path
+        d={`M60 ${at}C${60 + side * 10} ${at - 16} ${60 + side * 28} ${at - 18} ${60 + side * 36} ${at - 14}C${60 + side * 30} ${at} ${60 + side * 16} ${at + 6} 60 ${at}Z`}
+        fill="#7baf8d"
+      />
+    );
+  return (
+    <svg viewBox="0 0 120 250" width="118" aria-hidden="true" className="today-scene">
+      {!met && (
+        <circle
+          cx="60"
+          cy="62"
+          r="26"
+          fill="none"
+          stroke="#6b5a3f"
+          strokeWidth="2"
+          strokeDasharray="6 6"
+        />
+      )}
+      <path
+        d={`M60 192C${58 - done * 6} ${190 - (190 - y) / 3} ${62 + done * 6} ${190 - (190 - y) / 1.5} 60 ${y}`}
+        fill="none"
+        stroke="#4b7a5b"
+        strokeWidth="5"
+        strokeLinecap="round"
+      />
+      <g filter="url(#paint)">
+        {leaf(168, 1)}
+        {leaf(140, -1)}
+        {leaf(112, 1)}
+        {met ? (
+          <g className="scene-rays">
+            {Array.from({ length: 8 }, (_, i) => (
+              <ellipse
+                key={i}
+                cx="60"
+                cy="38"
+                rx="11"
+                ry="18"
+                fill={i % 2 ? "#c75f45" : "#9c432b"}
+                transform={`rotate(${i * 45} 60 62)`}
+              />
+            ))}
+            <circle cx="60" cy="62" r="13" fill="#e3a857" />
+          </g>
+        ) : (
+          <>
+            <path
+              d={`M60 ${y - 20}C72 ${y - 8} 70 ${y + 4} 60 ${y + 6}C50 ${y + 4} 48 ${y - 8} 60 ${y - 20}Z`}
+              fill="#9c432b"
+            />
+            <path
+              d={`M49 ${y - 4}C54 ${y + 2} 66 ${y + 2} 71 ${y - 4}C71 ${y + 6} 66 ${y + 9} 60 ${y + 9}C54 ${y + 9} 49 ${y + 6} 49 ${y - 4}Z`}
+              fill="#4b7a5b"
+            />
+          </>
+        )}
+        <path d="M26 200H94L86 240C85 244 82 246 78 246H42C38 246 35 244 34 240Z" fill="#1f6b82" />
+        <path d="M21 188H99V204H21Z" fill="#1f6b82" />
+      </g>
+    </svg>
+  );
+}
+
+/** A sun going down behind the hills; at the goal it is gone and the first star is out. */
+function Sunset(props: Props) {
+  const done = share(props);
+  const met = done >= 1;
+  // From high in the sky (y=62) to behind the hills (y=206).
+  const y = Math.round(62 + done * 144);
+  return (
+    <svg viewBox="0 0 120 250" width="118" aria-hidden="true" className="today-scene">
+      {met && (
+        <g className="candle-night">
+          <path
+            d="M8 54C10 24 34 10 62 10C92 10 110 28 112 58V214H8Z"
+            fill="#51447a"
+            filter="url(#paint)"
+          />
+          <path
+            d="M10 214C18 184 42 175 60 175C80 175 102 184 110 214Z"
+            fill="#e08a3a"
+            filter="url(#paint)"
+          />
+          <path d="M82 44L85 54L95 57L85 60L82 70L79 60L69 57L79 54Z" fill="#f8dd93" />
+        </g>
+      )}
+      {!met && <path d="M4 184H116" stroke="#6b5a3f" strokeWidth="2" strokeDasharray="6 6" />}
+      <g filter="url(#paint)">
+        {!met && (
+          <>
+            <circle cx="60" cy={y} r="31" fill="#e08a3a" />
+            <circle cx="56" cy={y - 4} r="19" fill="#e3a857" />
+          </>
+        )}
+        <path d="M2 206C20 184 40 180 62 194C80 180 102 182 118 198V242H2Z" fill="#4b7a5b" />
+        <path d="M2 222C26 206 52 206 74 216C92 208 106 208 118 214V244H2Z" fill="#1f4131" />
+      </g>
     </svg>
   );
 }

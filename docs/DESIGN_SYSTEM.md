@@ -90,7 +90,7 @@ kept outside the repo. When the icons change, raise `VERSION` in `public/sw.js`.
 | `PhoneNav` | `src/components/shelf/` | Today, Insights, Log (gold), Friends, Groups |
 | `BookCover` | `src/components/` | While loading: the spine colour, painted, no text. Loaded: the image. No cover or a failed one: the spine's brush texture with title and author |
 | `Avatar` | `src/components/` | The reader's picture (`public/avatars/*.svg`, grouped by theme in `src/lib/avatars.ts`; the picker in Settings shows one theme at a time) or their initials |
-| `TodayScene` | `src/components/` | Goal drawing by time of day: mug (morning), sun (afternoon), `TodayCandle` (night), each with a goal-met ending; the caption beside it states the numbers |
+| `TodayScene` | `src/components/` | Goal drawing by Insights' five times of day: mug (morning), sun (midday), flower (afternoon), sunset (evening), `TodayCandle` (night), each with a goal-met ending; the caption beside it states the numbers |
 | `WeekStack` | `src/app/(app)/today/` | This week's minutes stacked by book, values written as text |
 
 There is no drag-to-arrange view (removed 2026-12-29); `user_books.shelf_order` is kept and
