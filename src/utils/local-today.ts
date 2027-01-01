@@ -37,6 +37,24 @@ export async function localSurroundings(now = new Date()): Promise<Surroundings>
   return surroundingsAt(now, zone && zone.length <= 64 ? zone : "UTC");
 }
 
+/** A converter from a timestamp to the reader's local date and HH:MM (same zone as localToday). */
+export async function localClockOf(): Promise<
+  (timestamp: string) => { date: IsoDate; time: string }
+> {
+  const zone = (await cookies()).get(TIME_ZONE_COOKIE)?.value;
+  const timeZone = zone && zone.length <= 64 && dateInZone(zone) ? zone : "UTC";
+  const clock = new Intl.DateTimeFormat("en-US", {
+    timeZone,
+    hour: "2-digit",
+    minute: "2-digit",
+    hourCycle: "h23",
+  });
+  return (timestamp) => {
+    const at = new Date(timestamp);
+    return { date: dateInZone(timeZone, at)!, time: clock.format(at) };
+  };
+}
+
 /**
  * A converter from a timestamp to the reader's local calendar date (same zone
  * as localToday), for showing when a post or comment was written.

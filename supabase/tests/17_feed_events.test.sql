@@ -1,7 +1,7 @@
 -- feed_events(): one feed page's sessions, starts and finishes, only from readers you may see.
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(13);
+select plan(16);
 
 create function pg_temp.sign_in(uid uuid) returns void language sql as $$
   select set_config('request.jwt.claims', json_build_object('sub', uid, 'role', 'authenticated')::text, true);
@@ -70,6 +70,23 @@ select is((select pg_catalog.array_agg(distinct user_id) from public.feed_events
   array['17cccccc-0000-4000-8000-000000000003'::uuid], 'without friends you see only yourself');
 select is_empty($$ select 1 from public.feed_events('2026-01-10', 30, null, '17eeeeee-9999-4000-8000-000000000001') $$,
   'a non-member gets nothing from a group');
+
+-- b reads the finished book twice on its first day and, past midnight, on its last.
+reset role;
+insert into public.reading_sessions (user_id, user_book_id, session_date, start_local_time, duration_minutes, log_type)
+select '17bbbbbb-0000-4000-8000-000000000002', '17bbbbbb-2222-4000-8000-000000000001', d::date, t::time, m, 'time_only'
+from (values ('2026-01-02', '20:00', 30), ('2026-01-02', '08:15', 20), ('2026-01-07', '21:00', 45)) x(d, t, m);
+select pg_temp.sign_in('17aaaaaa-0000-4000-8000-000000000001');
+select is((select local_time from public.feed_events('2026-01-02', 30, 'started') where title = 'Finished edition'),
+  '08:15'::time, 'a start is when that day''s first timed session began');
+select is((select local_time from public.feed_events('2026-01-07', 30, 'finished')),
+  '21:45'::time, 'a finish is when that day''s last timed session ended');
+reset role;
+update public.reading_sessions set duration_minutes = 300
+where user_book_id = '17bbbbbb-2222-4000-8000-000000000001' and session_date = '2026-01-07';
+select pg_temp.sign_in('17aaaaaa-0000-4000-8000-000000000001');
+select is((select local_time from public.feed_events('2026-01-07', 30, 'finished')),
+  '23:59'::time, '...and stays on its day when the session ran past midnight');
 
 reset role;
 select is(has_function_privilege('anon', 'public.feed_events(date, integer, text, uuid)', 'execute'), false,

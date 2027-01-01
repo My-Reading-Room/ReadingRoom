@@ -11,7 +11,7 @@ import {
   type FeedRow,
 } from "@/lib/friend-feed";
 import type { ProfileInput } from "@/lib/types";
-import { localToday } from "@/utils/local-today";
+import { localClockOf, localToday } from "@/utils/local-today";
 import { requireUser } from "@/utils/supabase/server";
 
 import { getFeedSocial } from "./feed-social";
@@ -98,6 +98,7 @@ export async function getFeedPage(
     today,
     type,
     after,
+    clockOf: await localClockOf(),
   });
   const ids = new Set(feed.events.map((e) => e.bookId).filter((id): id is string => Boolean(id)));
   const books = new Map<string, FeedBook>();

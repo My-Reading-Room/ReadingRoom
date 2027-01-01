@@ -28,7 +28,8 @@ const PRIORITY: Record<FeedEventKind, number> = { finished: 3, session: 2, start
 
 /**
  * The feed's order: newest day first; within a day, timed events (latest
- * first) before untimed; then finished, session, started; then by reader and
+ * first) before untimed; then finished, session, started (so a start sits under
+ * the session that began it); then by reader and
  * event id so every event has one fixed place (the cursor relies on it).
  */
 export function compareFeedEvents(a: FeedCursor, b: FeedCursor): number {
@@ -133,18 +134,47 @@ function feedEvent(
   };
 }
 
+/** A database time ("19:30:00") or HH:MM as HH:MM, or null. */
+function hhmm(value: unknown): string | null {
+  const match =
+    typeof value === "string" && value.match(/^([01]\d|2[0-3]):([0-5]\d)(?::[0-5]\d(?:\.\d+)?)?$/);
+  return match ? `${match[1]}:${match[2]}` : null;
+}
+
+/** When a session ended, or 23:59 if it ran past midnight (its day is the day it began). */
+function endTime(start: string, minutes: number): string {
+  const end = Math.min(1439, Number(start.slice(0, 2)) * 60 + Number(start.slice(3)) + minutes);
+  return `${String(Math.floor(end / 60)).padStart(2, "0")}:${String(end % 60).padStart(2, "0")}`;
+}
+
+/** A timestamp as a date and clock time where the viewer is (localClockOf). */
+export type LocalClock = (timestamp: string) => { date: IsoDate; time: string };
+
+/**
+ * The time to show for a start or finish: its known local time, else when it
+ * was noted if that was the same day, else none. Never guessed.
+ */
+function eventTime(
+  date: unknown,
+  known: string | null,
+  notedAt?: string | null,
+  clockOf?: LocalClock,
+): { localTime?: string } {
+  if (known) return { localTime: known };
+  const noted = notedAt && clockOf ? clockOf(notedAt) : null;
+  return noted && noted.date === date ? { localTime: noted.time } : {};
+}
+
 /** A session's feed details, or null when it has no positive duration. */
 function sessionExtras(session: SessionInput): FeedExtras | null {
   const minutes = Number(session.duration_minutes);
   if (!Number.isFinite(minutes) || minutes <= 0) return null;
   // A recorded session start is real local time; created_at is an upload
   // timestamp and must NOT be passed off as the time reading happened.
-  const raw = typeof session.start_local_time === "string" ? session.start_local_time : "";
-  const match = raw.match(/^([01]\d|2[0-3]):([0-5]\d)(?::[0-5]\d(?:\.\d+)?)?$/);
   return {
     minutes,
     mode: session.activity_mode || "reading",
-    localTime: match ? `${match[1]}:${match[2]}` : null,
+    localTime: hhmm(session.start_local_time),
     readNumber: Number(session.read_number) || 1,
     sessionId: session.id || "",
   };
@@ -212,11 +242,32 @@ export function friendActivityFeed({
   );
   const events: FeedEvent[] = [];
   const add = (e: FeedEvent | null) => e && events.push(e);
+  // Each pass's first start and last end among a day's timed sessions, as feed_events() does.
+  const days = new Map<string, { first: string; last: string }>();
+  const dayKey = (bookId: unknown, date: unknown, pass: number) => `${bookId}|${date}|${pass}`;
+  for (const session of sessions) {
+    const extras = sessionExtras(session);
+    if (!extras?.localTime) continue;
+    const key = dayKey(session.user_book_id, session.session_date, extras.readNumber!);
+    const first = extras.localTime;
+    const last = endTime(first, extras.minutes!);
+    const seen = days.get(key);
+    days.set(key, {
+      first: seen && seen.first < first ? seen.first : first,
+      last: seen && seen.last > last ? seen.last : last,
+    });
+  }
   for (const book of visibleBooks.values()) {
     for (const pass of readingPasses(book)) {
       if (pass.started_on)
         add(
-          feedEvent(readers, today, book, pass.started_on, "started", { readNumber: pass.number }),
+          feedEvent(readers, today, book, pass.started_on, "started", {
+            readNumber: pass.number,
+            ...eventTime(
+              pass.started_on,
+              days.get(dayKey(book.id, pass.started_on, pass.number))?.first ?? null,
+            ),
+          }),
         );
       // Year-only dates have no known day; don't pretend that they do.
       if (pass.status === "finished" && pass.finished_on) {
@@ -224,6 +275,12 @@ export function friendActivityFeed({
           feedEvent(readers, today, book, pass.finished_on, "finished", {
             readNumber: pass.number,
             rating: book.rating == null ? null : Number(book.rating),
+            ...eventTime(
+              pass.finished_on,
+              pass.finished_local_time ??
+                days.get(dayKey(book.id, pass.finished_on, pass.number))?.last ??
+                null,
+            ),
           }),
         );
       }
@@ -253,6 +310,8 @@ export type FeedRow = {
   author: string | null;
   cover_url: string | null;
   rating: number | null;
+  /** When a start or finish was marked, for those without a local time. */
+  noted_at?: string | null;
 };
 
 /**
@@ -269,6 +328,7 @@ export function feedPageFromRows({
   limit = FEED_PAGE,
   type = "all",
   after = null,
+  clockOf,
 }: {
   rows: FeedRow[];
   viewerId: string;
@@ -279,6 +339,8 @@ export function feedPageFromRows({
   limit?: number;
   type?: FeedEventKind | "all";
   after?: FeedCursor | null;
+  /** Turns noted_at into the viewer's clock; without it those events have no time. */
+  clockOf?: LocalClock;
 }) {
   const readers = readersOf(viewerId, readerIds, profiles);
   const events: FeedEvent[] = [];
@@ -291,6 +353,7 @@ export function feedPageFromRows({
       author: row.author,
       cover_url: row.cover_url,
     };
+    const time = eventTime(row.event_date, hhmm(row.local_time), row.noted_at, clockOf);
     const extras =
       row.kind === "session"
         ? sessionExtras({
@@ -304,9 +367,10 @@ export function feedPageFromRows({
           ? {
               readNumber: row.read_number ?? 1,
               rating: row.rating == null ? null : Number(row.rating),
+              ...time,
             }
           : row.kind === "started"
-            ? { readNumber: row.read_number ?? 1 }
+            ? { readNumber: row.read_number ?? 1, ...time }
             : null;
     const e =
       extras && feedEvent(readers, today, book, row.event_date, row.kind as FeedEventKind, extras);
