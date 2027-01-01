@@ -14,13 +14,38 @@ function Result({ state }: { state: GoalState }) {
   );
 }
 
-export function AnnualGoalForm({ year, target }: { year: number; target: number }) {
+/**
+ * A year's books goal, the way Goodreads keeps them: this year's can change at
+ * any time, and a finished year's stays as it was.
+ */
+export function AnnualGoal({
+  year,
+  thisYear,
+  target,
+}: {
+  year: number;
+  thisYear: number;
+  target: number | null;
+}) {
+  if (year === thisYear) return <AnnualGoalForm year={year} target={target} />;
+  return (
+    <p className="tiny">
+      {target
+        ? `Your ${year} goal was ${target} ${target === 1 ? "book" : "books"}. Finished years keep their goal.`
+        : `No goal was set for ${year}.`}
+    </p>
+  );
+}
+
+export function AnnualGoalForm({ year, target }: { year: number; target: number | null }) {
+  const today = useLocalToday();
   const { state, pending, onSubmit } = useActionForm<GoalState>(saveAnnualGoal, {});
   return (
     <form onSubmit={onSubmit} className="goal-form">
       <input type="hidden" name="year" value={year} />
+      <input type="hidden" name="today" value={today} />
       <div className="formfield goal-field">
-        <label htmlFor="annual-goal">Books target</label>
+        <label htmlFor="annual-goal">Books in {year}</label>
         <input
           className="input"
           id="annual-goal"
@@ -29,13 +54,13 @@ export function AnnualGoalForm({ year, target }: { year: number; target: number 
           min={1}
           max={10000}
           step={1}
-          defaultValue={target}
+          defaultValue={target ?? ""}
           key={`${year}-${target}`}
           required
         />
       </div>
       <button className="btn sm" type="submit" disabled={pending}>
-        Save annual target
+        {target ? "Save" : "Set"} {year} goal
       </button>
       <Result state={state} />
     </form>

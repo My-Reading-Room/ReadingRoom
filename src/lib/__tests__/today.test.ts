@@ -156,6 +156,7 @@ test("durations, yearly goal and friend wording", () => {
     note: "Two more and you have made your goal.",
   });
   assert.equal(booksYearLines(6, 6).note, "You have made your goal.");
+  assert.equal(booksYearLines(4, null).title, "Four books this year");
   assert.deepEqual(
     friendUpdateLines(
       {

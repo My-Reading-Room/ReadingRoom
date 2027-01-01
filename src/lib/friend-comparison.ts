@@ -184,7 +184,7 @@ function metricsForOwner(data: Dataset, owner: string, period: ComparisonPeriod)
   const y = Number(period.year),
     completions = completedBooksInYear(ownedBooks, y).length;
   const annualGoal =
-    goals.find((g) => g.user_id === owner && Number(g.year) === y)?.books_target || 12;
+    goals.find((g) => g.user_id === owner && Number(g.year) === y)?.books_target || null;
   const versions = anchoredGoalHistory(
     goalHistory.filter((g) => g.user_id === owner),
     cutoff,

@@ -84,7 +84,7 @@ export default async function TodayPage() {
   });
   const week = weekStack(data.sessions, today, trackingStart);
   const titles = new Map(data.books.map((b) => [b.id, b.title]));
-  const booksGoal = Number(data.goals.find((g) => Number(g.year) === year)?.books_target) || 12;
+  const booksGoal = Number(data.goals.find((g) => Number(g.year) === year)?.books_target) || null;
   const yearLines = booksYearLines(completedBooksInYear(data.books, year).length, booksGoal);
   const friendLines = friend ? friendUpdateLines(friend, today) : null;
   const suggestions = book
@@ -153,6 +153,11 @@ export default async function TodayPage() {
           <div className="today-side-item">
             <h2>{yearLines.title}</h2>
             <p>{yearLines.note}</p>
+            {!booksGoal && (
+              <Link className="btn-link" href="/insights/books">
+                Set a {year} goal
+              </Link>
+            )}
           </div>
           {friendLines && (
             <div className="today-side-item">

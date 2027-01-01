@@ -553,8 +553,8 @@ function FullView({ d }: { d: Full }) {
             { label: "Annual books target", a: a.annualGoal, b: b.annualGoal },
             {
               label: "Annual goal progress",
-              a: a.completions / Number(a.annualGoal),
-              b: b.completions / Number(b.annualGoal),
+              a: a.annualGoal ? a.completions / Number(a.annualGoal) : null,
+              b: b.annualGoal ? b.completions / Number(b.annualGoal) : null,
               format: fraction,
             },
             {

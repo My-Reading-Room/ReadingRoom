@@ -199,8 +199,13 @@ export function shortDuration(minutes: number): string {
   return h ? `${h}h ${String(m % 60).padStart(2, "0")}m` : `${m}m`;
 }
 
-/** "Four of six books this year" plus an encouraging second line. */
-export function booksYearLines(done: number, goal: number): { title: string; note: string } {
+/** "Four of six books this year" plus an encouraging second line; no goal is made up for a year without one. */
+export function booksYearLines(done: number, goal: number | null): { title: string; note: string } {
+  if (!goal)
+    return {
+      title: `${capital(numberInWords(done))} ${done === 1 ? "book" : "books"} this year`,
+      note: "You haven't set a goal for this year yet.",
+    };
   const title = `${capital(numberInWords(done))} of ${numberInWords(goal)} ${goal === 1 ? "book" : "books"} this year`;
   const left = goal - done;
   if (left <= 0) return { title, note: "You have made your goal." };

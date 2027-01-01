@@ -13,12 +13,17 @@ const wholeNumber = (value: FormDataEntryValue | null, max: number) => {
   return Number.isInteger(n) && n >= 1 && n <= max ? n : null;
 };
 
-/** Books target for one year; keeps that year's daily minutes as they were. */
+/**
+ * Books goal for the reader's current year. Every year has its own row, so
+ * other years never change, and a finished year's goal can't be rewritten.
+ */
 export async function saveAnnualGoal(_prev: GoalState, formData: FormData): Promise<GoalState> {
   const target = wholeNumber(formData.get("books_target"), 10_000);
-  if (!target) return { error: "Annual target must be a whole number between 1 and 10,000." };
+  if (!target) return { error: "Annual goal must be a whole number between 1 and 10,000." };
   const year = wholeNumber(formData.get("year"), 9999);
-  if (!year || year < 1900) return { error: "Choose a valid year." };
+  // Also catches a page left open past New Year's Eve.
+  if (year !== Number(clientToday(formData.get("today")).slice(0, 4)))
+    return { error: "Only this year's goal can change. Reload the page to see it." };
   const { supabase, claims } = await requireUser();
   const { data: goals } = await supabase
     .from("reading_goals")
@@ -37,7 +42,7 @@ export async function saveAnnualGoal(_prev: GoalState, formData: FormData): Prom
   revalidatePath("/insights");
   revalidatePath("/today");
   revalidatePath("/welcome");
-  return { message: "Annual reading goal saved." };
+  return { message: `Your ${year} goal is saved. Other years keep theirs.` };
 }
 
 /**

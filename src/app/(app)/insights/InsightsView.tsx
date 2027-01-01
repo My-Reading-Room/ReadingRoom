@@ -31,7 +31,7 @@ import { Rating } from "@/components/Rating";
 
 import { ActivityChart, GoalVsActualChart, Heatmap, Kpi } from "./charts";
 import { MODE_TEXT, SPEED_KEYS, type ModeFilter } from "./context";
-import { AnnualGoalForm, DailyGoalForm } from "./GoalForms";
+import { AnnualGoal, DailyGoalForm } from "./GoalForms";
 import { InsightsNav } from "./InsightsNav";
 import { PeriodPager, PeriodRecap } from "./PeriodRecap";
 import { briefModel } from "./replay/model";
@@ -135,8 +135,9 @@ export function InsightsView({
     ctx.trackingStart,
   );
   const complete = completedBooksInYear(data.books, year);
-  const goal = Number(data.goals.find((g) => Number(g.year) === year)?.books_target) || 12;
-  const pct = annualGoalPercent(complete.length, goal);
+  // Each year has its own goal; a year without one says so instead of borrowing a number.
+  const goal = Number(data.goals.find((g) => Number(g.year) === year)?.books_target) || null;
+  const pct = goal ? annualGoalPercent(complete.length, goal) : null;
   const dailyTarget = ctx.targetForDate(today);
   const goalOptions = {
     targetMinutes: 30,
@@ -390,11 +391,13 @@ export function InsightsView({
         </div>
         <div>
           <p className="insights-stat">
-            {complete.length} of {goal} books
+            {goal
+              ? `${complete.length} of ${goal} books`
+              : `${complete.length} ${complete.length === 1 ? "book" : "books"}`}
           </p>
           <p>
             finished in {year}
-            {year === thisYear ? " so far" : ""}.
+            {year === thisYear ? " so far" : ""}.{!goal && " No reading goal was set."}
           </p>
         </div>
       </section>
@@ -407,7 +410,7 @@ export function InsightsView({
         <details className="book-fold insights-goals">
           <summary>Change your goals</summary>
           <div className="insights-goal-forms">
-            <AnnualGoalForm year={year} target={goal} />
+            <AnnualGoal year={year} thisYear={thisYear} target={goal} />
             <DailyGoalForm target={dailyTarget} />
           </div>
         </details>
@@ -641,21 +644,25 @@ export function InsightsView({
             </p>
           </div>
           {data.editable ? (
-            <AnnualGoalForm year={year} target={goal} />
+            <AnnualGoal year={year} thisYear={thisYear} target={goal} />
           ) : (
-            <span className="status-pill">{goal} books target</span>
+            goal && <span className="status-pill">{goal} books target</span>
           )}
         </div>
         <div className="goal-number">
-          {complete.length} <span>of {goal} books completed</span>
+          {complete.length} <span>{goal ? `of ${goal} books completed` : "books completed"}</span>
         </div>
-        <div className="progress goal-progress">
-          <div style={{ width: `${Math.min(100, pct)}%` }} />
-        </div>
-        <div className="inline goal-remaining">
-          <span>{Math.max(0, goal - complete.length)} books remaining</span>
-          <strong>{pct}% complete</strong>
-        </div>
+        {goal != null && pct != null && (
+          <>
+            <div className="progress goal-progress">
+              <div style={{ width: `${Math.min(100, pct)}%` }} />
+            </div>
+            <div className="inline goal-remaining">
+              <span>{Math.max(0, goal - complete.length)} books remaining</span>
+              <strong>{pct}% complete</strong>
+            </div>
+          </>
+        )}
         {complete.length ? (
           <details className="book-fold">
             <summary>Books finished in {year}</summary>
