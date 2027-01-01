@@ -7,6 +7,7 @@ import { dailyGoalTargetAt } from "@/lib/reading-metrics";
 import type { FriendUpdate } from "@/lib/today";
 import { anchoredGoalHistory, profileTrackingStart } from "@/lib/tracking-start";
 import type { GoalHistoryRow, GoalInput, IsoDate, ReadingSession, UserBook } from "@/lib/types";
+import { localClockOf } from "@/utils/local-today";
 import { requireUser } from "@/utils/supabase/server";
 
 import { fetchAllRows } from "./fetch-all";
@@ -15,8 +16,8 @@ import { fetchAllRows } from "./fetch-all";
 const FRIEND_UPDATES = 4;
 
 /**
- * The newest things accepted friends did (started, read or finished), for the
- * short list on Today. Only friends' rows are read, and only the summary lines
+ * The newest things accepted friends did (added, started, read or finished), for
+ * the short list on Today. Only friends' rows are read, and only the summary lines
  * leave the server. Empty when there are no friends or nothing to show; a
  * failure also returns an empty list so Today still renders.
  */
@@ -64,6 +65,7 @@ export async function getFriendUpdates(today: IsoDate): Promise<FriendUpdate[]> 
       sessions,
       today,
       limit: FRIEND_UPDATES,
+      clockOf: await localClockOf(),
     });
     return events.map((event) => ({
       id: event.id,

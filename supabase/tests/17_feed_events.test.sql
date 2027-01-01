@@ -1,7 +1,7 @@
 -- feed_events(): one feed page's sessions, starts and finishes, only from readers you may see.
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(16);
+select plan(20);
 
 create function pg_temp.sign_in(uid uuid) returns void language sql as $$
   select set_config('request.jwt.claims', json_build_object('sub', uid, 'role', 'authenticated')::text, true);
@@ -87,6 +87,29 @@ where user_book_id = '17bbbbbb-2222-4000-8000-000000000001' and session_date = '
 select pg_temp.sign_in('17aaaaaa-0000-4000-8000-000000000001');
 select is((select local_time from public.feed_events('2026-01-07', 30, 'finished')),
   '23:59'::time, '...and stays on its day when the session ran past midnight');
+
+-- b puts three books on the want-to-read list: one today, one from Goodreads, one dated long ago.
+reset role;
+insert into public.editions (id, work_id, title)
+select ('17eeeeee-' || n || n || n || n || '-4000-8000-000000000001')::uuid, '17eeeeee-0000-4000-8000-000000000001', 'Shelf edition ' || n
+from generate_series(3, 5) n;
+insert into public.user_books (user_id, edition_id, status, tbr_added_on, goodreads_added_on)
+select u::uuid, ('17eeeeee-' || n || n || n || n || '-4000-8000-000000000001')::uuid, 'tbr', d, g
+from (values ('17bbbbbb-0000-4000-8000-000000000002', 3, (now() at time zone 'UTC')::date, null::date),
+             ('17bbbbbb-0000-4000-8000-000000000002', 4, (now() at time zone 'UTC')::date, (now() at time zone 'UTC')::date),
+             ('17bbbbbb-0000-4000-8000-000000000002', 5, '2026-01-05', null),
+             ('17cccccc-0000-4000-8000-000000000003', 3, (now() at time zone 'UTC')::date, null),
+             ('17dddddd-0000-4000-8000-000000000004', 3, (now() at time zone 'UTC')::date, null)) x(u, n, d, g);
+select pg_temp.sign_in('17aaaaaa-0000-4000-8000-000000000001');
+select results_eq($$ select user_id, title, noted_at = now() from public.feed_events(current_date + 1, 30, 'added') $$,
+  $$ values ('17bbbbbb-0000-4000-8000-000000000002'::uuid, 'Shelf edition 3', true) $$,
+  'a friend''s shelved book shows with when it was added; imports, old dates and strangers don''t');
+select is((select count(*)::int from public.feed_events(current_date + 1, 100) where kind = 'added'), 1,
+  'the whole feed has it too');
+select is_empty($$ select 1 from public.feed_events(current_date + 1, 30, null, '17eeeeee-9999-4000-8000-000000000001') where kind = 'added' $$,
+  'the group feed doesn''t have shelved books: members may not be friends');
+select is_empty($$ select 1 from public.feed_events(current_date + 1, 30, 'added', '17eeeeee-9999-4000-8000-000000000001') $$,
+  '...even when asked for');
 
 reset role;
 select is(has_function_privilege('anon', 'public.feed_events(date, integer, text, uuid)', 'execute'), false,

@@ -7,7 +7,9 @@ import { readingPasses } from "./reading-history";
 import { isTrackingDate } from "./tracking-start";
 import type { BookInput, IsoDate, ProfileInput, SessionInput } from "./types";
 
-export type FeedEventKind = "started" | "session" | "finished";
+export const FEED_KINDS = ["added", "started", "session", "finished"] as const;
+/** "added" is a book put on the want-to-read list; the rest are reading. */
+export type FeedEventKind = (typeof FEED_KINDS)[number];
 
 /** Events per feed page ("Show older" loads the next one). */
 export const FEED_PAGE = 30;
@@ -24,11 +26,16 @@ export type FeedCursor = {
   id: string;
 };
 
-const PRIORITY: Record<FeedEventKind, number> = { finished: 3, session: 2, started: 1 };
+const PRIORITY: Record<FeedEventKind, number> = {
+  finished: 3,
+  session: 2,
+  started: 1,
+  added: 0,
+};
 
 /**
  * The feed's order: newest day first; within a day, timed events (latest
- * first) before untimed; then finished, session, started (so a start sits under
+ * first) before untimed; then finished, session, started, added (so a start sits under
  * the session that began it); then by reader and
  * event id so every event has one fixed place (the cursor relies on it).
  */
@@ -190,7 +197,7 @@ function pageOf(
   }: { limit: number | string; type: FeedEventKind | "all"; after: FeedCursor | null },
 ) {
   events.sort((a, b) => compareFeedEvents(feedCursorOf(a), feedCursorOf(b)));
-  const ofKind = ["started", "session", "finished"].includes(type);
+  const ofKind = type !== "all";
   const filtered = events.filter(
     (e) =>
       (!ofKind || e.kind === type) && (!after || compareFeedEvents(feedCursorOf(e), after) > 0),
@@ -208,6 +215,17 @@ function pageOf(
 }
 
 /**
+ * The day a reader put a book on their want-to-read list, if they did it in the
+ * app on that day: not a Goodreads import, and not a date filled in later.
+ */
+function shelvedOn(book: BookInput): IsoDate | null {
+  const on = book.tbr_added_on;
+  if (!on || book.goodreads_added_on || !book.created_at) return null;
+  const apart = Date.parse(String(book.created_at).slice(0, 10)) - Date.parse(on);
+  return Math.abs(apart) <= 86_400_000 ? on : null;
+}
+
+/**
  * The feed built from whole libraries: every visible book's passes and the
  * given sessions. Today's friend update uses it; the paged feeds use
  * feedPageFromRows() with rows from feed_events().
@@ -222,6 +240,7 @@ export function friendActivityFeed({
   limit = FEED_PAGE,
   type = "all",
   after = null,
+  clockOf,
 }: {
   viewerId?: string | null;
   /** Readers with an accepted friendship with the viewer (my_friendships). */
@@ -234,6 +253,8 @@ export function friendActivityFeed({
   type?: FeedEventKind | "all";
   /** Only events after this one (the previous page's last); null for the first page. */
   after?: FeedCursor | null;
+  /** Turns created_at into the viewer's clock, for books added to a shelf. */
+  clockOf?: LocalClock;
 } = {}) {
   const friendIds = new Set(acceptedFriendIds.filter((id) => id !== viewerId));
   const readers = readersOf(viewerId, [...friendIds], profiles);
@@ -258,6 +279,18 @@ export function friendActivityFeed({
     });
   }
   for (const book of visibleBooks.values()) {
+    const added = shelvedOn(book);
+    if (added)
+      add(
+        feedEvent(
+          readers,
+          today,
+          book,
+          added,
+          "added",
+          eventTime(added, null, book.created_at, clockOf),
+        ),
+      );
     for (const pass of readingPasses(book)) {
       if (pass.started_on)
         add(
@@ -295,7 +328,7 @@ export function friendActivityFeed({
   return { ...pageOf(events, { limit, type, after }), friendCount: friendIds.size };
 }
 
-/** One row of feed_events(): a session, a start or a finish, with its book's details. */
+/** One row of feed_events(): a session, a start, a finish or a shelved book, with its book's details. */
 export type FeedRow = {
   kind: string;
   event_date: string;
@@ -310,7 +343,7 @@ export type FeedRow = {
   author: string | null;
   cover_url: string | null;
   rating: number | null;
-  /** When a start or finish was marked, for those without a local time. */
+  /** When a start or finish was marked, or a book added, for those without a local time. */
   noted_at?: string | null;
 };
 
@@ -371,7 +404,9 @@ export function feedPageFromRows({
             }
           : row.kind === "started"
             ? { readNumber: row.read_number ?? 1, ...time }
-            : null;
+            : row.kind === "added"
+              ? time
+              : null;
     const e =
       extras && feedEvent(readers, today, book, row.event_date, row.kind as FeedEventKind, extras);
     if (e) events.push(e);

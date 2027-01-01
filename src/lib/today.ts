@@ -1,5 +1,6 @@
 // Wording and numbers for the Today page. Pure, so every situation is tested;
 // the calculations come from reading-metrics / insights-period, never guesses.
+import type { FeedEventKind } from "./friend-feed";
 import { addDays, combinedPageTotals, datesBetween, periodSpec } from "./insights-period";
 import type { TimeOfDayId } from "./reading-habits";
 import { readingSpeedStats } from "./reading-metrics";
@@ -234,7 +235,7 @@ export function booksYearLines(done: number, goal: number): { title: string; not
 export type FriendUpdate = {
   id: string;
   readerName: string;
-  kind: "started" | "session" | "finished";
+  kind: FeedEventKind;
   title: string;
   date: IsoDate;
   rating?: number | null;
@@ -251,7 +252,9 @@ export function friendUpdateLines(
       ? `${event.readerName} finished ${event.title}!`
       : event.kind === "started"
         ? `${event.readerName} started ${event.title}`
-        : `${event.readerName} read ${event.title}`;
+        : event.kind === "added"
+          ? `${event.readerName} added ${event.title} to their shelf`
+          : `${event.readerName} read ${event.title}`;
   const when =
     event.date === today
       ? "Today"

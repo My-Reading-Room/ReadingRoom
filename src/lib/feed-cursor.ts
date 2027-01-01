@@ -3,7 +3,7 @@
 // moves the window; who you may see is decided by the database (feed_sessions).
 import { z } from "zod";
 
-import type { FeedCursor } from "./friend-feed";
+import { FEED_KINDS, type FeedCursor } from "./friend-feed";
 
 const cursorSchema = z.strictObject({
   date: z.iso.date(),
@@ -11,7 +11,7 @@ const cursorSchema = z.strictObject({
     .string()
     .regex(/^([01]\d|2[0-3]):[0-5]\d$/)
     .nullable(),
-  kind: z.enum(["started", "session", "finished"]),
+  kind: z.enum(FEED_KINDS),
   ownerId: z.string().max(64),
   id: z.string().min(1).max(300),
 });

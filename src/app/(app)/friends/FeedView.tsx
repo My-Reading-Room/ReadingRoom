@@ -9,6 +9,7 @@ const FILTERS = [
   ["started", "Started"],
   ["session", "Sessions"],
   ["finished", "Finished"],
+  ["added", "Added"],
 ] as const;
 /**
  * Newest-first activity from you and your accepted friends: the first page

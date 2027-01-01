@@ -4,6 +4,7 @@ import Link from "next/link";
 import { Avatar } from "@/components/Avatar";
 import { friendsFeedInputs, getFeedPage } from "@/data/feed";
 import { getFriendsFeedData } from "@/data/friends";
+import { FEED_KINDS } from "@/lib/friend-feed";
 
 import { FeedView } from "./FeedView";
 import { FriendsHeader } from "./FriendsNav";
@@ -11,7 +12,7 @@ import { FriendsHeader } from "./FriendsNav";
 export const metadata: Metadata = { title: "Friends" };
 
 const one = (v: string | string[] | undefined) => (typeof v === "string" ? v : undefined);
-const TYPES = ["all", "started", "session", "finished"] as const;
+const TYPES = ["all", ...FEED_KINDS] as const;
 
 /**
  * Friends › Activity: your reading and your friends' in one feed, with your

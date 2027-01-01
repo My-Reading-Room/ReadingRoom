@@ -35,6 +35,12 @@ const books: BookInput[] = readers.flatMap((r, ri) =>
       started_on: day(start),
       finished_on: finished ? day(start + rand(10)) : null,
     };
+    // Some were put on the want-to-read list in the app; others were imported or dated later.
+    if (bi % 2 === 0) {
+      book.tbr_added_on = day(start);
+      book.created_at = `${day(start + (bi === 4 ? 9 : 0))}T19:30:00Z`;
+      if (ri === 3) book.goodreads_added_on = day(start);
+    }
     // Some books were reread: two passes in read_history.
     if (bi % 3 === 0)
       book.read_history = [
@@ -57,7 +63,14 @@ const sessions: SessionInput[] = Array.from({ length: 160 }, (_, i) => {
   };
 });
 
-const base = { viewerId: "me", acceptedFriendIds: ["bob", "cy", "dee"], books, today: day(60) };
+const clockOf = (t: string) => ({ date: t.slice(0, 10), time: t.slice(11, 16) });
+const base = {
+  clockOf,
+  viewerId: "me",
+  acceptedFriendIds: ["bob", "cy", "dee"],
+  books,
+  today: day(60),
+};
 
 // Every row feed_events() could return, as the database stores them.
 const bookById = new Map(books.map((b) => [b.id, b]));
@@ -77,6 +90,24 @@ const timeOn = (bookId: unknown, date: string, pass: number, end: boolean) => {
   return `${String(Math.floor(at / 60)).padStart(2, "0")}:${String(at % 60).padStart(2, "0")}:00`;
 };
 const allRows: FeedRow[] = [
+  ...books
+    .filter((b) => b.tbr_added_on && !b.goodreads_added_on && !String(b.id).endsWith("b4"))
+    .map((b) => ({
+      kind: "added",
+      event_date: String(b.tbr_added_on),
+      local_time: null,
+      noted_at: String(b.created_at),
+      user_id: String(b.user_id),
+      user_book_id: String(b.id),
+      session_id: null,
+      read_number: null,
+      duration_minutes: null,
+      activity_mode: null,
+      title: b.title ?? null,
+      author: b.author ?? null,
+      cover_url: null,
+      rating: null,
+    })),
   ...books.flatMap((b) =>
     readingPasses(b).flatMap((pass) => {
       const row = {
@@ -157,6 +188,7 @@ function readPaged(type: FeedEventKind | "all", limit: number) {
       readerIds: readers,
       profiles: [],
       today: base.today,
+      clockOf,
       type,
       limit,
       after,
@@ -168,7 +200,7 @@ function readPaged(type: FeedEventKind | "all", limit: number) {
   throw new Error("paging never ended");
 }
 
-for (const type of ["all", "session", "started", "finished"] as const) {
+for (const type of ["all", "session", "started", "finished", "added"] as const) {
   for (const limit of [1, 7, 30]) {
     test(`paging "${type}" ${limit} at a time matches the full feed`, () => {
       const full = friendActivityFeed({ ...base, type, sessions, limit: 500 }).events;
@@ -236,7 +268,7 @@ test("a noted time counts only on the event's own day", () => {
       readerIds: readers,
       profiles: [],
       today: base.today,
-      clockOf: (t) => ({ date: t.slice(0, 10), time: t.slice(11, 16) }),
+      clockOf,
     }).events[0].localTime;
   assert.equal(time("2026-01-02T09:15:00Z"), "09:15");
   assert.equal(time("2026-01-03T01:15:00Z"), undefined);
