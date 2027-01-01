@@ -232,6 +232,7 @@ export function booksYearLines(done: number, goal: number): { title: string; not
 }
 
 export type FriendUpdate = {
+  id: string;
   readerName: string;
   kind: "started" | "session" | "finished";
   title: string;
@@ -242,7 +243,7 @@ export type FriendUpdate = {
 
 /** One handwritten line about a friend's latest reading, and when it happened. */
 export function friendUpdateLines(
-  event: FriendUpdate,
+  event: Omit<FriendUpdate, "id">,
   today: IsoDate,
 ): { line: string; when: string } {
   const line =

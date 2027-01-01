@@ -11,21 +11,24 @@ import { requireUser } from "@/utils/supabase/server";
 
 import { fetchAllRows } from "./fetch-all";
 
+/** How many friends' updates Today shows; the rest are on Friends. */
+const FRIEND_UPDATES = 4;
+
 /**
- * The newest thing an accepted friend did (started, read or finished), for the
- * one-line update on Today. Only friends' rows are read, and only the summary
- * line leaves the server. Null when there are no friends or nothing to show;
- * a failure also returns null so Today still renders.
+ * The newest things accepted friends did (started, read or finished), for the
+ * short list on Today. Only friends' rows are read, and only the summary lines
+ * leave the server. Empty when there are no friends or nothing to show; a
+ * failure also returns an empty list so Today still renders.
  */
-export async function getLatestFriendUpdate(today: IsoDate): Promise<FriendUpdate | null> {
+export async function getFriendUpdates(today: IsoDate): Promise<FriendUpdate[]> {
   try {
     const { supabase, claims } = await requireUser();
     const { data: relationships, error } = await supabase.rpc("my_friendships");
-    if (error) return null;
+    if (error) return [];
     const friendIds = acceptedFriendIds(
       ((relationships ?? []) as FriendRow[]).filter((f) => f.state === "accepted"),
     );
-    if (!friendIds.length) return null;
+    if (!friendIds.length) return [];
 
     const [profiles, books, sessions] = await Promise.all([
       supabase
@@ -41,7 +44,7 @@ export async function getLatestFriendUpdate(today: IsoDate): Promise<FriendUpdat
           .order("id")
           .range(from, to),
       ),
-      // Recent sessions are enough to find the latest one.
+      // Recent sessions are enough to find the latest few.
       fetchAllRows<ReadingSession>((from, to) =>
         supabase
           .from("reading_sessions")
@@ -53,27 +56,27 @@ export async function getLatestFriendUpdate(today: IsoDate): Promise<FriendUpdat
       ),
     ]);
     // The viewer's own rows are never passed in, so every event is a friend's.
-    const [event] = friendActivityFeed({
+    const { events } = friendActivityFeed({
       viewerId: claims.sub,
       acceptedFriendIds: friendIds,
       profiles,
       books,
       sessions,
       today,
-      limit: 1,
-    }).events;
-    if (!event) return null;
-    return {
+      limit: FRIEND_UPDATES,
+    });
+    return events.map((event) => ({
+      id: event.id,
       readerName: event.readerName,
       kind: event.kind,
       title: event.title,
       date: event.date,
       rating: event.rating ?? null,
       minutes: event.minutes,
-    };
+    }));
   } catch (error) {
-    console.error("Friend update failed to load", error);
-    return null;
+    console.error("Friend updates failed to load", error);
+    return [];
   }
 }
 

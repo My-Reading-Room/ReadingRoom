@@ -3,7 +3,7 @@ import Link from "next/link";
 
 import { BookCover } from "@/components/BookCover";
 import { getInsightsData } from "@/data/insights";
-import { getLatestFriendUpdate } from "@/data/today";
+import { getFriendUpdates } from "@/data/today";
 import { dailyGoalForYear } from "@/lib/insights-period";
 import { completedBooksInYear } from "@/lib/reading-history";
 import { dailyReadingGoalStats } from "@/lib/reading-metrics";
@@ -28,13 +28,13 @@ export const metadata: Metadata = { title: "Today" };
 
 /**
  * The page the app opens on: the book to pick up, today's goal, this week's
- * stack, the yearly goal and one friend update. All numbers come from the same
+ * stack, the yearly goal and friends' latest updates. All numbers come from the same
  * functions as Insights; lines without real data are left out, never guessed.
  */
 export default async function TodayPage() {
   const today = await localToday();
   const { time: part, season } = await localSurroundings();
-  const [data, friend] = await Promise.all([getInsightsData(), getLatestFriendUpdate(today)]);
+  const [data, friends] = await Promise.all([getInsightsData(), getFriendUpdates(today)]);
   const year = Number(today.slice(0, 4));
   const trackingStart = profileTrackingStart(data.profile);
   const goal = dailyReadingGoalStats(data.sessions, {
@@ -59,7 +59,6 @@ export default async function TodayPage() {
   const titles = new Map(data.books.map((b) => [b.id, b.title]));
   const booksGoal = Number(data.goals.find((g) => Number(g.year) === year)?.books_target) || 12;
   const yearLines = booksYearLines(completedBooksInYear(data.books, year).length, booksGoal);
-  const friendLines = friend ? friendUpdateLines(friend, today) : null;
   const suggestions = book
     ? []
     : data.books
@@ -130,10 +129,23 @@ export default async function TodayPage() {
             <h2>{yearLines.title}</h2>
             <p>{yearLines.note}</p>
           </div>
-          {friendLines && (
+          {friends.length > 0 && (
             <div className="today-side-item">
-              <p className="hand-note today-friend">{friendLines.line}</p>
-              <p>{friendLines.when}</p>
+              <h2>From your friends</h2>
+              <ul className="today-friends">
+                {friends.map((update) => {
+                  const { line, when } = friendUpdateLines(update, today);
+                  return (
+                    <li key={update.id}>
+                      <p className="hand-note today-friend">{line}</p>
+                      <p>{when}</p>
+                    </li>
+                  );
+                })}
+              </ul>
+              <Link className="btn-link" href="/friends">
+                See all activity
+              </Link>
             </div>
           )}
         </aside>
