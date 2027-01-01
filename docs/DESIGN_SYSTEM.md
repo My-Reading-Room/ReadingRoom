@@ -85,12 +85,12 @@ kept outside the repo. When the icons change, raise `VERSION` in `public/sw.js`.
 | Piece | Where | Notes |
 | --- | --- | --- |
 | `ShelfHeader` | `src/components/shelf/` | Laptop header: name, menu, Log reading, avatar (Settings), scrolling shelf, filters and search |
-| `ShelfStack` | `src/components/shelf/` | Phone strip; opens to an overview, then "Show all" (50 at a time) |
+| `ShelfStack` | `src/components/shelf/` | Phone strip, stays at the top (`--sticky-header` is its height); opens over the page to an overview, then "Show all" (50 at a time) |
 | `BookSpine` | `src/components/shelf/` | Upright on the shelf, lying flat in the stack; a link with a full label |
 | `PhoneNav` | `src/components/shelf/` | Today, Insights, Log (gold), Friends, Groups |
 | `BookCover` | `src/components/` | While loading: the spine colour, painted, no text. Loaded: the image. No cover or a failed one: the spine's brush texture with title and author |
 | `Avatar` | `src/components/` | The reader's picture (`public/avatars/*.svg`, grouped by theme in `src/lib/avatars.ts`; the picker in Settings shows one theme at a time) or their initials |
-| `TodayCandle` | `src/components/` | Goal candle; the caption beside it states the numbers |
+| `TodayScene` | `src/components/` | Goal drawing by time of day: mug (morning), sun (afternoon), `TodayCandle` (night), each with a goal-met ending; the caption beside it states the numbers |
 | `WeekStack` | `src/app/(app)/today/` | This week's minutes stacked by book, values written as text |
 
 There is no drag-to-arrange view (removed 2026-12-29); `user_books.shelf_order` is kept and
