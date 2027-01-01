@@ -38,7 +38,7 @@ export default async function SettingsPage() {
 
       <section className="settings-animal" aria-labelledby="settings-animal-title">
         <h2 id="settings-animal-title" className="section-title">
-          Your animal
+          Your picture
         </h2>
         <p className="section-sub">Friends and group members see it beside your name.</p>
         <AvatarPicker name={profile.display_name} current={profile.avatar ?? null} />

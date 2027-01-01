@@ -674,6 +674,7 @@
   min-height: 44px;
   padding: 10px 6px;
   font-size: 17px;
+  text-align: center;
   cursor: pointer;
 }
 /* The radio stays in the page (keyboard and screen readers); the label shows it. */
@@ -707,6 +708,18 @@
   outline: 3px solid var(--color-focus);
   outline-offset: 2px;
   border-radius: 10px;
+}
+.avatar-chosen {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 17px;
+}
+.avatar-picker .formfield {
+  margin: 14px 0 12px;
+}
+.avatar-picker .select {
+  max-width: 320px;
 }
 .avatar-picker-footer {
   display: flex;

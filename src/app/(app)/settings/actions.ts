@@ -31,10 +31,10 @@ export async function saveProfile(
   return { message: "Display name updated." };
 }
 
-// An animal or pet on the lists, or initials in one of the colours ("" is gold).
+// A picture on the lists, or initials in one of the colours ("" is gold).
 const avatarSchema = z.enum([...AVATARS, ...INITIALS_COLORS.map(initialsValue)]);
 
-/** Save the reader's animal, or their initials' colour. RLS limits the update to their own profile. */
+/** Save the reader's picture, or their initials' colour. RLS limits the update to their own profile. */
 export async function saveAvatar(_prev: SettingsState, formData: FormData): Promise<SettingsState> {
   const avatar = avatarSchema.safeParse(formData.get("avatar") ?? "");
   if (!avatar.success) return { error: "Choose one of the pictures." };

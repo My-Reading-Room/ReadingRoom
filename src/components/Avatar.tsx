@@ -3,9 +3,9 @@ import { initialsColor, isAvatar } from "@/lib/avatars";
 type Props = { name: string; avatar?: string | null; size?: number };
 
 /**
- * A reader's picture beside their name: their chosen animal, or their initials
+ * A reader's picture beside their name: the one they chose, or their initials
  * in the colour they picked (gold if they have not picked anything;
- * nobody is given an animal they did not choose).
+ * nobody is given a picture they did not choose).
  * Silent to screen readers because the name is always written next to it or in
  * the surrounding label.
  */
