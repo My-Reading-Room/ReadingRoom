@@ -54,6 +54,12 @@ describe("production CSP", () => {
     expect(p["img-src"].filter((h) => h.includes("*"))).toEqual(["https://*.us.archive.org"]);
   });
 
+  test("violations are reported to our own endpoint", () => {
+    expect(p["report-uri"]).toEqual(["/api/csp-report"]);
+    // report-to would make Chrome ignore report-uri (see csp.ts).
+    expect(p["report-to"]).toBeUndefined();
+  });
+
   test("Open Library cover redirects (archive.org storage) are allowed", () => {
     expect(p["img-src"]).toEqual(
       expect.arrayContaining(["https://archive.org", "https://*.us.archive.org"]),

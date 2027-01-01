@@ -7,7 +7,15 @@ import type { AppDatabase } from "@/types/app-database";
 import { supabasePublishableKey, supabaseUrl } from "./env";
 
 /** Routes reachable without a session. Everything else requires sign-in. */
-const PUBLIC_PATHS = ["/login", "/signup", "/forgot-password", "/privacy", "/auth/"];
+const PUBLIC_PATHS = [
+  "/login",
+  "/signup",
+  "/forgot-password",
+  "/privacy",
+  // Browsers post CSP violation reports without the session (#8).
+  "/api/csp-report",
+  "/auth/",
+];
 
 function isPublicPath(pathname: string) {
   return PUBLIC_PATHS.some((path) =>
@@ -76,7 +84,7 @@ export async function updateSession(request: NextRequest) {
     return res;
   };
 
-  if (!signedIn && pathname.startsWith("/api/")) {
+  if (!signedIn && pathname.startsWith("/api/") && !isPublicPath(pathname)) {
     // APIs answer with a status code, not an HTML redirect to the sign-in page.
     return NextResponse.json(
       { code: "unauthorized", message: "Sign in to use this API." },

@@ -1,4 +1,5 @@
 import { COVER_HOSTS, COVER_REDIRECT_HOSTS } from "@/lib/cover-hosts";
+import { CSP_REPORT_PATH } from "@/lib/csp-report";
 
 /**
  * Content Security Policy for every HTML response (#8).
@@ -44,6 +45,11 @@ export function buildCsp(
     "frame-src": ["'none'"],
     "manifest-src": ["'self'"],
     "worker-src": ["'self'"],
+    // Violations are posted to our own endpoint and logged (src/lib/csp-report.ts).
+    // Only report-uri: every current browser sends it at once, while adding
+    // report-to makes Chrome ignore report-uri, and its Reporting API reports
+    // never arrived in testing (2027-01-01).
+    "report-uri": [CSP_REPORT_PATH],
   };
   const policy = Object.entries(directives).map(([name, values]) => `${name} ${values.join(" ")}`);
   if (!isDev) policy.push("upgrade-insecure-requests");
