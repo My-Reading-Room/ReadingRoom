@@ -26,6 +26,32 @@ export const ANIMALS = [
   "eagle",
   "cow",
   "pig",
+  "horse",
+  "monkey",
+  "gorilla",
+  "lion",
+  "tiger",
+  "wolf",
+  "koala",
+  "kangaroo",
+  "moose",
+  "beaver",
+  "otter",
+  "sheep",
+  "goat",
+  "chicken",
+  "fish",
+  "dolphin",
+  "octopus",
+  "crab",
+  "seaturtle",
+  "crocodile",
+  "lizard",
+  "snake",
+  "trex",
+  "dragon",
+  "bug",
+  "spider",
 ] as const;
 /** Real pets, shown under their own heading in the picker. */
 export const PETS = ["zula", "bodie"] as const;
@@ -48,5 +74,8 @@ export const initialsValue = (color: InitialsColor) => (color === "gold" ? "" : 
 export const initialsColor = (value: unknown): InitialsColor =>
   INITIALS_COLORS.find((c) => c !== "gold" && value === initialsValue(c)) ?? "gold";
 
+// Names that aren't just the id with a capital.
+const NAMES: Partial<Record<AvatarId, string>> = { trex: "T. rex", seaturtle: "Sea turtle" };
+
 /** "hedgehog" → "Hedgehog", for the picker's labels. */
-export const avatarName = (id: AvatarId) => id.charAt(0).toUpperCase() + id.slice(1);
+export const avatarName = (id: AvatarId) => NAMES[id] ?? id.charAt(0).toUpperCase() + id.slice(1);

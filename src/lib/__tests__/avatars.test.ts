@@ -52,9 +52,11 @@ test("only animals on the list count as an avatar", () => {
   assert.equal(isAvatar("owl"), true);
   assert.equal(isAvatar("zula"), true);
   assert.equal(isAvatar("dinosaur"), true);
-  assert.equal(isAvatar("dragon"), false);
+  assert.equal(isAvatar("unicorn"), false);
   assert.equal(isAvatar(null), false);
   assert.equal(isAvatar(""), false);
   assert.equal(avatarName("hedgehog"), "Hedgehog");
   assert.equal(avatarName("bodie"), "Bodie");
+  assert.equal(avatarName("trex"), "T. rex");
+  assert.equal(avatarName("seaturtle"), "Sea turtle");
 });
