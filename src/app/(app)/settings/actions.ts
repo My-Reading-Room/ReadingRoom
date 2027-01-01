@@ -79,16 +79,33 @@ export async function saveTrackingStart(
   };
 }
 
-/** A one-use, seven-day code. Redeeming it sends a request; it never grants access. */
+/** A one-use, seven-day code. Whoever uses it becomes a friend straight away (#7). */
 export async function createFriendCode(): Promise<SettingsState> {
   const { supabase } = await requireVerifiedUser();
   const { data, error } = await supabase.rpc("create_friend_invite");
   if (error || !data) return { error: "Could not create a friend code. Try again later." };
+  revalidatePath("/settings");
   return { message: "Friend code created. It works once, for 7 days.", code: data };
 }
 
+const rowId = z.uuid();
+
+/** Cancel one of your open friend codes, so nobody can use it. */
+export async function cancelFriendCode(id: string): Promise<SettingsState> {
+  if (!rowId.safeParse(id).success) return { error: "Refresh and try again." };
+  const { supabase } = await requireVerifiedUser();
+  const { data, error } = await supabase.rpc("revoke_friend_invite", { p_id: id });
+  if (error) return { error: "Could not cancel this code. Refresh and try again." };
+  revalidatePath("/settings");
+  return {
+    message: data
+      ? "Code cancelled. Nobody can use it now."
+      : "This code was already used or expired.",
+  };
+}
+
 /**
- * Send a friend request with someone's code. Rate-limited per reader (#7);
+ * Use someone's code to become friends at once. Rate-limited per reader (#7);
  * codes are also 122 random bits, single-use and expire.
  */
 export async function redeemFriendCode(
@@ -104,10 +121,69 @@ export async function redeemFriendCode(
       error: `Too many attempts. Try again in ${Math.ceil(limited.retryAfterSeconds / 60)} minutes.`,
     };
   const { error } = await supabase.rpc("request_friendship", { p_code: code });
-  // One message for every failure, so a code's state isn't revealed.
+  // 22023: the friend limit, whose message says why. Otherwise one message for
+  // every failure, so a code's state isn't revealed.
+  if (error?.code === "22023") return { error: error.message };
   if (error) return { error: "That code didn't work. It may be expired, used, or unavailable." };
+  revalidatePath("/", "layout");
+  return { message: "You're now friends. You can see each other's reading." };
+}
+
+const emailSchema = z.email().max(254);
+
+/**
+ * Ask a friend by their exact email (#7). The reply is the same whether or not
+ * the address has an account, so this can't be used to find out who signed up.
+ */
+export async function sendFriendEmailRequest(
+  _prev: SettingsState,
+  formData: FormData,
+): Promise<SettingsState> {
+  const email = String(formData.get("email") ?? "")
+    .trim()
+    .toLowerCase();
+  if (!emailSchema.safeParse(email).success) return { error: "Enter a full email address." };
+  const { supabase, user } = await requireVerifiedUser();
+  const limited = rateLimit(`email-friend:${user.id}`, { limit: 10, windowMs: 15 * 60_000 });
+  if (!limited.ok)
+    return {
+      error: `Too many requests. Try again in ${Math.ceil(limited.retryAfterSeconds / 60)} minutes.`,
+    };
+  const { error } = await supabase.rpc("send_friend_email_request", { p_email: email });
+  // 22023: your own address, or 20 requests already waiting; the message says which.
+  if (error?.code === "22023") return { error: error.message };
+  if (error) return { error: "Could not send the request. Try again later." };
   revalidatePath("/settings");
-  return { message: "Friend request sent. You'll see each other once they accept." };
+  return {
+    message: `Request sent to ${email}. If they have an account, or make one with that address, they'll see it in Settings and can accept.`,
+  };
+}
+
+/** Withdraw a request you sent by email. */
+export async function cancelFriendEmailRequest(id: string): Promise<SettingsState> {
+  if (!rowId.safeParse(id).success) return { error: "Refresh and try again." };
+  const { supabase } = await requireVerifiedUser();
+  const { error } = await supabase.rpc("cancel_friend_email_request", { p_id: id });
+  if (error) return { error: "Could not cancel this request. Refresh and try again." };
+  revalidatePath("/settings");
+  return { message: "Request cancelled." };
+}
+
+/** Accept or decline a request someone sent to your email. */
+export async function respondFriendEmailRequest(
+  id: string,
+  accept: boolean,
+): Promise<SettingsState> {
+  if (!rowId.safeParse(id).success) return { error: "Refresh and try again." };
+  const { supabase } = await requireVerifiedUser();
+  const { error } = await supabase.rpc("respond_friend_email_request", {
+    p_id: id,
+    p_accept: accept,
+  });
+  if (error?.code === "22023") return { error: error.message };
+  if (error) return { error: "This request is no longer available. Refresh to see the latest." };
+  revalidatePath("/", "layout");
+  return { message: accept ? "You're now friends." : "Request declined." };
 }
 
 const FRIEND_ACTIONS = ["accept", "decline", "cancel", "unfriend", "block", "unblock"] as const;
