@@ -3,11 +3,12 @@ import { z } from "zod";
 
 import { getFeedInputs, getFeedPage } from "@/data/feed";
 import { decodeFeedCursor } from "@/lib/feed-cursor";
+import { FEED_KINDS } from "@/lib/friend-feed";
 import { guardApiRequest, jsonError } from "@/utils/api/route";
 
 const params = z.object({
   cursor: z.string().max(600),
-  type: z.enum(["all", "started", "session", "finished"]).default("all"),
+  type: z.enum(["all", ...FEED_KINDS]).default("all"),
   group: z.guid().optional(),
 });
 

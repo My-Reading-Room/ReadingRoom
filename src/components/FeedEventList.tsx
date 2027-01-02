@@ -68,14 +68,15 @@ export function FeedEventList({
   return (
     <div className="feed-events">
       {events.map((e, i) => {
-        const word =
-          e.kind === "started" ? "started" : e.kind === "finished" ? "finished" : "session";
+        const word = e.kind;
         const kindName =
           e.kind === "started"
             ? "Started a book"
             : e.kind === "finished"
               ? "Finished a book"
-              : "Reading session";
+              : e.kind === "added"
+                ? "Want to read"
+                : "Reading session";
         const reread = (e.readNumber ?? 1) > 1;
         const minutes = Math.round(e.minutes ?? 0);
         const detail =
@@ -91,6 +92,8 @@ export function FeedEventList({
             ) : (
               "finished reading"
             )
+          ) : e.kind === "added" ? (
+            `added a book to ${e.isOwn ? "your" : "their"} shelf`
           ) : (
             <>
               {e.mode === "audiobook"

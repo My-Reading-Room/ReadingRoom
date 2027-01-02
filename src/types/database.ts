@@ -794,9 +794,12 @@ export type Database = {
       };
       reading_passes: {
         Row: {
+          finished_local_time: string | null;
+          finished_noted_at: string | null;
           finished_on: string | null;
           number: number;
           position: number;
+          started_noted_at: string | null;
           started_on: string | null;
           status: string;
           user_book_id: string;
@@ -804,18 +807,24 @@ export type Database = {
         };
         ComputedFields: never;
         Insert: {
+          finished_local_time?: string | null;
+          finished_noted_at?: string | null;
           finished_on?: string | null;
           number: number;
           position: number;
+          started_noted_at?: string | null;
           started_on?: string | null;
           status: string;
           user_book_id: string;
           user_id: string;
         };
         Update: {
+          finished_local_time?: string | null;
+          finished_noted_at?: string | null;
           finished_on?: string | null;
           number?: number;
           position?: number;
+          started_noted_at?: string | null;
           started_on?: string | null;
           status?: string;
           user_book_id?: string;
@@ -959,6 +968,190 @@ export type Database = {
           },
         ];
       };
+      reading_season_entries: {
+        Row: {
+          activity_mode: string | null;
+          id: number;
+          is_pick: boolean;
+          kind: string;
+          minutes: number | null;
+          month: string;
+          on_date: string;
+          pages: number | null;
+          season_id: string;
+          title: string | null;
+          user_id: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          activity_mode?: string | null;
+          id?: never;
+          is_pick: boolean;
+          kind: string;
+          minutes?: number | null;
+          month: string;
+          on_date: string;
+          pages?: number | null;
+          season_id: string;
+          title?: string | null;
+          user_id: string;
+        };
+        Update: {
+          activity_mode?: string | null;
+          id?: never;
+          is_pick?: boolean;
+          kind?: string;
+          minutes?: number | null;
+          month?: string;
+          on_date?: string;
+          pages?: number | null;
+          season_id?: string;
+          title?: string | null;
+          user_id?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "reading_season_entries_season_id_fkey";
+            columns: ["season_id"];
+            isOneToOne: false;
+            referencedRelation: "reading_seasons";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
+      reading_season_locks: {
+        Row: {
+          locked_at: string;
+          month: string;
+          season_id: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          locked_at?: string;
+          month: string;
+          season_id: string;
+        };
+        Update: {
+          locked_at?: string;
+          month?: string;
+          season_id?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "reading_season_locks_season_id_fkey";
+            columns: ["season_id"];
+            isOneToOne: false;
+            referencedRelation: "reading_seasons";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
+      reading_season_picks: {
+        Row: {
+          author: string | null;
+          month: string;
+          season_id: string;
+          title: string;
+          work_id: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          author?: string | null;
+          month: string;
+          season_id: string;
+          title: string;
+          work_id: string;
+        };
+        Update: {
+          author?: string | null;
+          month?: string;
+          season_id?: string;
+          title?: string;
+          work_id?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "reading_season_picks_season_id_fkey";
+            columns: ["season_id"];
+            isOneToOne: false;
+            referencedRelation: "reading_seasons";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "reading_season_picks_work_id_fkey";
+            columns: ["work_id"];
+            isOneToOne: false;
+            referencedRelation: "works";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
+      reading_season_players: {
+        Row: {
+          joined_at: string;
+          season_id: string;
+          user_id: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          joined_at?: string;
+          season_id: string;
+          user_id: string;
+        };
+        Update: {
+          joined_at?: string;
+          season_id?: string;
+          user_id?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "reading_season_players_season_id_fkey";
+            columns: ["season_id"];
+            isOneToOne: false;
+            referencedRelation: "reading_seasons";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
+      reading_seasons: {
+        Row: {
+          created_at: string;
+          created_by: string | null;
+          ended_on: string | null;
+          group_id: string;
+          id: string;
+          months: number;
+          start_month: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          created_at?: string;
+          created_by?: string | null;
+          ended_on?: string | null;
+          group_id: string;
+          id?: string;
+          months: number;
+          start_month: string;
+        };
+        Update: {
+          created_at?: string;
+          created_by?: string | null;
+          ended_on?: string | null;
+          group_id?: string;
+          id?: string;
+          months?: number;
+          start_month?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "reading_seasons_group_id_fkey";
+            columns: ["group_id"];
+            isOneToOne: false;
+            referencedRelation: "reading_groups";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
       reading_sessions: {
         Row: {
           activity_mode: string;
@@ -1054,6 +1247,8 @@ export type Database = {
       shelf_settings: {
         Row: {
           decor: string;
+          decor_amount: string;
+          decor_items: string[] | null;
           display_mode: string;
           finish: string;
           updated_at: string;
@@ -1062,6 +1257,8 @@ export type Database = {
         ComputedFields: never;
         Insert: {
           decor?: string;
+          decor_amount?: string;
+          decor_items?: string[] | null;
           display_mode?: string;
           finish?: string;
           updated_at?: string;
@@ -1069,6 +1266,8 @@ export type Database = {
         };
         Update: {
           decor?: string;
+          decor_amount?: string;
+          decor_items?: string[] | null;
           display_mode?: string;
           finish?: string;
           updated_at?: string;
@@ -1377,6 +1576,7 @@ export type Database = {
           event_date: string;
           kind: string;
           local_time: string;
+          noted_at: string;
           rating: number;
           read_number: number;
           session_id: string;
@@ -1501,6 +1701,18 @@ export type Database = {
           p_started_on: string;
           p_status: string;
         };
+        Returns: string;
+      };
+      end_reading_season: { Args: { p_season: string; p_today: string }; Returns: boolean };
+      in_season_group: { Args: { p_season: string }; Returns: boolean };
+      reading_season_data: { Args: { p_season: string }; Returns: Json };
+      set_season_pick: {
+        Args: { p_book: string; p_month: string; p_season: string };
+        Returns: boolean;
+      };
+      set_season_player: { Args: { p_playing: boolean; p_season: string }; Returns: boolean };
+      start_reading_season: {
+        Args: { p_group: string; p_months: number; p_start: string };
         Returns: string;
       };
       send_friend_email_request: { Args: { p_email: string }; Returns: undefined };

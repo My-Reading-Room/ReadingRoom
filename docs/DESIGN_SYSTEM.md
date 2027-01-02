@@ -26,7 +26,7 @@ fixed hex values (charts in SVG attributes are the exception; they use the same 
 | `--color-background` | `#f5efdf` | Paper behind everything |
 | `--color-text` | `#26352b` | Body text |
 | `--color-muted` | `#55604f` | Quieter text |
-| `--color-primary-dark` | `#1f4131` | Headings, the green wall |
+| `--color-primary-dark` | `#1f4131` | Headings, the green wall (`--wall-*` at other times of day) |
 | `--color-primary` | `#9c432b` | Clay: main buttons, progress (it was green before 2026) |
 | `--color-link` | `#8f3c25` | Links, the selected tab |
 | `--color-accent` | `#e3a857` | Gold: Log reading button, first book in charts. **Never text on paper** (1.8:1) |
@@ -85,12 +85,15 @@ kept outside the repo. When the icons change, raise `VERSION` in `public/sw.js`.
 | Piece | Where | Notes |
 | --- | --- | --- |
 | `ShelfHeader` | `src/components/shelf/` | Laptop header: name, menu, Log reading, avatar (Settings), scrolling shelf, filters and search |
-| `ShelfStack` | `src/components/shelf/` | Phone strip; opens to an overview, then "Show all" (50 at a time) |
+| `ShelfStack` | `src/components/shelf/` | Phone strip, stays at the top (`--sticky-header` is its height); opens over the page to an overview, then "Show all" (50 at a time) |
 | `BookSpine` | `src/components/shelf/` | Upright on the shelf, lying flat in the stack; a link with a full label |
 | `PhoneNav` | `src/components/shelf/` | Today, Insights, Log (gold), Friends, Groups |
 | `BookCover` | `src/components/` | While loading: the spine colour, painted, no text. Loaded: the image. No cover or a failed one: the spine's brush texture with title and author |
-| `Avatar` | `src/components/` | The reader's animal (`public/avatars/*.svg`) or their initials |
-| `TodayCandle` | `src/components/` | Goal candle; the caption beside it states the numbers |
+| `Avatar` | `src/components/` | The reader's picture (`public/avatars/*.svg`, grouped by theme in `src/lib/avatars.ts`; the picker in Settings shows one theme at a time) or their initials |
+| `Surroundings` | `src/components/` | Around the app and sign-in layouts: sets the wall shade by time of day, and gives drawings the time and season through `useSurroundings()`. Both come from the clock and time zone only (`src/lib/surroundings.ts`) |
+| `ShelfOrnament` | `src/components/shelf/ShelfDecor.tsx` | Any item that stands between the books. Items, sizes and spacing are in `src/lib/shelf-decor.ts`, drawings in `public/shelf/`; the orange cat, leafy plant and window are painted in code and follow the time of day and season, the window has a fixed spot on every shelf and can't be taken off, and candles, lamp and lantern are lit in the evening and at night |
+| `SeasonBoard` | `src/app/(app)/groups/` | Group leaderboard: podium, ranking and each player's points; rules and scoring in `src/lib/season.ts` |
+| `TodayScene` | `src/components/` | Goal drawing by Insights' five times of day: mug (morning), sun (midday), flower (afternoon), sunset (evening), `TodayCandle` (night), each with a goal-met ending and the season around it (`SeasonTouches.tsx`); the caption beside it states the numbers |
 | `WeekStack` | `src/app/(app)/today/` | This week's minutes stacked by book, values written as text |
 
 There is no drag-to-arrange view (removed 2026-12-29); `user_books.shelf_order` is kept and

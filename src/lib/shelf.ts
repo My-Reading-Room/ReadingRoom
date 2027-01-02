@@ -14,12 +14,21 @@ export type ShelfBook = {
 
 export const SHELF_FINISHES = ["walnut", "oak", "slate"] as const;
 export const SHELF_DISPLAY_MODES = ["mix", "covers", "spines"] as const;
-export const SHELF_DECOR = ["cozy", "plant", "minimal"] as const;
-export type ShelfPrefs = { finish: string; display_mode: string; decor: string };
+export type ShelfPrefs = {
+  finish: string;
+  display_mode: string;
+  /** The choice before items could be picked; read only while decor_items is null. */
+  decor: string;
+  /** Item ids from shelf-decor.ts; null until the reader first saves a choice. */
+  decor_items: string[] | null;
+  decor_amount: string;
+};
 export const DEFAULT_SHELF_PREFS: ShelfPrefs = {
   finish: "walnut",
   display_mode: "mix",
   decor: "cozy",
+  decor_items: null,
+  decor_amount: "some",
 };
 
 /**

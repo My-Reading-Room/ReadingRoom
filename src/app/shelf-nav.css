@@ -1,6 +1,18 @@
 /* Shelf and navigation on every signed-in page (src/components/shelf/).
    Laptop: ShelfHeader. Phone (≤760px): ShelfStack at the top, PhoneNav at the bottom. */
 
+/* Height of what stays at the top, for anything else that sticks or scrolls to
+   a spot. The bar wraps to two lines on no supported width, so it is fixed. */
+:root {
+  --sticky-header: 62px;
+  scroll-padding-top: calc(var(--sticky-header) + 12px);
+}
+@media (max-width: 760px) {
+  :root {
+    --sticky-header: 94px;
+  }
+}
+
 .skip-link {
   position: absolute;
   left: var(--space-4);
@@ -31,7 +43,39 @@
   line-height: 1;
 }
 
+/* The reader's choice of paint (INITIALS_COLORS in lib/avatars.ts). Initials are
+   5:1 or better on every one; the thin ring keeps dark paints visible on the wall. */
+.avatar-initials.clay {
+  background: var(--color-primary);
+}
+.avatar-initials.teal {
+  background: var(--color-teal);
+}
+.avatar-initials.plum {
+  background: var(--color-chart-speed);
+}
+.avatar-initials:is(.clay, .teal, .plum) {
+  color: var(--color-cream);
+}
+.avatar-initials.sage {
+  background: var(--color-chart-tbr);
+}
+.avatar-initials.sky {
+  background: var(--color-teal-light);
+}
+.paint-wall .avatar-initials {
+  box-shadow: 0 0 0 1.5px var(--color-cream);
+}
+
 /* ---------- Laptop header ---------- */
+/* Above page content, below the phone bar (25) and the skip link (50). */
+.shelf-topbar,
+.shelf-stack {
+  position: sticky;
+  top: 0;
+  z-index: 24;
+  font-family: var(--font-body);
+}
 .shelf-header,
 .shelf-stack {
   /* Planks run 10px past the edges so their painted ends stay off-screen. */
@@ -45,7 +89,7 @@
 .shelf-header-bar {
   max-width: 1180px;
   margin: 0 auto;
-  padding: 12px 32px 0;
+  padding: 6px 32px;
   display: flex;
   flex-wrap: wrap;
   align-items: center;
@@ -235,6 +279,7 @@
 .shelf-cover .cover-author {
   font-size: 9px;
 }
+.shelf-topbar :focus-visible,
 .shelf-header :focus-visible {
   outline: 3px solid #f3c67b;
   outline-offset: 3px;
@@ -364,13 +409,13 @@
   flex: 1;
   min-width: 0;
   height: 82px;
-  padding: 0 14px 0 18px;
+  padding: 0 10px 0 18px;
   border: 0;
   background: none;
   color: var(--color-cream);
   display: flex;
   align-items: center;
-  gap: 12px;
+  gap: 8px;
   text-align: left;
 }
 .shelf-stack-name {
@@ -378,6 +423,7 @@
   flex-direction: column;
 }
 .shelf-stack-title {
+  white-space: nowrap;
   font: 27px/1 var(--font-heading);
 }
 .shelf-stack-hint {
@@ -396,14 +442,33 @@
 .shelf-stack-toggle[aria-expanded="true"] .shelf-stack-chevron {
   transform: rotate(180deg);
 }
+/* The window hangs on the wall just behind the stack. The narrowest phones have
+   room for only one of them, and the window is the one that stays. */
+.shelf-stack-window {
+  flex: none;
+  align-self: flex-start;
+  margin: 6px -14px 0 auto;
+}
+.shelf-stack-window svg {
+  display: block;
+}
+@media (max-width: 359px) {
+  .shelf-stack-window {
+    margin-right: 0;
+  }
+  .shelf-stack-toggle .shelf-stack-ornament {
+    display: none;
+  }
+}
 .shelf-stack-ornament {
-  margin-left: auto;
+  position: relative;
+  flex: none;
   align-self: flex-end;
   display: flex;
   flex-direction: column;
   align-items: flex-start;
 }
-.shelf-stack-ornament svg {
+.shelf-stack-ornament :is(svg, img) {
   display: block;
   margin: 0 0 -3px 8px;
 }
@@ -416,8 +481,19 @@
 .shelf-stack .shelf-me {
   align-self: center;
 }
+/* Opens over the page from wherever it is scrolled, above the phone bar, and
+   scrolls inside itself. */
 .shelf-stack-panel {
+  position: absolute;
+  top: 100%;
+  left: 0;
+  right: 0;
+  max-height: calc(100dvh - var(--sticky-header) - 90px - env(safe-area-inset-bottom));
+  overflow-y: auto;
+  overscroll-behavior: contain;
   padding: 12px 18px 18px;
+  background: var(--color-background) url("/textures/paper-grain.webp") repeat;
+  box-shadow: 0 10px 18px rgb(38 53 43 / 0.28);
 }
 .shelf-stack-panel .shelf-search {
   width: 100%;
@@ -527,6 +603,7 @@
 }
 
 @media (max-width: 760px) {
+  .shelf-topbar,
   .shelf-header {
     display: none;
   }
@@ -625,9 +702,15 @@
   margin-bottom: 24px;
 }
 .avatar-picker fieldset {
-  margin: 0;
+  margin: 0 0 18px;
   padding: 0;
   border: 0;
+}
+.avatar-picker legend {
+  padding: 0;
+  margin-bottom: 4px;
+  font: 26px/1.1 var(--font-heading);
+  color: var(--color-primary-dark);
 }
 .avatar-grid {
   display: grid;
@@ -644,6 +727,7 @@
   min-height: 44px;
   padding: 10px 6px;
   font-size: 17px;
+  text-align: center;
   cursor: pointer;
 }
 /* The radio stays in the page (keyboard and screen readers); the label shows it. */
@@ -662,17 +746,73 @@
   border-radius: var(--radius-paint);
   filter: url(#paint);
 }
-.avatar-option:has(input:checked) span {
+.avatar-option:has(input:checked) > span:last-child {
   font-weight: 700;
   text-decoration: underline;
   text-decoration-thickness: 2px;
   text-underline-offset: 4px;
   color: var(--color-ink-on-gold);
 }
+/* So gold initials still show on the gold patch. */
+.avatar-option:has(input:checked) .avatar-initials {
+  box-shadow: 0 0 0 1.5px var(--color-cream);
+}
 .avatar-option:has(input:focus-visible) {
   outline: 3px solid var(--color-focus);
   outline-offset: 2px;
   border-radius: 10px;
+}
+.avatar-chosen {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 17px;
+}
+.avatar-picker .formfield {
+  margin: 14px 0 12px;
+}
+.avatar-picker .select {
+  max-width: 320px;
+}
+.shelf-items-title {
+  margin: 18px 0 0;
+  font: 26px/1.1 var(--font-heading);
+  color: var(--color-primary-dark);
+}
+/* Items stand on one line, as on the shelf. */
+.shelf-item-picture {
+  display: flex;
+  align-items: flex-end;
+  height: 84px;
+}
+.shelf-items-chosen {
+  list-style: none;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 10px 0 4px;
+  padding: 0;
+}
+.shelf-items-chosen button {
+  position: relative;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  min-width: 64px;
+  height: 64px;
+  padding: 6px 18px 4px 6px;
+  border: 0;
+  border-bottom: 3px solid var(--color-accent);
+  background: none;
+  cursor: pointer;
+}
+.shelf-items-chosen button > span {
+  position: absolute;
+  top: 0;
+  right: 2px;
+  font-size: 20px;
+  line-height: 1;
+  color: var(--color-text);
 }
 .avatar-picker-footer {
   display: flex;
