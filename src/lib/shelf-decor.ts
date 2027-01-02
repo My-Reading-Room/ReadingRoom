@@ -48,7 +48,7 @@ export const SHELF_ITEM_KINDS = [
       { id: "marley", label: "Marley", width: 79, height: 116 },
       { id: "molly", label: "Molly", width: 86, height: 98 },
       { id: "zac", label: "Zac", width: 87, height: 100 },
-      { id: "norman", label: "Norman", width: 140, height: 100 },
+      { id: "norman", label: "Norman", width: 158, height: 104 },
     ],
   },
   {
