@@ -1,6 +1,7 @@
 // Wording and numbers for the Today page. Pure, so every situation is tested;
 // the calculations come from reading-metrics / insights-period, never guesses.
 import { addDays, combinedPageTotals, datesBetween, periodSpec } from "./insights-period";
+import type { TimeOfDayId } from "./reading-habits";
 import { readingSpeedStats } from "./reading-metrics";
 import { sessionsInReportingPeriod } from "./tracking-start";
 import type { IsoDate, SessionInput } from "./types";
@@ -70,6 +71,24 @@ export function currentBooks<B extends TodayBook>(books: B[], sessions: SessionI
     );
 }
 
+// Times of day are the five Insights uses (timeBucket in reading-habits.ts).
+const WHEN: Record<TimeOfDayId, string> = {
+  morning: " this morning?",
+  midday: " today?",
+  afternoon: " this afternoon?",
+  evening: " this evening?",
+  night: " tonight?",
+};
+
+/** What the scene beside the headline shows once the goal is met. */
+export const GOAL_MET_NOTE: Record<TimeOfDayId, string> = {
+  morning: "Mug’s empty. Goal met!",
+  midday: "Sun’s up. Goal met!",
+  afternoon: "In full bloom. Goal met!",
+  evening: "Sun’s down. Goal met!",
+  night: "Candle’s out. Sleep well.",
+};
+
 /** The headline, split so the page can set the book title in italics. */
 export type Headline =
   | { kind: "met"; text: string }
@@ -80,10 +99,12 @@ export function todayHeadline({
   minutesToday,
   target,
   bookTitle,
+  part,
 }: {
   minutesToday: number;
   target: number;
   bookTitle: string | null;
+  part: TimeOfDayId;
 }): Headline {
   if (minutesToday >= target) {
     return { kind: "met", text: `You made today’s ${numberInWords(target)} minutes.` };
@@ -94,7 +115,7 @@ export function todayHeadline({
       kind: "nothing",
       before: `${capital(numberInWords(target))} minutes with `,
       title: bookTitle,
-      after: " tonight?",
+      after: WHEN[part],
     };
   }
   const left = target - minutesToday;
@@ -102,7 +123,7 @@ export function todayHeadline({
     kind: "partial",
     before: `${capital(numberInWords(left))} more ${left === 1 ? "minute" : "minutes"} with `,
     title: bookTitle,
-    after: " tonight?",
+    after: WHEN[part],
   };
 }
 

@@ -1,6 +1,7 @@
 import { test } from "vitest";
 import assert from "node:assert/strict";
 
+import type { TimeOfDayId } from "@/lib/reading-habits";
 import {
   booksYearLines,
   currentBooks,
@@ -31,41 +32,65 @@ test("numbers read as words up to ninety-nine", () => {
 });
 
 test("goal met", () => {
-  assert.deepEqual(todayHeadline({ minutesToday: 34, target: 30, bookTitle: "Dune" }), {
-    kind: "met",
-    text: "You made today’s thirty minutes.",
-  });
+  assert.deepEqual(
+    todayHeadline({ minutesToday: 34, target: 30, bookTitle: "Dune", part: "night" }),
+    {
+      kind: "met",
+      text: "You made today’s thirty minutes.",
+    },
+  );
 });
 
 test("goal met wins even without a current book", () => {
-  assert.equal(todayHeadline({ minutesToday: 30, target: 30, bookTitle: null }).kind, "met");
+  assert.equal(
+    todayHeadline({ minutesToday: 30, target: 30, bookTitle: null, part: "night" }).kind,
+    "met",
+  );
 });
 
 test("nothing read today", () => {
-  assert.deepEqual(todayHeadline({ minutesToday: 0, target: 30, bookTitle: "Dune" }), {
-    kind: "nothing",
-    before: "Thirty minutes with ",
-    title: "Dune",
-    after: " tonight?",
-  });
+  assert.deepEqual(
+    todayHeadline({ minutesToday: 0, target: 30, bookTitle: "Dune", part: "night" }),
+    {
+      kind: "nothing",
+      before: "Thirty minutes with ",
+      title: "Dune",
+      after: " tonight?",
+    },
+  );
 });
 
 test("partway to the goal", () => {
-  assert.deepEqual(todayHeadline({ minutesToday: 18, target: 30, bookTitle: "Dune" }), {
-    kind: "partial",
-    before: "Twelve more minutes with ",
-    title: "Dune",
-    after: " tonight?",
-  });
-  const one = todayHeadline({ minutesToday: 29, target: 30, bookTitle: "Dune" });
+  assert.deepEqual(
+    todayHeadline({ minutesToday: 18, target: 30, bookTitle: "Dune", part: "night" }),
+    {
+      kind: "partial",
+      before: "Twelve more minutes with ",
+      title: "Dune",
+      after: " tonight?",
+    },
+  );
+  const one = todayHeadline({ minutesToday: 29, target: 30, bookTitle: "Dune", part: "night" });
   assert.ok(one.kind === "partial" && one.before === "One more minute with ");
 });
 
 test("no current book", () => {
-  assert.deepEqual(todayHeadline({ minutesToday: 0, target: 30, bookTitle: null }), {
+  assert.deepEqual(todayHeadline({ minutesToday: 0, target: 30, bookTitle: null, part: "night" }), {
     kind: "none",
     text: "What will you read next?",
   });
+});
+
+test("the headline follows the time of day", () => {
+  const after = (part: TimeOfDayId) => {
+    const h = todayHeadline({ minutesToday: 0, target: 30, bookTitle: "Dune", part });
+    return h.kind === "nothing" && h.after;
+  };
+  assert.equal(after("morning"), " this morning?");
+  assert.equal(after("midday"), " today?");
+  assert.equal(after("afternoon"), " this afternoon?");
+  assert.equal(after("evening"), " this evening?");
+  assert.equal(after("night"), " tonight?");
 });
 
 test("no measured speed hides hours left", () => {
