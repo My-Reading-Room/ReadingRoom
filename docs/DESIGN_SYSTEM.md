@@ -89,7 +89,7 @@ kept outside the repo. When the icons change, raise `VERSION` in `public/sw.js`.
 | `BookSpine` | `src/components/shelf/` | Upright on the shelf, lying flat in the stack; a link with a full label |
 | `PhoneNav` | `src/components/shelf/` | Today, Insights, Log (gold), Friends, Groups |
 | `BookCover` | `src/components/` | While loading: the spine colour, painted, no text. Loaded: the image. No cover or a failed one: the spine's brush texture with title and author |
-| `Avatar` | `src/components/` | The reader's animal (`public/avatars/*.svg`) or their initials |
+| `Avatar` | `src/components/` | The reader's picture (`public/avatars/*.svg`, grouped by theme in `src/lib/avatars.ts`; the picker in Settings shows one theme at a time) or their initials |
 | `TodayCandle` | `src/components/` | Goal candle; the caption beside it states the numbers |
 | `WeekStack` | `src/app/(app)/today/` | This week's minutes stacked by book, values written as text |
 

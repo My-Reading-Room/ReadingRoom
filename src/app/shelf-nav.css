@@ -31,6 +31,30 @@
   line-height: 1;
 }
 
+/* The reader's choice of paint (INITIALS_COLORS in lib/avatars.ts). Initials are
+   5:1 or better on every one; the thin ring keeps dark paints visible on the wall. */
+.avatar-initials.clay {
+  background: var(--color-primary);
+}
+.avatar-initials.teal {
+  background: var(--color-teal);
+}
+.avatar-initials.plum {
+  background: var(--color-chart-speed);
+}
+.avatar-initials:is(.clay, .teal, .plum) {
+  color: var(--color-cream);
+}
+.avatar-initials.sage {
+  background: var(--color-chart-tbr);
+}
+.avatar-initials.sky {
+  background: var(--color-teal-light);
+}
+.paint-wall .avatar-initials {
+  box-shadow: 0 0 0 1.5px var(--color-cream);
+}
+
 /* ---------- Laptop header ---------- */
 .shelf-header,
 .shelf-stack {
@@ -625,9 +649,15 @@
   margin-bottom: 24px;
 }
 .avatar-picker fieldset {
-  margin: 0;
+  margin: 0 0 18px;
   padding: 0;
   border: 0;
+}
+.avatar-picker legend {
+  padding: 0;
+  margin-bottom: 4px;
+  font: 26px/1.1 var(--font-heading);
+  color: var(--color-primary-dark);
 }
 .avatar-grid {
   display: grid;
@@ -644,6 +674,7 @@
   min-height: 44px;
   padding: 10px 6px;
   font-size: 17px;
+  text-align: center;
   cursor: pointer;
 }
 /* The radio stays in the page (keyboard and screen readers); the label shows it. */
@@ -662,17 +693,33 @@
   border-radius: var(--radius-paint);
   filter: url(#paint);
 }
-.avatar-option:has(input:checked) span {
+.avatar-option:has(input:checked) > span:last-child {
   font-weight: 700;
   text-decoration: underline;
   text-decoration-thickness: 2px;
   text-underline-offset: 4px;
   color: var(--color-ink-on-gold);
 }
+/* So gold initials still show on the gold patch. */
+.avatar-option:has(input:checked) .avatar-initials {
+  box-shadow: 0 0 0 1.5px var(--color-cream);
+}
 .avatar-option:has(input:focus-visible) {
   outline: 3px solid var(--color-focus);
   outline-offset: 2px;
   border-radius: 10px;
+}
+.avatar-chosen {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 17px;
+}
+.avatar-picker .formfield {
+  margin: 14px 0 12px;
+}
+.avatar-picker .select {
+  max-width: 320px;
 }
 .avatar-picker-footer {
   display: flex;
