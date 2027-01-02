@@ -83,7 +83,7 @@ export function FeedView({
             <p>
               {friendCount
                 ? "Try a different filter, or log a new reading session."
-                : "Log a reading session, or add a friend with a friend code in Settings."}
+                : "Log a reading session, or add a friend in Settings."}
             </p>
           </div>
         )}

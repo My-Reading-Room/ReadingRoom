@@ -38,7 +38,7 @@ const text = (max: number) =>
 const year = z
   .number()
   .int()
-  .min(0)
+  .min(1)
   .max(2100)
   .nullish()
   .transform((v) => v ?? null);
@@ -72,7 +72,7 @@ const importRow = z
       .nullish()
       .transform((v) => v ?? null),
     genres: z.array(z.string().trim().min(1).max(60)).max(20).default([]),
-    series_name: text(300),
+    series_name: text(200),
     series_number: z
       .number()
       .min(0)
