@@ -107,12 +107,12 @@ export default async function WelcomePage() {
 
       <Step done={data.friendCount > 0} title="Add a friend" optional>
         <p className="section-sub">
-          Swap friend codes in Settings. Once a request is accepted you can see each other&apos;s
-          reading, like and comment, start groups and challenge each other.
+          Add a friend by email or with a friend code in Settings. Once you&apos;re friends you can
+          see each other&apos;s reading, like and comment, start groups and challenge each other.
         </p>
         <div className="toolbar">
-          <Link className="btn" href="/settings">
-            Friend codes
+          <Link className="btn" href="/settings#friends">
+            Add a friend
           </Link>
           {data.friendCount > 0 && (
             <>

@@ -15,10 +15,11 @@ type LoginSearchParams = Promise<{
   error?: string | string[];
   reset?: string | string[];
   expired?: string | string[];
+  deleted?: string | string[];
 }>;
 
 async function LoginForm({ searchParams }: { searchParams: LoginSearchParams }) {
-  const { next, error, reset, expired } = await searchParams;
+  const { next, error, reset, expired, deleted } = await searchParams;
 
   return (
     <>
@@ -31,6 +32,11 @@ async function LoginForm({ searchParams }: { searchParams: LoginSearchParams }) 
         <div className="notice" role="status">
           You were signed out after {IDLE_DAYS} days without using the app. Sign in again to
           continue.
+        </div>
+      )}
+      {deleted === "1" && (
+        <div className="notice" role="status">
+          Your account and everything in it have been deleted.
         </div>
       )}
       {reset === "success" && (

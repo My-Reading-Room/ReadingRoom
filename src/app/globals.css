@@ -303,6 +303,22 @@ img {
   display: none !important;
 }
 
+/* Privacy (app/privacy/page.tsx): a plain reading column on paper, outside the app layout. */
+.privacy-page {
+  max-width: 44em;
+  margin: 0 auto;
+  padding: 48px 16px 64px;
+}
+.privacy-page ul {
+  padding-left: 1.2em;
+}
+.privacy-page li + li {
+  margin-top: 6px;
+}
+.privacy-back {
+  margin-top: 32px;
+}
+
 /* 404 (app/not-found.tsx): the sleeping cat on a small painted shelf, centred
    on paper. No shelf header; it sits outside the app layout. */
 .not-found-page {

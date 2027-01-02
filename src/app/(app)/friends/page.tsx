@@ -81,11 +81,11 @@ function FriendsPanel({ data }: { data: FriendsData }) {
           <strong>Know another reader?</strong>
         </p>
         <p className="friends-muted">
-          Swap a one-use code and you can see each other&apos;s reading. Requests wait for you in
-          Settings.
+          Add them by email or with a one-use code, and you can see each other&apos;s reading.
+          Requests wait for you in Settings.
         </p>
         <Link className="btn-link" href="/settings#friends">
-          Get a friend code
+          Add a friend
         </Link>
       </div>
       <p className="friends-muted">Notes and private logs are never shown to friends.</p>
