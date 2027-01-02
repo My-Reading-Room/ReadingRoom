@@ -13,13 +13,17 @@ import {
   SHELF_ITEM_KINDS,
   SHELF_ITEMS,
   type ShelfItemId,
+  type ShelfSpot,
 } from "@/lib/shelf-decor";
 
-const PAINTED = ["cat", "plant", "window"];
-const gaps = (places: Map<number, ShelfItemId>) => {
-  const at = [...places.keys()];
+const PAINTED = ["cat", "plant"];
+const gaps = (places: Map<number, ShelfSpot>) => {
+  const at = [...places].filter(([, id]) => id !== "window").map(([n]) => n);
   return at.slice(1).map((n, i) => n - at[i]);
 };
+/** The chosen items in shelf order, without the window. */
+const itemsOn = (...args: Parameters<typeof placeItems>) =>
+  [...placeItems(...args)].filter((p): p is [number, ShelfItemId] => p[1] !== "window");
 
 test("every item has its drawing, and every drawing is used", () => {
   const drawn = readdirSync(new URL("../../../public/shelf/", import.meta.url)).sort();
@@ -38,8 +42,8 @@ test("every item has its drawing, and every drawing is used", () => {
 
 test("a shelf saved before items existed keeps what it showed", () => {
   const old = (decor: string) => chosenItems({ decor, decor_items: null });
-  assert.deepEqual(old("cozy"), ["cat", "window", "plant"]);
-  assert.deepEqual(old("plant"), ["plant", "window"]);
+  assert.deepEqual(old("cozy"), ["cat", "plant"]);
+  assert.deepEqual(old("plant"), ["plant"]);
   assert.deepEqual(old("minimal"), []);
   assert.deepEqual(chosenItems({ decor: "cozy", decor_items: [] }), []);
   assert.deepEqual(chosenItems({ decor: "minimal", decor_items: ["quill", "gone", "quill"] }), [
@@ -62,11 +66,11 @@ test("items run to the end of a long shelf, at the amount chosen", () => {
 
 test("everything chosen appears before anything repeats, never twice running", () => {
   const items: ShelfItemId[] = ["cat", "catblack", "dogpug", "plant", "roses", "candle", "globe"];
-  const order = [...placeItems(items, "lots", 400).values()];
+  const order = itemsOn(items, "lots", 400).map(([, id]) => id);
   for (let i = 0; i + items.length <= order.length; i += items.length)
     assert.equal(new Set(order.slice(i, i + items.length)).size, items.length);
   assert.ok(order.every((id, i) => id !== order[i - 1]));
-  const two = [...placeItems(["cat", "catblack"], "lots", 200).values()];
+  const two = itemsOn(["cat", "catblack"], "lots", 200).map(([, id]) => id);
   assert.ok(
     two.every((id, i) => id !== two[i - 1]),
     "two of a kind still take turns",
@@ -74,7 +78,9 @@ test("everything chosen appears before anything repeats, never twice running", (
 });
 
 test("kinds are mixed from the start", () => {
-  const start = [...placeItems([...SHELF_ITEM_IDS], "lots", 25).values()].slice(0, 7);
+  const start = itemsOn([...SHELF_ITEM_IDS], "lots", 30)
+    .map(([, id]) => id)
+    .slice(0, 7);
   const kindOf = (id: ShelfItemId) =>
     SHELF_ITEM_KINDS.find((k) => k.items.some((item) => item.id === id))?.title;
   assert.equal(new Set(start.map(kindOf)).size, 7);
@@ -86,9 +92,22 @@ test("a longer library leaves the earlier items where they were", () => {
   assert.deepEqual([...placeItems(items, "some", 200)].slice(0, short.length), short);
 });
 
+test("the window has its spot on every shelf, whatever is chosen", () => {
+  for (const items of [[], ["cat"], [...SHELF_ITEM_IDS]] as ShelfItemId[][])
+    for (const books of [1, 2, 3, 4, 50, 300])
+      for (const amount of DECOR_AMOUNTS) {
+        const places = placeItems(items, amount, books);
+        assert.equal(places.get(Math.min(1, books - 1)), "window");
+        assert.equal([...places.values()].filter((id) => id === "window").length, 1);
+      }
+  assert.ok(!(SHELF_ITEM_IDS as string[]).includes("window"), "not something to take off");
+});
+
 test("short and empty shelves", () => {
   assert.equal(placeItems(["cat"], "some", 0).size, 0);
-  assert.equal(placeItems([], "lots", 50).size, 0);
-  assert.deepEqual([...placeItems(["cat"], "some", 1)], [[0, "cat"]]);
-  assert.equal(new Set(placeItems(["cat"], "lots", 30).values()).size, 1);
+  assert.deepEqual(itemsOn([], "lots", 50), []);
+  assert.deepEqual(itemsOn(["cat"], "some", 1), []);
+  assert.deepEqual(itemsOn(["cat"], "some", 2), [[0, "cat"]]);
+  assert.deepEqual(itemsOn(["cat"], "some", 3), [[2, "cat"]]);
+  assert.equal(new Set(itemsOn(["cat"], "lots", 30).map(([, id]) => id)).size, 1);
 });

@@ -409,13 +409,13 @@
   flex: 1;
   min-width: 0;
   height: 82px;
-  padding: 0 14px 0 18px;
+  padding: 0 10px 0 18px;
   border: 0;
   background: none;
   color: var(--color-cream);
   display: flex;
   align-items: center;
-  gap: 12px;
+  gap: 8px;
   text-align: left;
 }
 .shelf-stack-name {
@@ -423,6 +423,7 @@
   flex-direction: column;
 }
 .shelf-stack-title {
+  white-space: nowrap;
   font: 27px/1 var(--font-heading);
 }
 .shelf-stack-hint {
@@ -441,8 +442,27 @@
 .shelf-stack-toggle[aria-expanded="true"] .shelf-stack-chevron {
   transform: rotate(180deg);
 }
+/* The window hangs on the wall just behind the stack. The narrowest phones have
+   room for only one of them, and the window is the one that stays. */
+.shelf-stack-window {
+  flex: none;
+  align-self: flex-start;
+  margin: 6px -14px 0 auto;
+}
+.shelf-stack-window svg {
+  display: block;
+}
+@media (max-width: 359px) {
+  .shelf-stack-window {
+    margin-right: 0;
+  }
+  .shelf-stack-toggle .shelf-stack-ornament {
+    display: none;
+  }
+}
 .shelf-stack-ornament {
-  margin-left: auto;
+  position: relative;
+  flex: none;
   align-self: flex-end;
   display: flex;
   flex-direction: column;

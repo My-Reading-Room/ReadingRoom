@@ -106,7 +106,7 @@ export function ShelfStyleForm({ prefs }: { prefs: ShelfPrefs }) {
         </h3>
         <p className="section-sub">
           Pick as many as you like. They are spread out between your books, and come around again on
-          a long shelf.
+          a long shelf. The window is always there, showing the time of day and the season.
         </p>
         {items.length ? (
           <>
@@ -130,7 +130,7 @@ export function ShelfStyleForm({ prefs }: { prefs: ShelfPrefs }) {
             </button>
           </>
         ) : (
-          <p className="tiny">Nothing chosen, so the shelf is just books.</p>
+          <p className="tiny">Nothing chosen, so the shelf is just books and the window.</p>
         )}
         <div className="formfield">
           <label htmlFor="shelf-item-kind">Add items from</label>

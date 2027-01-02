@@ -6,11 +6,11 @@
 import { Fir } from "@/components/SeasonTouches";
 import { useSurroundings } from "@/components/Surroundings";
 import type { TimeOfDayId } from "@/lib/reading-habits";
-import { LIGHTS, shelfItem, type ShelfItemId } from "@/lib/shelf-decor";
+import { LIGHTS, shelfItem, WINDOW_SIZE, type ShelfSpot } from "@/lib/shelf-decor";
 import type { YearSeason } from "@/lib/surroundings";
 
 /**
- * Any shelf item at its shelf size, or smaller to fit a box. Candles, lamp and
+ * Any shelf item, or the window, at its shelf size, or smaller to fit a box. Candles, lamp and
  * lantern are lit in the evening and at night.
  */
 export function ShelfOrnament({
@@ -18,18 +18,19 @@ export function ShelfOrnament({
   maxWidth = Infinity,
   maxHeight = Infinity,
 }: {
-  id: ShelfItemId;
+  id: ShelfSpot;
   maxWidth?: number;
   maxHeight?: number;
 }) {
   const time = useSurroundings()?.time;
-  const size = shelfItem(id);
+  const size = id === "window" ? WINDOW_SIZE : shelfItem(id);
   const scale = Math.min(1, maxWidth / size.width, maxHeight / size.height);
   const width = Math.round(size.width * scale);
   if (id === "cat") return <ShelfCat width={width} />;
   if (id === "plant") return <ShelfPlant width={width} />;
   if (id === "window") return <ShelfWindow width={width} />;
-  const lit = LIGHTS.includes(id) && (time === "evening" || time === "night");
+  const lit =
+    (LIGHTS as readonly string[]).includes(id) && (time === "evening" || time === "night");
   return (
     // Same-origin SVG at a fixed small size; next/image would add nothing here.
     // eslint-disable-next-line @next/next/no-img-element

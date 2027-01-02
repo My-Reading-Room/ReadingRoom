@@ -20,7 +20,7 @@ import {
   type ShelfFilter,
 } from "@/lib/shelf-header";
 
-import { chosenItems, decorAmount, placeItems, type ShelfItemId } from "@/lib/shelf-decor";
+import { chosenItems, decorAmount, placeItems, type ShelfSpot } from "@/lib/shelf-decor";
 
 import { BookSpine } from "./BookSpine";
 import { isNavActive, MAIN_NAV } from "./nav-items";
@@ -50,10 +50,12 @@ export function ShelfHeader({ books, prefs, name, avatar, loading }: ShelfChrome
 
   const ordered = headerShelfOrder(books);
   const list = filterShelf(ordered, filter, query);
-  // A search shows only its matches; the filters keep the ornaments.
-  const places = query.trim()
-    ? null
-    : placeItems(chosenItems(prefs), decorAmount(prefs.decor_amount), list.length);
+  // A search shows only its matches and the window, which never leaves the shelf.
+  const places = placeItems(
+    query.trim() ? [] : chosenItems(prefs),
+    decorAmount(prefs.decor_amount),
+    list.length,
+  );
   // Big libraries: draw 60 spines at a time as the row scrolls, not thousands at once.
   const {
     shown,
@@ -156,10 +158,15 @@ export function ShelfHeader({ books, prefs, name, avatar, loading }: ShelfChrome
                     book={book}
                     cover={showsCover(prefs.display_mode, book)}
                     current={book.id === currentId}
-                    itemAfter={places?.get(i)}
+                    itemAfter={places.get(i)}
                   />
                 ))}
                 {!done && <li ref={sentinel} className="shelf-sentinel" aria-hidden="true" />}
+                {!list.length && !loading && (
+                  <li className="shelf-item is-decor" aria-hidden="true">
+                    <ShelfOrnament id="window" />
+                  </li>
+                )}
                 {!list.length && !loading && (
                   <li className="shelf-empty">
                     {books.length ? (
@@ -229,7 +236,7 @@ function ShelfItem({
   book: ShelfChromeData["books"][number];
   cover: boolean;
   current: boolean;
-  itemAfter?: ShelfItemId;
+  itemAfter?: ShelfSpot;
 }) {
   return (
     <>
