@@ -448,7 +448,7 @@
   flex-direction: column;
   align-items: flex-start;
 }
-.shelf-stack-ornament svg {
+.shelf-stack-ornament :is(svg, img) {
   display: block;
   margin: 0 0 -3px 8px;
 }
@@ -753,6 +753,46 @@
 }
 .avatar-picker .select {
   max-width: 320px;
+}
+.shelf-items-title {
+  margin: 18px 0 0;
+  font: 26px/1.1 var(--font-heading);
+  color: var(--color-primary-dark);
+}
+/* Items stand on one line, as on the shelf. */
+.shelf-item-picture {
+  display: flex;
+  align-items: flex-end;
+  height: 84px;
+}
+.shelf-items-chosen {
+  list-style: none;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 10px 0 4px;
+  padding: 0;
+}
+.shelf-items-chosen button {
+  position: relative;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  min-width: 64px;
+  height: 64px;
+  padding: 6px 18px 4px 6px;
+  border: 0;
+  border-bottom: 3px solid var(--color-accent);
+  background: none;
+  cursor: pointer;
+}
+.shelf-items-chosen button > span {
+  position: absolute;
+  top: 0;
+  right: 2px;
+  font-size: 20px;
+  line-height: 1;
+  color: var(--color-text);
 }
 .avatar-picker-footer {
   display: flex;

@@ -20,9 +20,11 @@ import {
   type ShelfFilter,
 } from "@/lib/shelf-header";
 
+import { chosenItems, decorAmount, placeItems, type ShelfItemId } from "@/lib/shelf-decor";
+
 import { BookSpine } from "./BookSpine";
 import { isNavActive, MAIN_NAV } from "./nav-items";
-import { ShelfCat, ShelfPlant, ShelfWindow } from "./ShelfDecor";
+import { ShelfOrnament } from "./ShelfDecor";
 
 /** The /books/[id] being viewed, so its spine can stand lifted. */
 export function useCurrentBookId(): string | null {
@@ -48,7 +50,10 @@ export function ShelfHeader({ books, prefs, name, avatar, loading }: ShelfChrome
 
   const ordered = headerShelfOrder(books);
   const list = filterShelf(ordered, filter, query);
-  const plain = filter === "all" && !query.trim();
+  // A search shows only its matches; the filters keep the ornaments.
+  const places = query.trim()
+    ? null
+    : placeItems(chosenItems(prefs), decorAmount(prefs.decor_amount), list.length);
   // Big libraries: draw 60 spines at a time as the row scrolls, not thousands at once.
   const {
     shown,
@@ -151,7 +156,7 @@ export function ShelfHeader({ books, prefs, name, avatar, loading }: ShelfChrome
                     book={book}
                     cover={showsCover(prefs.display_mode, book)}
                     current={book.id === currentId}
-                    decorAfter={plain ? decorAfter(prefs.decor, i) : null}
+                    itemAfter={places?.get(i)}
                   />
                 ))}
                 {!done && <li ref={sentinel} className="shelf-sentinel" aria-hidden="true" />}
@@ -215,27 +220,16 @@ export function ShelfHeader({ books, prefs, name, avatar, loading }: ShelfChrome
   );
 }
 
-type Decor = "cat" | "plant" | "window" | null;
-
-/** Ornaments sit after the 2nd and 7th books, as in the design, with a window after the 4th. */
-function decorAfter(decor: string, index: number): Decor {
-  if (decor === "minimal") return null;
-  if (index === 1) return decor === "cozy" ? "cat" : "plant";
-  if (index === 3) return "window";
-  if (index === 6) return "plant";
-  return null;
-}
-
 function ShelfItem({
   book,
   cover,
   current,
-  decorAfter,
+  itemAfter,
 }: {
   book: ShelfChromeData["books"][number];
   cover: boolean;
   current: boolean;
-  decorAfter: Decor;
+  itemAfter?: ShelfItemId;
 }) {
   return (
     <>
@@ -253,15 +247,9 @@ function ShelfItem({
           <BookSpine book={book} current={current} />
         )}
       </li>
-      {decorAfter && (
+      {itemAfter && (
         <li className="shelf-item is-decor" aria-hidden="true">
-          {decorAfter === "cat" ? (
-            <ShelfCat />
-          ) : decorAfter === "window" ? (
-            <ShelfWindow />
-          ) : (
-            <ShelfPlant />
-          )}
+          <ShelfOrnament id={itemAfter} />
         </li>
       )}
     </>

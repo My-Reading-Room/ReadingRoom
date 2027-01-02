@@ -1219,6 +1219,8 @@ export type Database = {
       shelf_settings: {
         Row: {
           decor: string;
+          decor_amount: string;
+          decor_items: string[] | null;
           display_mode: string;
           finish: string;
           updated_at: string;
@@ -1227,6 +1229,8 @@ export type Database = {
         ComputedFields: never;
         Insert: {
           decor?: string;
+          decor_amount?: string;
+          decor_items?: string[] | null;
           display_mode?: string;
           finish?: string;
           updated_at?: string;
@@ -1234,6 +1238,8 @@ export type Database = {
         };
         Update: {
           decor?: string;
+          decor_amount?: string;
+          decor_items?: string[] | null;
           display_mode?: string;
           finish?: string;
           updated_at?: string;

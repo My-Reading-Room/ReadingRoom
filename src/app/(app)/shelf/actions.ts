@@ -3,7 +3,8 @@
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 
-import { SHELF_DECOR, SHELF_DISPLAY_MODES, SHELF_FINISHES } from "@/lib/shelf";
+import { SHELF_DISPLAY_MODES, SHELF_FINISHES } from "@/lib/shelf";
+import { DECOR_AMOUNTS, SHELF_ITEM_IDS } from "@/lib/shelf-decor";
 import { requireUser } from "@/utils/supabase/server";
 import { revalidateShelf } from "@/utils/revalidate-shelf";
 
@@ -12,7 +13,8 @@ export type ShelfResult = { error?: string; message?: string };
 const prefsSchema = z.object({
   finish: z.enum(SHELF_FINISHES),
   display_mode: z.enum(SHELF_DISPLAY_MODES),
-  decor: z.enum(SHELF_DECOR),
+  decor_items: z.array(z.enum(SHELF_ITEM_IDS)).max(SHELF_ITEM_IDS.length),
+  decor_amount: z.enum(DECOR_AMOUNTS),
 });
 
 /** Save the shelf style (Settings › Your shelf); refreshes the shelf on every page. */

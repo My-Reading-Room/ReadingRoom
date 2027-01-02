@@ -1,14 +1,50 @@
 "use client";
 
-// Painted shelf ornaments from the design canvas. Decorative only (aria-hidden).
-// They follow the reader's time of day and season (useSurroundings); without
+// Shelf ornaments: three painted here, the rest drawn in public/shelf/ and listed
+// in src/lib/shelf-decor.ts. Decorative only (aria-hidden). The painted ones follow the reader's time of day and season (useSurroundings); without
 // one (the not-found page, the tropics) they are the plain originals.
 import { Fir } from "@/components/SeasonTouches";
 import { useSurroundings } from "@/components/Surroundings";
 import type { TimeOfDayId } from "@/lib/reading-habits";
+import { LIGHTS, shelfItem, type ShelfItemId } from "@/lib/shelf-decor";
 import type { YearSeason } from "@/lib/surroundings";
 
-/** Cat lying on the shelf (decor "cozy"): awake at midday and in the afternoon, in a scarf in winter. */
+/**
+ * Any shelf item at its shelf size, or smaller to fit a box. Candles, lamp and
+ * lantern are lit in the evening and at night.
+ */
+export function ShelfOrnament({
+  id,
+  maxWidth = Infinity,
+  maxHeight = Infinity,
+}: {
+  id: ShelfItemId;
+  maxWidth?: number;
+  maxHeight?: number;
+}) {
+  const time = useSurroundings()?.time;
+  const size = shelfItem(id);
+  const scale = Math.min(1, maxWidth / size.width, maxHeight / size.height);
+  const width = Math.round(size.width * scale);
+  if (id === "cat") return <ShelfCat width={width} />;
+  if (id === "plant") return <ShelfPlant width={width} />;
+  if (id === "window") return <ShelfWindow width={width} />;
+  const lit = LIGHTS.includes(id) && (time === "evening" || time === "night");
+  return (
+    // Same-origin SVG at a fixed small size; next/image would add nothing here.
+    // eslint-disable-next-line @next/next/no-img-element
+    <img
+      src={`/shelf/${id}${lit ? "lit" : ""}.svg`}
+      alt=""
+      width={width}
+      height={Math.round(size.height * scale)}
+      loading="lazy"
+      decoding="async"
+    />
+  );
+}
+
+/** Cat lying on the shelf: awake at midday and in the afternoon, in a scarf in winter. */
 export function ShelfCat({ width = 128 }: { width?: number }) {
   const now = useSurroundings();
   const awake = now?.time === "midday" || now?.time === "afternoon";
@@ -58,7 +94,7 @@ const LEAVES: Record<YearSeason, string> = {
   fall: "#D08A3C",
 };
 
-/** Potted plant (decor "cozy" and "plant"): in blossom in spring, gold in fall, a small fir in winter. */
+/** Potted plant: in blossom in spring, gold in fall, a small fir in winter. */
 export function ShelfPlant({ width = 78 }: { width?: number }) {
   const season = useSurroundings()?.season ?? null;
   const leaves = season ? LEAVES[season] : "#7BAF8D";

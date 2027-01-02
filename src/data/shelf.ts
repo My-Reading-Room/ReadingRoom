@@ -7,19 +7,24 @@ import { requireUser } from "@/utils/supabase/server";
 import { fetchAllRows } from "./fetch-all";
 import { getLibrary } from "./library";
 
+/**
+ * The saved style, or the defaults. Every column is read (the row is tiny) rather
+ * than named, so the wood and covers still load where the newest column is missing.
+ */
+const withDefaults = (saved: Partial<ShelfPrefs> | null): ShelfPrefs => ({
+  ...DEFAULT_SHELF_PREFS,
+  ...saved,
+});
+
 /** Books plus the owner's shelf style (defaults when none saved yet). */
 export async function getShelfData(ownerId?: string) {
   const { supabase, claims } = await requireUser();
   const owner = ownerId ?? claims.sub;
   const [{ books, editable }, { data: prefs }] = await Promise.all([
     getLibrary(owner),
-    supabase
-      .from("shelf_settings")
-      .select("finish,display_mode,decor")
-      .eq("user_id", owner)
-      .maybeSingle(),
+    supabase.from("shelf_settings").select("*").eq("user_id", owner).maybeSingle(),
   ]);
-  return { books, editable, prefs: (prefs ?? DEFAULT_SHELF_PREFS) as ShelfPrefs };
+  return { books, editable, prefs: withDefaults(prefs) };
 }
 
 /** The signed-in reader's shelf style for the Settings form (defaults when none saved). */
@@ -27,10 +32,10 @@ export async function getShelfPrefs(): Promise<ShelfPrefs> {
   const { supabase, claims } = await requireUser();
   const { data } = await supabase
     .from("shelf_settings")
-    .select("finish,display_mode,decor")
+    .select("*")
     .eq("user_id", claims.sub)
     .maybeSingle();
-  return (data ?? DEFAULT_SHELF_PREFS) as ShelfPrefs;
+  return withDefaults(data);
 }
 
 // Only what a spine, cover or stack row shows; getLibrary() loads 24 columns plus sessions.
@@ -66,16 +71,12 @@ export async function getShelfBooks(): Promise<ShelfChromeData> {
           .range(from, to)
           .overrideTypes<HeaderBook[], { merge: false }>(),
       ),
-      supabase
-        .from("shelf_settings")
-        .select("finish,display_mode,decor")
-        .eq("user_id", claims.sub)
-        .maybeSingle(),
+      supabase.from("shelf_settings").select("*").eq("user_id", claims.sub).maybeSingle(),
       supabase.from("profiles").select("display_name,avatar").eq("id", claims.sub).maybeSingle(),
     ]);
     return {
       books,
-      prefs: (prefs ?? DEFAULT_SHELF_PREFS) as ShelfPrefs,
+      prefs: withDefaults(prefs),
       name: profile?.display_name?.trim() || "Reader",
       avatar: profile?.avatar ?? null,
     };

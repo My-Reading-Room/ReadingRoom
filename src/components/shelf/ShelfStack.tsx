@@ -18,9 +18,11 @@ import {
   type ShelfFilter,
 } from "@/lib/shelf-header";
 
+import { chosenItems } from "@/lib/shelf-decor";
+
 import { BookSpine } from "./BookSpine";
 import { useCurrentBookId } from "./ShelfHeader";
-import { ShelfCat, ShelfPlant } from "./ShelfDecor";
+import { ShelfOrnament } from "./ShelfDecor";
 
 const PAGE = 50;
 
@@ -64,6 +66,8 @@ export function ShelfStack({ books, prefs, name, avatar, loading }: ShelfChromeD
   const ordered = headerShelfOrder(books);
   const reading = ordered.filter((b) => b.status === "reading");
   const board = SHELF_BOARD[prefs.finish] ?? SHELF_BOARD.walnut;
+  // Room for one item here: the first the reader picked.
+  const ornament = chosenItems(prefs)[0];
   const close = () => setOpen(false);
   const count = loading ? "Opening…" : `${books.length} ${books.length === 1 ? "book" : "books"}`;
 
@@ -96,8 +100,7 @@ export function ShelfStack({ books, prefs, name, avatar, loading }: ShelfChromeD
             <path d="M4 8.5C7 11 9.5 13.5 12 16C14.5 13.5 17 11 20 8" />
           </svg>
           <span className="shelf-stack-ornament" aria-hidden="true">
-            {prefs.decor === "cozy" && <ShelfCat width={62} />}
-            {prefs.decor === "plant" && <ShelfPlant width={28} />}
+            {ornament && <ShelfOrnament id={ornament} maxWidth={62} maxHeight={44} />}
             {ordered.slice(0, 2).map((b, i) => (
               <span
                 key={b.id}
