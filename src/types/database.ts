@@ -335,6 +335,34 @@ export type Database = {
           },
         ];
       };
+      friend_email_requests: {
+        Row: {
+          created_at: string;
+          declined_at: string | null;
+          email: string;
+          expires_at: string;
+          id: string;
+          requester_id: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          created_at?: string;
+          declined_at?: string | null;
+          email: string;
+          expires_at?: string;
+          id?: string;
+          requester_id: string;
+        };
+        Update: {
+          created_at?: string;
+          declined_at?: string | null;
+          email?: string;
+          expires_at?: string;
+          id?: string;
+          requester_id?: string;
+        };
+        Relationships: [];
+      };
       friend_invite_codes: {
         Row: {
           created_at: string;
@@ -1506,6 +1534,7 @@ export type Database = {
       book_format: { Args: { p_binding: string }; Returns: string };
       can_view_full: { Args: { p_owner: string }; Returns: boolean };
       can_view_profile: { Args: { p_owner: string }; Returns: boolean };
+      cancel_friend_email_request: { Args: { p_id: string }; Returns: boolean };
       catalog_resolve_edition: { Args: { p_ids: Json; p_meta: Json }; Returns: string };
       create_friend_invite: { Args: Record<PropertyKey, never>; Returns: string };
       create_reading_challenge: {
@@ -1603,6 +1632,16 @@ export type Database = {
         Args: { p_book_ids: string[]; p_from: string; p_to: string };
         Returns: number;
       };
+      my_confirmed_email: { Args: Record<PropertyKey, never>; Returns: string };
+      my_friend_invites: {
+        Args: Record<PropertyKey, never>;
+        Returns: {
+          created_at: string;
+          expires_at: string;
+          id: string;
+          invite_code: string;
+        }[];
+      };
       my_friendships: {
         Args: Record<PropertyKey, never>;
         Returns: {
@@ -1615,13 +1654,34 @@ export type Database = {
           state: string;
         }[];
       };
+      my_incoming_friend_email_requests: {
+        Args: Record<PropertyKey, never>;
+        Returns: {
+          avatar: string;
+          created_at: string;
+          display_name: string;
+          id: string;
+          requester_id: string;
+        }[];
+      };
       my_reading_groups: { Args: Record<PropertyKey, never>; Returns: Json };
+      my_sent_friend_email_requests: {
+        Args: Record<PropertyKey, never>;
+        Returns: {
+          created_at: string;
+          email: string;
+          expires_at: string;
+          id: string;
+        }[];
+      };
       normalize_isbn13: { Args: { p_input: string }; Returns: string };
       reading_group_activity: { Args: { p_group: string }; Returns: Json };
       reading_group_details: { Args: { p_group: string }; Returns: Json };
       reading_pass_date: { Args: { p_value: Json }; Returns: string };
       rebuild_reading_passes: { Args: { p_book: string }; Returns: undefined };
       request_friendship: { Args: { p_code: string }; Returns: string };
+      respond_friend_email_request: { Args: { p_accept: boolean; p_id: string }; Returns: string };
+      revoke_friend_invite: { Args: { p_id: string }; Returns: boolean };
       save_read_history_atomic: {
         Args: { p_book_id: string; p_expected_updated_at: string; p_moves: Json; p_updates: Json };
         Returns: number;
@@ -1649,6 +1709,7 @@ export type Database = {
         Args: { p_group: string; p_months: number; p_start: string };
         Returns: string;
       };
+      send_friend_email_request: { Args: { p_email: string }; Returns: undefined };
       shares_group: { Args: { p_other: string }; Returns: boolean };
       sync_reading_session: {
         Args: {
@@ -1662,6 +1723,7 @@ export type Database = {
         };
         Returns: string;
       };
+      valid_genres: { Args: { p_genres: string[] }; Returns: boolean };
     };
     Enums: {
       [_ in never]: never;

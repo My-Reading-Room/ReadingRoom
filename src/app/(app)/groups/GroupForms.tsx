@@ -172,11 +172,7 @@ export function AddMemberForm({
 }) {
   const add = useActionForm<GroupActionState>(addMember, {});
   if (!friends.length)
-    return (
-      <p className="tiny">
-        All your friends are in this group. Add friends with a friend code in Settings.
-      </p>
-    );
+    return <p className="tiny">All your friends are in this group. Add friends in Settings.</p>;
   return (
     <form className="toolbar" onSubmit={add.onSubmit}>
       <input type="hidden" name="groupId" value={groupId} />
