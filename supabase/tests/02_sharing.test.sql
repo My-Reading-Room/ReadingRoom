@@ -1,7 +1,7 @@
 -- Mutual friendships and friend invites (#6, #7; Cy's Batch 07).
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(38);
+select plan(39);
 
 -- See 01_cross_user.test.sql; always called after `reset role`.
 create function pg_temp.sign_in(uid uuid) returns void language sql as $$
@@ -42,7 +42,7 @@ select throws_ok($$ select 1 from public.friendships $$, '42501', null, 'the fri
 select throws_ok($$ insert into public.friendships (user_low, user_high, requested_by, state) values ('aaaaaaaa-0000-4000-8000-000000000001', 'bbbbbbbb-0000-4000-8000-000000000002', 'bbbbbbbb-0000-4000-8000-000000000002', 'accepted') $$, '42501', null, 'nobody can write themselves a friendship');
 
 -- ---------------------------------------------------------------------------
--- Invites: a code only starts a request.
+-- Invites: a code makes you friends at once (#7, 2027-01-01).
 reset role;
 select pg_temp.sign_in('aaaaaaaa-0000-4000-8000-000000000001');
 select set_config('t.code', public.create_friend_invite(), true);
@@ -51,7 +51,13 @@ select throws_ok($$ select public.request_friendship(current_setting('t.code')) 
 
 reset role;
 select pg_temp.sign_in('bbbbbbbb-0000-4000-8000-000000000002');
-select is(public.request_friendship(lower(current_setting('t.code'))), 'Friend request sent. Wait for the recipient to accept.', 'redeeming a code sends a request');
+select is(public.request_friendship(lower(current_setting('t.code'))), 'You are now friends.', 'redeeming a code makes you friends');
+select is(public.are_friends('aaaaaaaa-0000-4000-8000-000000000001'), true, 'a code needs no accept step');
+
+-- Requests from before codes auto-accepted can still be pending; they grant nothing.
+reset role;
+update public.friendships set state = 'pending', requested_by = 'bbbbbbbb-0000-4000-8000-000000000002' where user_low = 'aaaaaaaa-0000-4000-8000-000000000001' and user_high = 'bbbbbbbb-0000-4000-8000-000000000002';
+select pg_temp.sign_in('bbbbbbbb-0000-4000-8000-000000000002');
 select is(public.are_friends('aaaaaaaa-0000-4000-8000-000000000001'), false, 'a pending request grants nothing');
 select is_empty($$ select 1 from public.user_books where user_id = 'aaaaaaaa-0000-4000-8000-000000000001' $$, 'a pending requester sees no books');
 select is_empty($$ select 1 from public.profiles where id = 'aaaaaaaa-0000-4000-8000-000000000001' $$, 'a pending requester cannot read the profile row');
@@ -110,16 +116,16 @@ select pg_temp.sign_in('aaaaaaaa-0000-4000-8000-000000000001');
 select set_config('t.code_c', public.create_friend_invite(), true);
 reset role;
 select pg_temp.sign_in('cccccccc-0000-4000-8000-000000000003');
-select lives_ok($$ select public.request_friendship(current_setting('t.code_c')) $$, 'C sends a separate request');
+select lives_ok($$ select public.request_friendship(current_setting('t.code_c')) $$, 'C becomes a friend with a code');
 reset role;
 select pg_temp.sign_in('aaaaaaaa-0000-4000-8000-000000000001');
-select is(public.friendship_action('cccccccc-0000-4000-8000-000000000003', 'block'), 'block', 'a recipient may block a request');
+select is(public.friendship_action('cccccccc-0000-4000-8000-000000000003', 'block'), 'block', 'a reader may block a friend');
 reset role;
 select pg_temp.sign_in('aaaaaaaa-0000-4000-8000-000000000001');
 select set_config('t.code_c2', public.create_friend_invite(), true);
 reset role;
 select pg_temp.sign_in('cccccccc-0000-4000-8000-000000000003');
-select throws_ok($$ select public.request_friendship(current_setting('t.code_c2')) $$, 'P0001', 'A friendship or request already exists, or this person is unavailable.', 'a blocked reader cannot request again');
+select throws_ok($$ select public.request_friendship(current_setting('t.code_c2')) $$, 'P0001', 'You are already friends, or this person is unavailable.', 'a blocked reader cannot use a new code');
 select throws_ok($$ select public.friendship_action('aaaaaaaa-0000-4000-8000-000000000001', 'unblock') $$, 'P0001', 'You have not blocked this reader.', 'only the blocker can unblock');
 
 select * from finish();

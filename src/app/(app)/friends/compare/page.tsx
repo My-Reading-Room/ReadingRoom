@@ -33,8 +33,8 @@ export default async function FriendsComparePage({ searchParams }: PageProps<"/f
         <div className="card feed-empty">
           <strong>No friends yet</strong>
           <p>
-            Exchange friend codes in <Link href="/settings">Settings</Link>. Once a request is
-            accepted, you can compare your reading here.
+            Add a friend in <Link href="/settings#friends">Settings</Link>, by email or with a
+            friend code. Then you can compare your reading here.
           </p>
         </div>
       </>

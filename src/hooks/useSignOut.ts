@@ -47,7 +47,8 @@ export function useSignOut({ everywhere = false }: { everywhere?: boolean } = {}
   return { signOut: run, pending, confirmLoss, cancel: () => setConfirmLoss(false) };
 }
 
-async function clearDeviceData() {
+/** Wipe everything this app stored on the device: storage, caches and the service worker. */
+export async function clearDeviceData() {
   try {
     window.localStorage.clear();
     window.sessionStorage.clear();
