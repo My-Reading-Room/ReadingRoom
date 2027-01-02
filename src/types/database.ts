@@ -794,9 +794,12 @@ export type Database = {
       };
       reading_passes: {
         Row: {
+          finished_local_time: string | null;
+          finished_noted_at: string | null;
           finished_on: string | null;
           number: number;
           position: number;
+          started_noted_at: string | null;
           started_on: string | null;
           status: string;
           user_book_id: string;
@@ -804,18 +807,24 @@ export type Database = {
         };
         ComputedFields: never;
         Insert: {
+          finished_local_time?: string | null;
+          finished_noted_at?: string | null;
           finished_on?: string | null;
           number: number;
           position: number;
+          started_noted_at?: string | null;
           started_on?: string | null;
           status: string;
           user_book_id: string;
           user_id: string;
         };
         Update: {
+          finished_local_time?: string | null;
+          finished_noted_at?: string | null;
           finished_on?: string | null;
           number?: number;
           position?: number;
+          started_noted_at?: string | null;
           started_on?: string | null;
           status?: string;
           user_book_id?: string;
@@ -1377,6 +1386,7 @@ export type Database = {
           event_date: string;
           kind: string;
           local_time: string;
+          noted_at: string;
           rating: number;
           read_number: number;
           session_id: string;

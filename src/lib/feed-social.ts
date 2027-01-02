@@ -37,9 +37,9 @@ export function feedTargetKey(t: FeedTarget): string {
   return `${t.kind}:${t.bookId}:${ref}`;
 }
 
-/** The item a feed event is about, or null when it can't carry likes (say, no session id). */
+/** The item a feed event is about, or null when it can't carry likes (a shelved book, or no session id). */
 export function feedTargetOf(e: Pick<FeedEvent, "kind" | "bookId" | "sessionId" | "readNumber">) {
-  if (!e.bookId) return null;
+  if (!e.bookId || e.kind === "added") return null;
   if (e.kind === "session")
     return e.sessionId
       ? ({ kind: "session", bookId: e.bookId, sessionId: e.sessionId } as const)

@@ -27,8 +27,9 @@ const PAGE = 50;
 /**
  * Phone top strip: "Your library" opens a short overview (books being read,
  * search, counts and links); "Show all" swaps it for the full stack of lying
- * spines, 50 at a time. The avatar beside it leads to Settings. Closed on every
- * page load, so it never covers the page someone just opened.
+ * spines, 50 at a time. The avatar beside it leads to Settings. The strip stays
+ * at the top while the page scrolls, and the panel opens over the page. Closed
+ * on every page load, so it never covers the page someone just opened.
  */
 export function ShelfStack({ books, prefs, name, avatar, loading }: ShelfChromeData) {
   const pathname = usePathname();

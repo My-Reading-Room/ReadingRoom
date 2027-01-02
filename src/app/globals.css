@@ -194,6 +194,14 @@ img {
   justify-content: center;
   gap: 4px;
 }
+.auth-shelf svg {
+  flex: none;
+}
+/* Off-centre on the wall above the shelf; phones have no room for it. */
+.auth-window {
+  align-self: center;
+  margin: 32px 0 44px 240px;
+}
 .auth-spine {
   display: block;
   flex: none;
@@ -265,6 +273,9 @@ img {
   .auth-wall {
     min-height: 240px;
     padding-bottom: 40px;
+  }
+  .auth-window {
+    display: none;
   }
   .auth-shelf {
     transform: scale(0.6);

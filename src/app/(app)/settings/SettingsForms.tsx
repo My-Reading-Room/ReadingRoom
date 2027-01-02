@@ -6,7 +6,14 @@ import { Avatar } from "@/components/Avatar";
 import { useActionForm } from "@/hooks/useActionForm";
 import { useLocalToday } from "@/hooks/useLocalToday";
 import { clearDeviceData, useSignOut } from "@/hooks/useSignOut";
-import { AVATARS, avatarName } from "@/lib/avatars";
+import {
+  AVATAR_THEMES,
+  avatarName,
+  INITIALS_COLORS,
+  initialsColor,
+  initialsValue,
+  isAvatar,
+} from "@/lib/avatars";
 import { formatDate } from "@/lib/book-display";
 import type {
   FriendRow,
@@ -41,52 +48,118 @@ function Result({ state }: { state: SettingsState }) {
   );
 }
 
+const INITIALS = "Initials";
+
 /**
- * Pick one of the sixteen animals (or initials) as a fieldset of real radio
- * buttons: arrow keys and screen readers work without extra code. The choice
- * is marked by a gold patch, bold text and an underline, not colour alone.
+ * Pick a picture or your initials. One theme shows at a time, so the list stays
+ * short on a phone; the choice is kept while you look at other themes and shown
+ * beside the save button. Real radio buttons, so arrow keys and screen readers
+ * work without extra code. The choice is marked by a gold patch, bold text and
+ * an underline, not color alone.
  */
 export function AvatarPicker({ name, current }: { name: string; current: string | null }) {
   const { state, pending, onSubmit } = useActionForm<SettingsState>(saveAvatar, {});
   const [choice, setChoice] = useState(current ?? "");
+  // Opens on the theme of the saved picture; initials open on the first theme.
+  const [theme, setTheme] = useState<string>(
+    () =>
+      AVATAR_THEMES.find((t) => (t.ids as readonly string[]).includes(current ?? ""))?.title ??
+      AVATAR_THEMES[0].title,
+  );
+  // Kept apart from the choice, so the preview is always initials and a color
+  // survives a look at the pictures.
+  const [color, setColor] = useState(() => initialsColor(current));
+  const initials = !isAvatar(choice);
+  const shown = AVATAR_THEMES.find((t) => t.title === theme);
   return (
     <form onSubmit={onSubmit} className="avatar-picker">
-      <fieldset>
-        <legend className="sr-only">Your animal</legend>
-        <div className="avatar-grid">
-          {AVATARS.map((id) => (
-            <label key={id} className="avatar-option">
-              <input
-                type="radio"
-                name="avatar"
-                value={id}
-                checked={choice === id}
-                onChange={() => setChoice(id)}
-              />
-              <Avatar name={name} avatar={id} size={56} />
-              <span>{avatarName(id)}</span>
-            </label>
+      {/* The choice may be in a theme that isn't showing, so it is sent from here. */}
+      <input type="hidden" name="avatar" value={choice} />
+      <div className="formfield">
+        <label htmlFor="avatar-theme">Theme</label>
+        <select
+          id="avatar-theme"
+          className="select"
+          value={theme}
+          onChange={(e) => setTheme(e.target.value)}
+        >
+          {AVATAR_THEMES.map((t) => (
+            <option key={t.title}>{t.title}</option>
           ))}
-          <label className="avatar-option">
-            <input
-              type="radio"
-              name="avatar"
-              value=""
-              checked={choice === ""}
-              onChange={() => setChoice("")}
-            />
-            <Avatar name={name} size={56} />
-            <span>My initials</span>
-          </label>
-        </div>
-      </fieldset>
+          <option>{INITIALS}</option>
+        </select>
+      </div>
+      {shown ? (
+        <fieldset key={theme}>
+          <legend className="sr-only">{theme}</legend>
+          <div className="avatar-grid">
+            {shown.ids.map((id) => (
+              <label key={id} className="avatar-option">
+                <input
+                  type="radio"
+                  name="picture"
+                  value={id}
+                  checked={choice === id}
+                  onChange={() => setChoice(id)}
+                />
+                <Avatar name={name} avatar={id} size={56} />
+                <span>{avatarName(id)}</span>
+              </label>
+            ))}
+          </div>
+        </fieldset>
+      ) : (
+        <>
+          <fieldset>
+            <legend className="sr-only">Initials</legend>
+            <div className="avatar-grid">
+              <label className="avatar-option">
+                <input
+                  type="radio"
+                  name="picture"
+                  value={initialsValue(color)}
+                  checked={initials}
+                  onChange={() => setChoice(initialsValue(color))}
+                />
+                <Avatar name={name} avatar={initialsValue(color)} size={56} />
+                <span>My initials</span>
+              </label>
+            </div>
+          </fieldset>
+          <fieldset>
+            <legend>Color behind your initials</legend>
+            <div className="avatar-grid">
+              {INITIALS_COLORS.map((c) => (
+                <label key={c} className="avatar-option">
+                  <input
+                    type="radio"
+                    name="initials_color"
+                    value={c}
+                    checked={initials && color === c}
+                    onChange={() => {
+                      setColor(c);
+                      setChoice(initialsValue(c));
+                    }}
+                  />
+                  <Avatar name={name} avatar={initialsValue(c)} size={44} />
+                  <span>{c.charAt(0).toUpperCase() + c.slice(1)}</span>
+                </label>
+              ))}
+            </div>
+          </fieldset>
+        </>
+      )}
       <div className="avatar-picker-footer">
+        <span className="avatar-chosen">
+          <Avatar name={name} avatar={choice} size={44} />
+          <span>{isAvatar(choice) ? avatarName(choice) : "My initials"}</span>
+        </span>
         <button
           className="btn-paint"
           type="submit"
           disabled={pending || choice === (current ?? "")}
         >
-          {pending ? "Saving…" : "Save my animal"}
+          {pending ? "Saving…" : initials ? "Save my initials" : "Save my picture"}
         </button>
         <Result state={state} />
       </div>

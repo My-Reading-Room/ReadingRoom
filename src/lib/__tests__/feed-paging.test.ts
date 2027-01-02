@@ -35,6 +35,12 @@ const books: BookInput[] = readers.flatMap((r, ri) =>
       started_on: day(start),
       finished_on: finished ? day(start + rand(10)) : null,
     };
+    // Some were put on the want-to-read list in the app; others were imported or dated later.
+    if (bi % 2 === 0) {
+      book.tbr_added_on = day(start);
+      book.created_at = `${day(start + (bi === 4 ? 9 : 0))}T19:30:00Z`;
+      if (ri === 3) book.goodreads_added_on = day(start);
+    }
     // Some books were reread: two passes in read_history.
     if (bi % 3 === 0)
       book.read_history = [
@@ -57,11 +63,51 @@ const sessions: SessionInput[] = Array.from({ length: 160 }, (_, i) => {
   };
 });
 
-const base = { viewerId: "me", acceptedFriendIds: ["bob", "cy", "dee"], books, today: day(60) };
+const clockOf = (t: string) => ({ date: t.slice(0, 10), time: t.slice(11, 16) });
+const base = {
+  clockOf,
+  viewerId: "me",
+  acceptedFriendIds: ["bob", "cy", "dee"],
+  books,
+  today: day(60),
+};
 
 // Every row feed_events() could return, as the database stores them.
 const bookById = new Map(books.map((b) => [b.id, b]));
+// A start's or finish's time from that day's timed sessions, as feed_events() works it out.
+const timeOn = (bookId: unknown, date: string, pass: number, end: boolean) => {
+  const times = sessions
+    .filter(
+      (s) =>
+        s.user_book_id === bookId && s.session_date === date && s.start_local_time && pass === 1,
+    )
+    .map((s) => {
+      const [h, m] = String(s.start_local_time).split(":").map(Number);
+      return Math.min(1439, h * 60 + m + (end ? Number(s.duration_minutes) : 0));
+    });
+  if (!times.length) return null;
+  const at = end ? Math.max(...times) : Math.min(...times);
+  return `${String(Math.floor(at / 60)).padStart(2, "0")}:${String(at % 60).padStart(2, "0")}:00`;
+};
 const allRows: FeedRow[] = [
+  ...books
+    .filter((b) => b.tbr_added_on && !b.goodreads_added_on && !String(b.id).endsWith("b4"))
+    .map((b) => ({
+      kind: "added",
+      event_date: String(b.tbr_added_on),
+      local_time: null,
+      noted_at: String(b.created_at),
+      user_id: String(b.user_id),
+      user_book_id: String(b.id),
+      session_id: null,
+      read_number: null,
+      duration_minutes: null,
+      activity_mode: null,
+      title: b.title ?? null,
+      author: b.author ?? null,
+      cover_url: null,
+      rating: null,
+    })),
   ...books.flatMap((b) =>
     readingPasses(b).flatMap((pass) => {
       const row = {
@@ -78,9 +124,25 @@ const allRows: FeedRow[] = [
         rating: b.rating == null ? null : Number(b.rating),
       };
       return [
-        ...(pass.started_on ? [{ ...row, kind: "started", event_date: pass.started_on }] : []),
+        ...(pass.started_on
+          ? [
+              {
+                ...row,
+                kind: "started",
+                event_date: pass.started_on,
+                local_time: timeOn(b.id, pass.started_on, pass.number, false),
+              },
+            ]
+          : []),
         ...(pass.status === "finished" && pass.finished_on
-          ? [{ ...row, kind: "finished", event_date: pass.finished_on }]
+          ? [
+              {
+                ...row,
+                kind: "finished",
+                event_date: pass.finished_on,
+                local_time: timeOn(b.id, pass.finished_on, pass.number, true),
+              },
+            ]
           : []),
       ];
     }),
@@ -126,6 +188,7 @@ function readPaged(type: FeedEventKind | "all", limit: number) {
       readerIds: readers,
       profiles: [],
       today: base.today,
+      clockOf,
       type,
       limit,
       after,
@@ -137,7 +200,7 @@ function readPaged(type: FeedEventKind | "all", limit: number) {
   throw new Error("paging never ended");
 }
 
-for (const type of ["all", "session", "started", "finished"] as const) {
+for (const type of ["all", "session", "started", "finished", "added"] as const) {
   for (const limit of [1, 7, 30]) {
     test(`paging "${type}" ${limit} at a time matches the full feed`, () => {
       const full = friendActivityFeed({ ...base, type, sessions, limit: 500 }).events;
@@ -147,6 +210,71 @@ for (const type of ["all", "session", "started", "finished"] as const) {
     });
   }
 }
+
+test("starts and finishes sit at their real place in the day", () => {
+  const book: BookInput = {
+    id: "b",
+    user_id: "me",
+    title: "B",
+    read_history: [
+      { number: 1, status: "finished", started_on: "2026-01-02", finished_on: "2026-01-02" },
+    ],
+  };
+  const other: BookInput = { id: "o", user_id: "bob", title: "O", status: "tbr" };
+  const at = (id: string, user: string, bookId: string, time: string, minutes: number) => ({
+    id,
+    user_id: user,
+    user_book_id: bookId,
+    session_date: "2026-01-02",
+    start_local_time: time,
+    duration_minutes: minutes,
+  });
+  const order = (books: BookInput[], minutes = 30) =>
+    friendActivityFeed({
+      ...base,
+      books,
+      sessions: [
+        at("am", "me", "b", "08:00", 20),
+        at("noon", "bob", "o", "12:00", 15),
+        at("pm", "me", "b", "21:00", minutes),
+      ],
+    }).events.map((e) => `${e.kind}@${e.localTime}`);
+  assert.deepEqual(order([book, other]), [
+    "finished@21:30",
+    "session@21:00",
+    "session@12:00",
+    "session@08:00",
+    "started@08:00",
+  ]);
+  assert.equal(order([book, other], 600)[0], "finished@23:59");
+  const saved = {
+    ...(book.read_history as object[])[0],
+    finished_local_time: "22:05",
+    finished_time_zone: "UTC",
+  };
+  assert.equal(order([{ ...book, read_history: [saved] }, other])[0], "finished@22:05");
+});
+
+test("a noted time counts only on the event's own day", () => {
+  const row: FeedRow = {
+    ...allRows.find((r) => r.kind === "started")!,
+    event_date: "2026-01-02",
+    local_time: null,
+  };
+  const time = (noted_at: string | null, local_time: string | null = null) =>
+    feedPageFromRows({
+      rows: [{ ...row, noted_at, local_time }],
+      viewerId: "me",
+      readerIds: readers,
+      profiles: [],
+      today: base.today,
+      clockOf,
+    }).events[0].localTime;
+  assert.equal(time("2026-01-02T09:15:00Z"), "09:15");
+  assert.equal(time("2026-01-03T01:15:00Z"), undefined);
+  assert.equal(time(null), undefined);
+  assert.equal(time("2026-01-02T09:15:00Z", "07:00:00"), "07:00");
+});
 
 test("a cursor survives the round trip; tampered or foreign strings are rejected", () => {
   const cursor: FeedCursor = {

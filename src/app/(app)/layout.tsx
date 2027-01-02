@@ -3,9 +3,11 @@ import { Suspense } from "react";
 import { PhoneNav } from "@/components/shelf/PhoneNav";
 import { ShelfHeader } from "@/components/shelf/ShelfHeader";
 import { ShelfStack } from "@/components/shelf/ShelfStack";
+import { Surroundings } from "@/components/Surroundings";
 import { TimeZoneCookie } from "@/components/TimeZoneCookie";
 import { getShelfBooks, type ShelfChromeData } from "@/data/shelf";
 import { DEFAULT_SHELF_PREFS } from "@/lib/shelf";
+import { localSurroundings } from "@/utils/local-today";
 
 // Shown while the library loads, so a slow query never holds up the page.
 const LOADING_SHELF: ShelfChromeData = {
@@ -29,9 +31,9 @@ async function LoadedShelf() {
   return <ShelfChrome {...await getShelfBooks()} />;
 }
 
-export default function AppLayout({ children }: LayoutProps<"/">) {
+export default async function AppLayout({ children }: LayoutProps<"/">) {
   return (
-    <div className="app-shell">
+    <Surroundings className="app-shell" initial={await localSurroundings()}>
       <TimeZoneCookie />
       {/* The shelf adds a link per book before the page, so let keyboards skip it. */}
       <a className="skip-link" href="#content">
@@ -44,6 +46,6 @@ export default function AppLayout({ children }: LayoutProps<"/">) {
         {children}
       </main>
       <PhoneNav />
-    </div>
+    </Surroundings>
   );
 }
